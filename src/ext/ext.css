@@ -1,0 +1,137 @@
+
+/* ---- Extension panel: appended after styles.css inside the shadow root ---- */
+
+:host{
+  all: initial;
+  display: block;
+  position: fixed; top: 0; right: 0; bottom: 0;
+  width: var(--livetag-w, 440px);
+  z-index: 2147483000;
+  /* Makes the host the containing block for position:fixed descendants,
+     so the undo bar pins to the bottom of the panel, not the window. */
+  transform: translateZ(0);
+}
+.lt-body{
+  container-type: inline-size;
+  height: 100%;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  font-size: 14px;
+  line-height: normal;
+}
+.lt-scroll{ height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.app{ padding: 10px 12px 70px; }
+
+/* Hide/show. Hidden, the host shrinks to a tab on the right edge and
+   Veo gets its full width back (veo-skin.css keys off html.livetag-on). */
+.lt-head{
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px 0;
+  font-family: 'Barlow Condensed'; font-weight: 700; font-size: 13px;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+}
+.lt-hide, .lt-tab{
+  background: var(--surface-alt); border: 1px solid var(--line); color: var(--text);
+  font-family: 'Barlow'; font-weight: 600; font-size: 12px; cursor: pointer;
+}
+.lt-hide{ padding: 4px 10px; border-radius: 6px; }
+.lt-hide:hover, .lt-tab:hover{ border-color: var(--amber); }
+.lt-tab{ display: none; }
+:host(.lt-hidden){ top: 50%; bottom: auto; width: auto; }
+:host(.lt-hidden) .lt-body{ display: none; }
+:host(.lt-hidden) .lt-tab{
+  display: block;
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  padding: 12px 7px; border-left: none; /* the right edge, once rotated */ border-radius: 0 6px 6px 0;
+  color: var(--amber); letter-spacing: .06em;
+}
+
+/* Times come from Veo's video, so the match clock controls go. */
+.veo-mode .clockbtn,
+.veo-mode .timebar .hint{ display: none; }
+.veo-mode .timebar input{ cursor: default; }
+
+/* Veo's own detected events — a jump list, not tags. */
+.veo-events{ margin-bottom: 10px; }
+.veo-events summary{
+  cursor: pointer; font-family: 'Barlow Condensed'; font-weight: 700; font-size: 13px;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--amber);
+}
+.veo-events .ve-count{ color: var(--muted); }
+.veo-events .ve-note{ font-size: 12px; color: var(--muted); margin: 8px 0; }
+.ve-list{ display: flex; flex-wrap: wrap; gap: 6px; max-height: 180px; overflow-y: auto; }
+.ve-list .empty{ font-size: 12px; color: var(--muted); }
+.ve{
+  background: var(--surface-alt); border: 1px solid var(--line); color: var(--text);
+  font-family: 'Barlow'; font-size: 12px; padding: 5px 8px; border-radius: 6px; cursor: pointer;
+}
+.ve:hover{ border-color: var(--amber); }
+.ve .lt{ color: var(--muted); font-family: 'Barlow Condensed'; margin-right: 6px; }
+
+/* Tagging / Stats views. They replace the Stats & Export tab, and the
+   Match button only appears on Stats, as a filter beside H1 and H2. */
+.lt-views{ display: flex; gap: 6px; margin-bottom: 10px; }
+.lt-view{
+  flex: 1; background: transparent; border: 1px solid var(--line); color: var(--muted);
+  font-family: 'Barlow'; font-weight: 700; font-size: 13px; padding: 8px 0;
+  border-radius: 8px; cursor: pointer;
+}
+.lt-view.active{ background: var(--amber); color: var(--ink); border-color: var(--amber); }
+.veo-mode:not(.stats-view) #allbtn,
+.veo-mode .tab[data-arg="stats"],
+.app.veo-mode.viewonly .viewnote{ display: none; } /* must outrank .app.viewonly .viewnote */
+.stats-view .tabs,
+.stats-view .timebar,
+.stats-view .veo-events{ display: none; }
+
+/* The header is reduced to the H1 / H2 / Match filter, which only Stats
+   uses; the title and version live in .lt-head. */
+.veo-mode:not(.stats-view) header,
+.veo-mode .brand{ display: none; }
+.lt-head .ver{
+  margin-left: 6px; font-weight: 600; font-size: 12px; letter-spacing: .1em;
+}
+
+/* Tagging takes the half from Veo's "Half start" markers and shows it
+   read-only beside the time. Without both markers it is picked by hand. */
+.lt-half{ display: none; gap: 4px; align-items: center; }
+.veo-mode:not(.stats-view) .lt-half{ display: inline-flex; }
+/* Plain text, like a readout: nothing here to press. */
+.lt-half-now{
+  font-family: 'Barlow Condensed'; font-weight: 700; font-size: 18px;
+  letter-spacing: .02em; color: var(--amber); cursor: default;
+}
+.lt-half button{
+  display: none; background: var(--surface-alt); border: 1px solid var(--line); color: var(--text);
+  font-family: 'Barlow'; font-weight: 600; font-size: 12.5px; padding: 7px 12px;
+  border-radius: 6px; cursor: pointer;
+}
+.lt-half button.active{ background: var(--amber); color: var(--ink); border-color: var(--amber); }
+.no-halves .lt-half-now{ display: none; }
+.no-halves .lt-half button{ display: inline-block; }
+
+/* Match Details: team names and the score, out of the way of tagging. */
+.lt-details{ display: none; }
+.details-view .lt-details{ display: block; }
+.details-view .tabs,
+.details-view .timebar,
+.details-view .panel,
+.details-view .veo-events{ display: none; }
+.lt-names{ margin-bottom: 10px; }
+.lt-names .named-input{ flex: 1; }
+.lt-names input{ width: 100%; box-sizing: border-box; }
+
+/* Placing map items by clicking Veo's video (video-place.ts). */
+.lt-vidmap{ display: none; margin-bottom: 10px; }
+.has-camera .lt-vidmap{ display: block; }
+.lt-vidmap-btns{ display: flex; flex-wrap: wrap; gap: 6px; }
+.lt-vidmap-btns button{
+  flex: 1; background: var(--surface-alt); border: 1px solid var(--line); color: var(--text);
+  font-family: 'Barlow'; font-weight: 600; font-size: 12.5px; padding: 7px 6px;
+  border-radius: 6px; cursor: pointer;
+}
+.lt-vidmap-btns button:hover{ border-color: var(--amber); }
+.lt-vidmap-btns button.active{ background: var(--amber); color: var(--ink); border-color: var(--amber); }
+.lt-vidmap-btns button.needed{ border-color: var(--amber); color: var(--amber); }
+.lt-vidmap-hint{ font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+.lt-vidmap-msg{ font-size: 12px; color: var(--amber); margin: 4px 0 0; min-height: 1em; }

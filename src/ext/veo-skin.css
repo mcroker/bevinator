@@ -1,0 +1,53 @@
+/* Injected into Veo's own page. Only active while the panel is mounted
+   (html.livetag-on), and only the plain, human-named Veo classes are
+   used — the hashed ones change every Veo release. Add to this freely. */
+
+:root{ --livetag-w: 440px; }
+
+/* Make room for the panel: Veo's page is ordinary block layout, so a
+   margin on the app root shrinks the player, header and controls together. */
+html.livetag-on #root{ margin-right: var(--livetag-w); }
+
+/* Graphite, to sit with the panel. */
+html.livetag-on body,
+html.livetag-on main.matchdetail-view{ background: #0F131A; }
+
+/* Out of the way while tagging. */
+html.livetag-on .coach-assist-chatbot-trigger{ display: none !important; }
+
+/* Our tags as extra rows under Veo's on its multidimensional timeline
+   (timeline-rows.ts). Our own elements, laid over the timeline. */
+html.livetag-on .multidimensional-timeline-content-sidebar{ position: relative; }
+.livetag-tl-chart, .livetag-tl-side{
+  position: absolute; left: 0; right: 0; bottom: 0;
+  overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
+  border-top: 1px solid rgba(245,166,35,.45);
+  font-family: 'Barlow', sans-serif;
+}
+.livetag-tl-chart[hidden], .livetag-tl-side[hidden],
+html:not(.livetag-on) .livetag-tl-chart, html:not(.livetag-on) .livetag-tl-side{ display: none; }
+/* Clicks and drags in the empty space go through to Veo's timeline,
+   unless our rows overflow and need the wheel to scroll. */
+.livetag-tl-chart{ pointer-events: none; }
+.livetag-tl-chart.lt-over{ pointer-events: auto; }
+.livetag-tl-chart svg{ display: block; overflow: hidden; }
+.livetag-tl-chart .lt-grid{ stroke: rgba(255,255,255,.15); }
+.livetag-tl-chart .lt-ev{ pointer-events: auto; cursor: pointer; }
+.livetag-tl-chart .lt-hit{ stroke: transparent; stroke-width: 12; }
+.livetag-tl-chart .lt-tick{ stroke-width: 3; stroke-linecap: round; }
+.livetag-tl-chart .lt-ev:hover .lt-tick{ stroke-width: 5; }
+.livetag-tl-chart .lt-pos .lt-tick{ stroke: #4CAF6D; }
+.livetag-tl-chart .lt-neg .lt-tick{ stroke: #E8452C; }
+.livetag-tl-chart .lt-neu .lt-tick{ stroke: #F5A623; }
+.livetag-tl-side .lt-cap{
+  display: flex; align-items: center; padding-left: 18px;
+  font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 11px;
+  letter-spacing: .12em; text-transform: uppercase; color: #F5A623;
+}
+.livetag-tl-side .lt-row{ display: flex; align-items: center; gap: 7px; padding: 0 9px 0 18px; font-size: 12px; font-weight: 500; }
+.livetag-tl-side .lt-bar{ width: 3px; height: 16px; border-radius: 2px; flex: none; }
+.livetag-tl-side .lt-bar.lt-pos{ background: #4CAF6D; }
+.livetag-tl-side .lt-bar.lt-neg{ background: #E8452C; }
+.livetag-tl-side .lt-bar.lt-neu{ background: #F5A623; }
+.livetag-tl-side .lt-name{ flex: 1; color: #BDBDBD; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.livetag-tl-side .lt-n{ color: #8A8A8A; }

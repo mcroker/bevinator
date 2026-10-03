@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Live Tag for Veo",
+  "version": "12.0.0",
+  "description": "Tag Veo match recordings with Live Tag, in a panel beside the video. Private build for club analysts.",
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["https://app.veo.co/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

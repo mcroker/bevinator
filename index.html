@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live Tag — Rugby Match Tagging</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="brand">
+      <h1>Live Tag</h1>
+      <span class="ver">V12</span>
+    </div>
+    <div class="meta-inputs">
+      <div class="named-input">
+        <label for="teamName">Analysing</label>
+        <input id="teamName" placeholder="Your team" value=""
+               title="The team the report is for. Every tag outside the Defence tab's opposition boxes belongs to this side.">
+      </div>
+      <div class="named-input">
+        <label for="oppName">Against</label>
+        <input id="oppName" placeholder="Opposition" value=""
+               title="The other side. Only the opposition boxes on the Defence tab and the opposition scoring buttons record their actions.">
+      </div>
+      <div class="half-toggle">
+        <button id="h1btn" class="active" data-action="setHalf" data-arg="1">H1</button>
+        <button id="h2btn" data-action="setHalf" data-arg="2">H2</button>
+        <button id="allbtn" data-action="setHalf" data-arg="all">Match</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="resumenote" id="resumeNote">
+    <span id="resumeText"></span>
+    <span class="ra">
+      <button data-action="resumeSaved">Resume</button>
+      <button class="ghost" data-action="discardSaved">Start fresh</button>
+    </span>
+  </div>
+
+  <div class="topstrip">
+    <div class="scorebar">
+      <div class="side">
+        <span class="sname" id="sbTeam">Team</span>
+        <span class="sval" id="sbTeamScore">0</span>
+      </div>
+      <span class="sdash">—</span>
+      <div class="side opp">
+        <span class="sval" id="sbOppScore">0</span>
+        <span class="sname" id="sbOpp">Opposition</span>
+      </div>
+      <span class="shalf" id="sbHalf">running total</span>
+    </div>
+
+    <div class="timebar">
+      <label for="matchTime">Match time</label>
+      <input id="matchTime" placeholder="mm:ss" value="00:00">
+      <button class="clockbtn" id="clockToggle" data-action="toggleClock">Start</button>
+      <button class="clockbtn ghost" data-action="resetClock">Reset</button>
+      <span class="hint">The clock fills the time on each tap — type over it whenever you need to</span>
+    </div>
+  </div>
+
+  <div class="viewnote">Match view — showing H1 and H2 combined. Tagging is disabled here because every event has to belong to a half; switch back to H1 or H2 to carry on tagging.</div>
+
+  <div class="tabs">
+    <button class="tab active" data-action="setTab" data-arg="defence">Defence</button>
+    <button class="tab" data-action="setTab" data-arg="attack">Attack</button>
+    <button class="tab" data-action="setTab" data-arg="setpiece">Set Piece &amp; Kicking</button>
+    <button class="tab" data-action="setTab" data-arg="scoring">Scoring</button>
+    <button class="tab" data-action="setTab" data-arg="maps">Maps</button>
+    <button class="tab" data-action="setTab" data-arg="stats">Stats &amp; Export</button>
+  </div>
+
+  <!-- DEFENCE -->
+  <div class="panel active" id="panel-defence">
+    <div class="card d-tackle">
+      <h3>Tackles</h3>
+      <div class="btn-grid">
+        <div class="tagbtn positive" data-action="log" data-arg="tackleMade">Tackle Made<span class="count" id="c-tackleMade">0</span></div>
+        <div class="tagbtn negative" data-action="log" data-arg="tackleMissed">Tackle Missed<span class="count" id="c-tackleMissed">0</span></div>
+      </div>
+    </div>
+    <div class="card d-oppatt">
+      <h3>Opposition Attack</h3>
+      <details class="note"><summary>Definitions</summary><p>Gainline Conceded — the opposition carrier gets past the point of contact. No Gainline — the opposition carrier is stopped at or behind it; tag one or the other on every opposition carry so the percentage has a proper denominator. Opposition Line Break — they breach the defensive line entirely, usually 5m+ beyond it in open space; tag this in addition to Gainline Conceded. Opp 22m Entry — the opposition brings the ball into the team's 22.</p></details>
+      <div class="btn-grid">
+        <div class="tagbtn negative" data-action="log" data-arg="gainlineConceded">Gainline Conceded<span class="count" id="c-gainlineConceded">0</span></div>
+        <div class="tagbtn positive" data-action="log" data-arg="oppNoGainline">No Gainline<span class="count" id="c-oppNoGainline">0</span></div>
+        <div class="tagbtn negative" data-action="log" data-arg="oppLineBreak">Opp Line Break<span class="count" id="c-oppLineBreak">0</span></div>
+        <div class="tagbtn negative" data-action="log" data-arg="oppEntry22">Opp 22m Entry<span class="count" id="c-oppEntry22">0</span></div>
+      </div>
+    </div>
+    <div class="card d-papda">
+      <h3>PAPDA Input — Defensive</h3>
+      <details class="note"><summary>What this measures</summary><p>Opposition PAPDA = opposition passes ÷ team tackle attempts. Measures how aggressive the team's defence is.</p></details>
+      <div class="btn-grid">
+        <div class="tagbtn neutral" data-action="log" data-arg="oppPass">Opposition Pass<span class="count" id="c-oppPass">0</span></div>
+      </div>
+    </div>
+    <div class="card d-turn">
+      <h3>Turnovers</h3>
+      <div class="btn-grid">
+        <div class="tagbtn positive" data-action="log" data-arg="turnoverWon">Turnover Won<span class="count" id="c-turnoverWon">0</span></div>
+        <div class="tagbtn negative" data-action="log" data-arg="turnoverLost">Turnover Lost<span class="count" id="c-turnoverLost">0</span></div>
+      </div>
+    </div>
+    <div class="card d-disc">
+      <h3>Discipline</h3>
+      <div class="btn-grid">
+        <div class="tagbtn negative" data-action="log" data-arg="penaltyConceded">Penalty Conceded<span class="count" id="c-penaltyConceded">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ATTACK -->
+  <div class="panel" id="panel-attack">
+    <div class="card a-carry">
+      <h3>Carries &amp; Gainline</h3>
+      <div class="btn-grid">
+        <div class="tagbtn positive" data-action="log" data-arg="carryGainlineMade">Gainline Made<span class="count" id="c-carryGainlineMade">0</span></div>
+        <div class="tagbtn negative" data-action="log" data-arg="carryGainlineNo">No Gainline<span class="count" id="c-carryGainlineNo">0</span></div>
+      </div>
+    </div>
+    <div class="card a-break">
+      <h3>Line Breaks</h3>
+      <details class="note"><summary>Definition</summary><p>Ball carrier breaches the defensive line entirely — usually 5m+ beyond it in open space. Tag in addition to Gainline Made, not instead of it.</p></details>
+      <div class="btn-grid">
+        <div class="tagbtn positive" data-action="log" data-arg="lineBreak">Line Break<span class="count" id="c-lineBreak">0</span></div>
+      </div>
+    </div>
+    <div class="card a-hand">
+      <h3>Handling Errors</h3>
+      <details class="note"><summary>Definition</summary><p>Knock-ons and forward passes — ball lost through handling rather than contact or turnover.</p></details>
+      <div class="btn-grid">
+        <div class="tagbtn negative" data-action="log" data-arg="handlingError">Handling Error<span class="count" id="c-handlingError">0</span></div>
+      </div>
+    </div>
+    <div class="card a-entry">
+      <h3>22m Entries</h3>
+      <details class="note"><summary>How this splits</summary><p>Tag an entry here when the ball is carried into the opposition 22. Entries made by kicking are tagged as an outcome under Kick from Hand, so the two routes stay separate. Points per 22m entry is calculated on the two combined.</p></details>
+      <div class="btn-grid">
+        <div class="tagbtn neutral" data-action="log" data-arg="entry22Carry">22m Entry — Carry<span class="count" id="c-entry22Carry">0</span></div>
+      </div>
+    </div>
+    <div class="card a-papda">
+      <h3>PAPDA Input — Attacking</h3>
+      <details class="note"><summary>What this measures</summary><p>Team PAPDA = team passes ÷ opposition tackle attempts. Measures how much time the team gets on the ball.</p></details>
+      <div class="btn-grid">
+        <div class="tagbtn neutral" data-action="log" data-arg="ourPass">Team Pass<span class="count" id="c-ourPass">0</span></div>
+        <div class="tagbtn neutral" data-action="log" data-arg="oppTackleAttempt">Opp Tackle Attempt<span class="count" id="c-oppTackleAttempt">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SET PIECE -->
+  <div class="panel" id="panel-setpiece">
+    <div class="card sp-lineout">
+      <h3>Lineout</h3>
+      <div class="btn-grid">
+        <div class="tagbtn positive" data-action="log" data-arg="lineoutWon">Lineout Won<span class="count" id="c-lineoutWon">0</span></div>
+        <div class="tagbtn negative" data-action="log" data-arg="lineoutLost">Lineout Lost<span class="count" id="c-lineoutLost">0</span></div>
+      </div>
+    </div>
+    <div class="card sp-scrum">
+      <h3>Scrum</h3>
+      <div class="btn-grid">
+        <div class="tagbtn positive" data-action="log" data-arg="scrumWon">Scrum Won<span class="count" id="c-scrumWon">0</span></div>
+        <div class="tagbtn negative" data-action="log" data-arg="scrumLost">Scrum Lost<span class="count" id="c-scrumLost">0</span></div>
+        <div class="tagbtn positive" data-action="log" data-arg="scrumAgainstHead">Won Against Head<span class="count" id="c-scrumAgainstHead">0</span></div>
+      </div>
+    </div>
+
+    <div class="card sp-kick">
+      <h3>Kick from Hand — <span class="tag">KPAO</span></h3>
+      <details class="note"><summary>Scope</summary><p>Kicks from hand only — punts, box kicks, grubbers, chips and territorial clearances in open play. Place kicks and restarts are not tagged here; goal kicks are recorded under Scoring.</p></details>
+      <div class="btn-grid">
+        <div class="tagbtn neutral" data-action="startKick">Kick from Hand<span class="count" id="c-kickTotal">0</span></div>
+      </div>
+      <div class="kick-outcome" id="kickOutcomeBox" style="display:none;">
+        <p>Optional — only tag this if the kick led to a positive attacking outcome:</p>
+        <div class="outcome-grid">
+          <button data-action="resolveKick" data-arg="entry22">22m Entry</button>
+          <button data-action="resolveKick" data-arg="territorialGain">Territorial Gain</button>
+          <button data-action="resolveKick" data-arg="turnoverWon">Turnover Won</button>
+          <button data-action="resolveKick" data-arg="points">Points</button>
+          <button data-action="resolveKick" data-arg="penaltyFor">Penalty For</button>
+          <button data-action="resolveKick" data-arg="oppError">Opposition Error</button>
+          <button data-action="resolveKick" data-arg="ballRetained">Ball Retained</button>
+        </div>
+        <div class="outcome-grid" style="margin-top:6px;">
+          <button data-action="dismissKick" style="border-color:var(--negative); color:var(--negative);">No Advantage / Dismiss</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCORING -->
+  <div class="panel spread" id="panel-scoring">
+    <div class="card">
+      <h3><span id="scoreOurTeam">Your team</span> — <span id="scoreOurLabel">0</span> pts</h3>
+      <div class="btn-grid">
+        <div class="tagbtn positive" data-action="scoreTry">Try (5)<span class="count" id="c-ourTry">0</span></div>
+        <div class="tagbtn positive" data-action="log" data-arg="ourConv">Conversion (2)<span class="count" id="c-ourConv">0</span></div>
+        <div class="tagbtn positive" data-action="log" data-arg="ourPen">Penalty (3)<span class="count" id="c-ourPen">0</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3><span id="scoreOppTeam">Opposition</span> — <span id="scoreOppLabel">0</span> pts</h3>
+      <div class="btn-grid">
+        <div class="tagbtn negative" data-action="log" data-arg="oppTry">Try (5)<span class="count" id="c-oppTry">0</span></div>
+        <div class="tagbtn negative" data-action="log" data-arg="oppConv">Conversion (2)<span class="count" id="c-oppConv">0</span></div>
+        <div class="tagbtn negative" data-action="log" data-arg="oppPen">Penalty (3)<span class="count" id="c-oppPen">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAPS -->
+  <div class="panel" id="panel-maps">
+
+    <div class="card">
+      <h3>Pitch Maps</h3>
+      <p style="font-size:12px; color:var(--muted); margin:0 0 10px;">Draw try origination and any other pitch map by hand, after the match. Maps save inside the match file and go into the deck two to a slide.</p>
+
+      <div class="map-bar" id="mapChips"></div>
+
+      <div class="map-meta">
+        <input class="map-name-input" id="mapNameInput" placeholder="Map name">
+        <label><input type="checkbox" id="mapInDeck"> Include in deck</label>
+        <button class="secondary" data-action="deleteMap">Delete map</button>
+      </div>
+
+      <div class="map-layout">
+        <div>
+          <div class="tool-group">
+            <div class="gh">Markers</div>
+            <div class="tool-grid" id="markerTools"></div>
+          </div>
+          <div class="tool-group">
+            <div class="gh">Lines</div>
+            <div class="tool-grid" id="lineTools"></div>
+          </div>
+          <div class="tool-group">
+            <div class="gh">Text</div>
+            <div class="tool-grid" id="textTools"></div>
+          </div>
+          <div class="tool-group">
+            <div class="gh">Colour</div>
+            <div class="swatches" id="swatches"></div>
+          </div>
+        </div>
+
+        <div class="pitch-wrap">
+          <svg id="pitchSvg" viewBox="0 0 700 1410" xmlns="http://www.w3.org/2000/svg"></svg>
+          <div class="pitch-actions">
+            <button class="secondary" data-action="undoMapItem">Undo last</button>
+            <button class="secondary" data-action="clearMap">Clear map</button>
+            <span id="mapMsg" style="font-size:12px; color:var(--muted); align-self:center;"></span>
+          </div>
+          <p class="map-hint" id="mapHint">Tap the pitch to place a marker. For a run, pass or kick, press and drag from where it starts to where it ends.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- STATS & EXPORT -->
+  <div class="panel" id="panel-stats">
+
+    <div class="card">
+      <h3>Live Stats — <span id="statHalfLabel">H1</span></h3>
+
+      <div class="stat-group">
+        <div class="gh">Defence</div>
+        <div class="stat-grid">
+          <div class="stat"><div class="label">Tackle Success</div><div class="value" id="statTackle">—</div><div class="sub" id="statTackleSub"></div></div>
+          <div class="stat"><div class="label">Opposition PAPDA</div><div class="value" id="statPapda">—</div><div class="sub" id="statPapdaSub"></div></div>
+          <div class="stat"><div class="label">Penalties Conceded</div><div class="value" id="statPens">0</div></div>
+          <div class="stat"><div class="label">Turnovers Won/Lost</div><div class="value" id="statTurnovers">0/0</div></div>
+          <div class="stat"><div class="label">Opposition Carries</div><div class="value" id="statOppCarries">0</div><div class="sub" id="statOppCarriesSub"></div></div>
+          <div class="stat"><div class="label">Gainline Conceded</div><div class="value" id="statGainlineConceded">0</div><div class="sub" id="statGainlineConcededSub"></div></div>
+          <div class="stat"><div class="label">Opposition Line Breaks</div><div class="value" id="statOppLineBreak">0</div><div class="sub" id="statOppLineBreakSub"></div></div>
+          <div class="stat"><div class="label">Opposition 22m Entries</div><div class="value" id="statOppEntries">0</div><div class="sub" id="statOppEntriesSub"></div></div>
+        </div>
+      </div>
+
+      <div class="stat-group">
+        <div class="gh">Attack</div>
+        <div class="stat-grid">
+          <div class="stat"><div class="label">Gainline Success</div><div class="value" id="statGainlinePct">0%</div><div class="sub" id="statGainlineSub"></div></div>
+          <div class="stat"><div class="label">Carries</div><div class="value" id="statCarries">0</div></div>
+          <div class="stat"><div class="label">Line Break %</div><div class="value" id="statLineBreak">—</div><div class="sub" id="statLineBreakSub"></div></div>
+          <div class="stat"><div class="label">Handling Errors</div><div class="value" id="statHandling">0</div><div class="sub" id="statHandlingSub"></div></div>
+          <div class="stat"><div class="label">22m Entries</div><div class="value" id="statEntries">0</div><div class="sub" id="statEntriesSub"></div></div>
+          <div class="stat"><div class="label">Points per 22m Entry</div><div class="value" id="statPointsPer22">—</div><div class="sub" id="statPointsPer22Sub"></div></div>
+          <div class="stat"><div class="label">Team PAPDA</div><div class="value" id="statOurPapda">—</div><div class="sub" id="statOurPapdaSub"></div></div>
+        </div>
+      </div>
+
+      <div class="stat-group">
+        <div class="gh">Set Piece</div>
+        <div class="stat-grid">
+          <div class="stat"><div class="label">Lineouts Won/Lost</div><div class="value" id="statLineouts">0/0</div><div class="sub" id="statLineoutSub"></div></div>
+          <div class="stat"><div class="label">Scrums Won/Lost</div><div class="value" id="statScrums">0/0</div><div class="sub" id="statScrumSub"></div></div>
+        </div>
+      </div>
+
+      <div class="stat-group">
+        <div class="gh">Kicking</div>
+        <div class="stat-grid">
+          <div class="stat"><div class="label">KPAO %</div><div class="value" id="statKick">—</div><div class="sub" id="statKickSub"></div></div>
+          <div class="stat"><div class="label">Kicks from Hand</div><div class="value" id="statKicksTotal">0</div></div>
+        </div>
+        <div class="stat-grid" id="statKickOutcomes" style="margin-top:9px;"></div>
+      </div>
+
+      <div class="stat-group">
+        <div class="gh">Scoring</div>
+        <div class="stat-grid">
+          <div class="stat"><div class="label">Team Points</div><div class="value" id="statOurPoints">0</div><div class="sub" id="statOurPointsSub"></div></div>
+          <div class="stat"><div class="label">Opposition Points</div><div class="value" id="statOppPoints">0</div><div class="sub" id="statOppPointsSub"></div></div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="card">
+      <h3>Statistical Observations</h3>
+      <p style="font-size:12px; color:var(--muted); margin:0 0 10px;">Drafted from the tagged numbers against the usual reference points. One bullet per line. Edit freely, the deck uses whatever is here. Regenerate overwrites your edits.</p>
+      <div class="export-row" style="margin-bottom:12px;">
+        <button class="secondary" data-action="regenerateObservations">Regenerate from stats</button>
+        <span id="obsMsg" style="font-size:12px; color:var(--muted);"></span>
+      </div>
+      <div class="obs-group">
+        <div class="gh">Defence</div>
+        <textarea id="obsDefence"></textarea>
+      </div>
+      <div class="obs-group">
+        <div class="gh">Attack</div>
+        <textarea id="obsAttack"></textarea>
+      </div>
+      <div class="obs-group">
+        <div class="gh">Set Piece</div>
+        <textarea id="obsSetpiece"></textarea>
+      </div>
+      <div class="obs-group">
+        <div class="gh">Kicking from Hand</div>
+        <textarea id="obsKicking"></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Event Log — <span id="logHalfLabel">H1</span> (tap × to remove)</h3>
+      <div class="log" id="eventLog"><div class="empty">No events tagged yet.</div></div>
+    </div>
+
+    <div class="card">
+      <h3>Export — PowerPoint</h3>
+      <p style="font-size:12px; color:var(--muted); margin:0 0 10px;">Half 1 against half 2, the full match, then the statistical observations. Any pitch map marked for the deck follows, two to a slide.</p>
+      <div class="export-row">
+        <button data-action="exportDeck">Download Deck</button>
+        <span id="deckMsg"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Match File</h3>
+      <p style="font-size:12px; color:var(--muted); margin:0 0 10px;">Save the tagged match as a file you can open again later — to rebuild the deck weeks on, or to correct a tag you spot back on the video. Opening a file replaces everything currently tagged.</p>
+      <div class="export-row">
+        <button class="secondary" data-action="saveMatchFile">Save Match File</button>
+        <button class="secondary" data-action="pickMatchFile">Open Match File</button>
+        <input type="file" id="matchFileInput" accept=".json,application/json" style="display:none;">
+        <span id="fileMsg"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Export — Text Summary</h3>
+      <div class="export-row">
+        <button class="secondary" data-action="copyExport">Copy Summary</button>
+        <button class="secondary" data-action="downloadExport">Download .txt</button>
+        <span id="copyMsg"></span>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<div class="undobar" id="undoBar">
+  <span class="ul" id="undoLabel">Nothing tagged yet</span>
+  <button id="undoBtn" data-action="undoLast" disabled>Undo last</button>
+</div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
