@@ -4,6 +4,27 @@
 
 - [x] **Escape event text in the event log.** `e.time`, the label and `e.id` are escaped in `render()`, and loaded events go through `src/sanitize.ts`. Done with shared matches, 4 Oct 2026.
 
+## Multi-window sessions and React (5 Oct 2026)
+
+Built: state in match / session / window tiers, `changed()` as the one change signal, ops between windows (`src/session/`), the UI in React (web app and extension panel), and the extension's panel detachable into its own window.
+
+Checked in the browser (dev server):
+- Web: two windows stay in step (tags, team names, stats, undo from either window); closing the host hands over to the other window, which keeps the autosave; a reload keeps the autosave.
+- Extension panel via `/harness.html` (fake video): the panel renders and works at 440px and full width; a follower window drives the host's video (play, keys), switches the pass for both, marks Track changes by key, steps and saves the ⇆ slider, and answers the "Ball dead: why?" question the host asked.
+
+Still to check:
+- [ ] Web build from `file://` with two windows: BroadcastChannel and Web Locks may not work there; the storage-event transport and the host-by-timeout fallback should take over. Also check a lone window still offers to resume.
+- [ ] Extension in Veo (reload it at chrome://extensions first): the docked panel as before; Detach opens the window and Veo goes full width; Dock / closing the window brings the panel back; clicks on the video for Track and Locate while the pass is chosen in the window; the question box and keys in either window; Review following the video in the window; Veo's markers (Accept / Reject) from the window; navigating to another recording with the window open (it shows "Lost the Veo tab", Reconnect).
+- [ ] A shared match with a second window open: one Firestore write per tag (from the host only), and the window following Firestore's changes.
+- [ ] Map placing on the video and the map bar's buttons (calibrate, attack, lines) now go through the video state.
+- [ ] The resume prompt race: a reload can briefly start as a follower of the closing page (Web Lock). Saving waits for a sync (`wasSynced`), but watch for a lost autosave.
+
+Later:
+- [ ] More window kinds on the same plumbing: a big Review timeline window, a Stats / maps window.
+- [ ] Two Veo tabs on the same recording are two hosts; the second should follow the first.
+- [ ] Without Web Locks, several followers can each take over when the host closes.
+- [ ] CSS still keys off some `data-arg` / `data-action` attributes kept on the React markup; move those to classes.
+
 ## Fast multi-pass workflow (5 Oct 2026)
 
 Built per the plan. Checked in the web build with injected data:

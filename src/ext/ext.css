@@ -40,6 +40,8 @@
 .lt-tab{ display: none; }
 :host(.lt-hidden){ top: 50%; bottom: auto; width: auto; }
 :host(.lt-hidden) .lt-body{ display: none; }
+/* Detached into its own window: nothing of the panel here. */
+:host(.lt-detached) .lt-tab{ display: none !important; }
 :host(.lt-hidden) .lt-tab{
   display: block;
   writing-mode: vertical-rl; transform: rotate(180deg);
