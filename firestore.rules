@@ -1,0 +1,76 @@
+rules_version = '2';
+
+// Shared Live Tag matches (src/sync/sync.ts). Anyone signed in (the app
+// signs in anonymously) can open a match whose code they have, but nobody
+// can list matches, so a code is the key. Deploy with the Firebase console
+// (Firestore → Rules) or `firebase deploy --only firestore:rules`.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function data() { return request.resource.data; }
+    function shortString(v, n) { return v is string && v.size() <= n; }
+
+    match /matches/{matchId} {
+      // get, never list: a match is reachable only through its code.
+      allow get: if signedIn();
+      allow create, update: if signedIn()
+        && matchId.size() >= 8 && matchId.size() <= 64
+        && data().keys().hasOnly(['format', 'version', 'createdAt', 'team', 'opp',
+                                  'observations', 'observationsTouched', 'clock', 'squad', 'dismissed', 'accepted'])
+        && (!('squad' in data()) || (data().squad is list && data().squad.size() <= 60))
+        && (!('dismissed' in data()) || (data().dismissed is list && data().dismissed.size() <= 2000))
+        && (!('accepted' in data()) || (data().accepted is list && data().accepted.size() <= 2000))
+        && (!('team' in data()) || shortString(data().team, 80))
+        && (!('opp' in data()) || shortString(data().opp, 80));
+      // Matches are never deleted from the app.
+
+      match /events/{eventId} {
+        allow read, delete: if signedIn();
+        allow create, update: if signedIn()
+          // detail: a kick's outcome from devices older than v14.
+          && data().keys().hasOnly(['id', 'type', 'half', 'time', 'detail', 'outcome', 'attrs',
+                                    'players', 'pos', 'end', 'dur', 'needs', 'auto', 'link', 'videoTime', 'at'])
+          && shortString(data().type, 40)
+          && data().half in [1, 2]
+          && shortString(data().time, 8)
+          && (!('outcome' in data()) || shortString(data().outcome, 24))
+          && (!('attrs' in data()) || (data().attrs is map && data().attrs.size() <= 10))
+          && (!('players' in data()) || (data().players is list && data().players.size() <= 15))
+          && (!('pos' in data()) || data().pos is map)
+          && (!('end' in data()) || data().end is map)
+          && (!('dur' in data()) || data().dur is number);
+      }
+
+      // Pass 1 (track.ts): zone and possession, ball live/dead, clock on/off, half start/end.
+      match /marks/{markId} {
+        allow read, delete: if signedIn();
+        allow create, update: if signedIn()
+          && data().keys().hasOnly(['id', 'kind', 'value', 'poss', 'x', 'y', 'half', 'time', 't',
+                                    'reason', 'to', 'option', 'ev', 'how', 'tv'])
+          && data().kind in ['zone', 'ball', 'clock', 'period', 'kick']
+          && shortString(data().value, 12)
+          && data().half in [1, 2]
+          && data().t is number
+          && shortString(data().time, 8);
+      }
+
+      match /maps/{mapId} {
+        allow read, delete: if signedIn();
+        allow create, update: if signedIn()
+          && data().keys().hasOnly(['name', 'inDeck', 'order'])
+          && shortString(data().name, 80);
+      }
+
+      match /mapItems/{itemId} {
+        allow read, delete: if signedIn();
+        allow create, update: if signedIn()
+          && data().keys().hasOnly(['id', 'kind', 'tool', 'shape', 'colour', 'x', 'y',
+                                    'x1', 'y1', 'x2', 'y2', 'text', 'mapId', 'at'])
+          && data().kind in ['marker', 'line', 'text']
+          && shortString(data().mapId, 64)
+          && (!('text' in data()) || shortString(data().text, 500));
+      }
+    }
+  }
+}

@@ -1,14 +1,17 @@
 import { $, $input, oppName, teamName } from './dom';
 import { state } from './state';
 import { FILE_FORMAT, FILE_FORMATS_ACCEPTED, FILE_VERSION, STORAGE_KEY } from './constants';
-import type { Snapshot } from './types';
+import type { PitchMap, Snapshot, TagEvent, TrackMark } from './types';
+import { cleanEvent, cleanIds, cleanLines, cleanMap, cleanMark, cleanSquad } from './sanitize';
+import { validId } from './ids';
 import { paintClock, toggleClock } from './clock';
-import { setHalf } from './tagging';
+import { paintTagMode, setHalf } from './tagging';
 import { render } from './render';
 import { defaultMaps } from './maps/tools';
 import { drawPitch } from './maps/pitch';
 import { paintMapChips } from './maps/list';
 import { paintObservations } from './observations';
+import { isSharing, replaceShared } from './sync/sync';
 
 /* ---------------------------------------------------------------
    STATE
@@ -22,44 +25,68 @@ export function snapshot(): Snapshot {
     team: teamName() || '',
     opp: oppName() || '',
     currentHalf: state.currentHalf,
-    idCounter: state.idCounter,
     pendingKickId: state.pendingKickId,
     clockSeconds: state.clockSeconds,
     events: state.events,
+    marks: state.marks,
     maps: state.maps,
     activeMapId: state.activeMapId,
     observations: state.observations,
-    observationsTouched: state.observationsTouched
+    observationsTouched: state.observationsTouched,
+    tagMode: state.tagMode,
+    workflow: state.workflow,
+    genInDeck: state.genInDeck,
+    squad: state.squad,
+    dismissed: state.dismissed,
+    accepted: state.accepted,
+    playerTypes: state.playerTypes
   };
 }
 
 /** Loaded from localStorage or a file someone picked, so trust nothing. */
 export function applySnapshot(st: Partial<Snapshot>){
-  state.events = Array.isArray(st.events) ? st.events : [];
-  state.idCounter = st.idCounter || state.events.reduce((m,e)=>Math.max(m, e.id||0), 0);
-  state.pendingKickId = st.pendingKickId || null;
+  // Files before v13 numbered their events, and before v14 the outcome was
+  // part of the type; cleanEvent brings both up to date.
+  state.events = Array.isArray(st.events) ? st.events.map(e => cleanEvent(e)).filter((e): e is TagEvent => !!e) : [];
+  state.pendingKickId = validId(st.pendingKickId);
+  if(!state.events.some(e => e.id === state.pendingKickId)) state.pendingKickId = null;
+  state.marks = Array.isArray(st.marks) ? st.marks.map(m => cleanMark(m)).filter((m): m is TrackMark => !!m) : [];
+  state.myEventIds = [];
+  state.myMarkIds = [];
+  state.myMapItemIds = [];
   state.clockSeconds = st.clockSeconds || 0;
-  $input('teamName').value = st.team || '';
-  $input('oppName').value = st.opp || '';
+  $input('teamName').value = typeof st.team === 'string' ? st.team : '';
+  $input('oppName').value = typeof st.opp === 'string' ? st.opp : '';
   paintClock();
   setHalf(st.currentHalf === 'all' ? 'all' : (st.currentHalf || 1), true);
   $('kickOutcomeBox').style.display = state.pendingKickId ? 'block' : 'none';
+  state.tagMode = st.tagMode === 'detailed' ? 'detailed' : 'quick';
+  state.workflow = st.workflow === 'reduced' ? 'reduced' : 'full';
+  state.genInDeck = {};
+  if(st.genInDeck && typeof st.genInDeck === 'object') for(const [k, v] of Object.entries(st.genInDeck)) if(/^gen-[a-z]+$/.test(k)) state.genInDeck[k] = v !== false;
+  state.measureId = state.openRuckId = null;
+  state.reviewId = null;
+  paintTagMode();
 
-  state.maps = (Array.isArray(st.maps) && st.maps.length) ? st.maps : defaultMaps();
-  state.maps.forEach(m => { if(!Array.isArray(m.items)) m.items = []; });
+  const maps = Array.isArray(st.maps) ? st.maps.map(m => cleanMap(m)).filter((m): m is PitchMap => !!m) : [];
+  state.maps = maps.length ? maps : defaultMaps();
   state.activeMapId = state.maps.some(m => m.id === st.activeMapId) ? st.activeMapId! : state.maps[0].id;
   paintMapChips();
   drawPitch();
 
   state.observations = st.observations && typeof st.observations === 'object'
     ? {
-        defence:  st.observations.defence  || [],
-        attack:   st.observations.attack   || [],
-        setpiece: st.observations.setpiece || [],
-        kicking:  st.observations.kicking  || []
+        defence:  cleanLines(st.observations.defence),
+        attack:   cleanLines(st.observations.attack),
+        setpiece: cleanLines(st.observations.setpiece),
+        kicking:  cleanLines(st.observations.kicking)
       }
     : {defence:[], attack:[], setpiece:[], kicking:[]};
   state.observationsTouched = !!st.observationsTouched;
+  state.squad = cleanSquad(st.squad);
+  state.dismissed = cleanIds(st.dismissed);
+  state.accepted = cleanIds(st.accepted);
+  if(Array.isArray(st.playerTypes)) state.playerTypes = st.playerTypes.filter(t => typeof t === 'string' && /^[A-Za-z0-9]{1,40}$/.test(t));
   paintObservations();
 }
 
@@ -175,8 +202,13 @@ export function openMatchFile(ev: Event){
       input.value='';
       return;
     }
+    if(isSharing() && !confirm('This match is shared. Opening the file replaces it for everyone tagging it. Carry on?')){
+      input.value='';
+      return;
+    }
     if(state.clockRunning) toggleClock();
     applySnapshot(st);
+    replaceShared();
     saveState();
     render();
     flashFileMsg('Loaded '+st.events.length+' events ✓');

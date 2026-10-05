@@ -4,6 +4,7 @@ import { state } from '../state';
 import type { PitchMap } from '../types';
 import { PITCH_H, PITCH_W, m_inDeck } from './tools';
 import { itemSvg, pitchMarkings } from './pitch';
+import { generatedMaps } from './generated';
 
 export function mapToPng(map: PitchMap): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -28,5 +29,5 @@ export function mapToPng(map: PitchMap): Promise<string> {
 }
 
 export function decksMaps(): PitchMap[] {
-  return state.maps.filter(m => m_inDeck(m) && m.items.length);
+  return state.maps.concat(generatedMaps()).filter(m => m_inDeck(m) && m.items.length);
 }

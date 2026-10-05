@@ -12,6 +12,7 @@
     "dev:ext": "vite build -c vite.ext.config.ts --watch"
   },
   "dependencies": {
+    "firebase": "^12.19.0",
     "pptxgenjs": "4.0.1"
   },
   "devDependencies": {

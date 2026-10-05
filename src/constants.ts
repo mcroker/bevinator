@@ -14,6 +14,11 @@ export const KICK_OUTCOMES: { key: KickOutcomeKey; name: string }[] = [
 // overwrite each other's autosave in the same browser.
 export const STORAGE_KEY = 'live_tag_unbranded_v12';
 export const FILE_FORMAT = 'live-tag';
-// Match files from the branded build open here, and vice versa.
+// Match files from the branded build open here. Since v13 they no longer
+// open there.
 export const FILE_FORMATS_ACCEPTED = ['live-tag','setmove-live-tag'];
-export const FILE_VERSION = 12;
+// 13: event ids became strings (shared matches).
+// 14: an event is a type plus an outcome and details (lineoutWon became
+// lineout + won), so the outcome can be added after the match.
+// Older builds can't open newer files; this build still reads theirs.
+export const FILE_VERSION = 14;

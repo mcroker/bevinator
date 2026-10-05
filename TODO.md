@@ -2,11 +2,183 @@
 
 ## Needs doing
 
-- [ ] **Escape event text in the event log.** `render()` in `src/render.ts` puts `e.time` and the fallback label (`e.type`, for unknown types) into `innerHTML` unescaped. Both come straight from a match file or autosave, so an opened match file could inject HTML. In the extension that HTML runs inside Veo's page, while the user is logged in to Veo. Escape both, e.g. with `escapeXml` from `src/maps/tools.ts`. The original v12 HTML has the same gap.
+- [x] **Escape event text in the event log.** `e.time`, the label and `e.id` are escaped in `render()`, and loaded events go through `src/sanitize.ts`. Done with shared matches, 4 Oct 2026.
+
+## Fast multi-pass workflow (5 Oct 2026)
+
+Built per the plan. Checked in the web build with injected data:
+- suggestions from Track (lineout / scrum / kick / penalty option / turnovers)
+- the Locate queue (penalties, kicks, goal kicks auto-made and Made adding points, restarts)
+- the four generated maps
+- squad parsing and per-player stats
+
+Not yet seen in Veo; to check after reloading the extension:
+- Tag's "Tagged so far" list (follow, ✓ accept, dashed unconfirmed rows), Track's list after moving it onto `log-list.ts`, Tag's Show overlay, Veo events at the bottom, the slimmer Tag grid (one Carry, set pieces / scores in the small bottom row), Tag's Show overlay now that the layer shows without clicks, and the app-made suggestions (turnovers, carried 22m entries, knock-ons before scrums, Veo's lineouts / scrums / tries / conversions): made on their own, follow Track edits, removed ones stay away, nothing double-counted
+- [x] Deploy `firestore.rules` (adds `dismissed` on the match doc). Deployed 5 Oct 2026.
+- [x] Deploy `firestore.rules` again (adds `accepted` on the match doc). Deployed 5 Oct 2026.
+- Check in Veo: Tag's "Ball dead: why?" box (pause, 1–6 / Enter guess / Esc Later, the advantage tick, playing on with Live time only), ball-dead rows in Tag's list, event names side by side
+- Check in Veo: Rucks pass over tackles (R / Shift+R / N), Maul (A), Pass on O
+- Check in Veo: the accept / reject prompt on the video (Track: Veo markers; Tag: suggested events; Enter / Esc), Track's Veo suggestions (✓ / ✕ / Accept all), dismissing one also drops its Tag suggestion, Follow up (!) and the shortcut keys
+- [ ] The pass stepper (8 buttons) fits the 440px panel.
+- [ ] Pass 1: D / K / C / Half-time on the video. Veo lineouts and scrums restart play. Dead spells are labelled touch / scrum / try / penalty.
+- [ ] Pass 2:
+  - "Live time only" skips stoppages.
+  - The possession grid: "Our ball / Their ball" follows the video, and each button's side is right.
+  - R marks a ruck.
+  - Pass 2's live-only playback also plays the windows round Track's dead-ball kicks (K) and Veo's conversions.
+  - Scrum / Lineout pause for the feed or throw and the winner. Enter confirms; Esc leaves it for Review. Check the advantage case: a knock-on tagged before a later whistle.
+  - "All buttons" shows the tabs.
+  - The pane fits without scrolling.
+- [ ] Pass 3:
+  - "Play the queue" pauses after each event and moves on when answered.
+  - Suggest from Track, Enter to accept, Accept all.
+- [ ] Pass 4 (Locate):
+  - The prompts on the video.
+  - Choices for our penalty / made-missed.
+  - Esc skips.
+  - Maps under Locate; the four auto maps in the deck.
+- [ ] Pass 5 (Rucks): R times a ruck; Shift+R moves its start.
+- [ ] Pass 6 (Players):
+  - Typing numbers, Enter / empty Enter / Esc.
+  - The squad textarea in Setup, and the event-type checkboxes.
+  - The Players stats table.
+- [x] **Deploy the Firestore rules** (deployed 5 Oct 2026). They add the event fields `auto`, `link`, `needs`, `end`, `dur`, the mark fields `how`, `tv`, `reason`, `to`, `option`, `ev`, and `squad` on the match doc.
+- [ ] Measure how close suggestions are to the video on a real match (plan: ≥90% on 20 of each).
+- [ ] Time a full run of passes 1–3.
+
+## Workflows and passes 4–5
+
+Full is passes 1–5: Track, Tag, Review, Measure, Players. Simplified is passes 2 and 3. Pass 4 (Measure) was built 4 Oct 2026. Its numbers were checked in the web build with injected data:
+- carry metres
+- kick length, territory, and landing inside or outside the 15s
+- ruck speed and the share inside 3s
+- 22m entries from tracked position, kicked against carried
+
+Still to do:
+- [ ] **Pass 5, Players.** A squad list per match (number and name). Pick the players for each event, in its own view and in Review. Per-player stats (tackles, carries and metres, kicks) and export. `TagEvent.players` is already in the model, sanitiser and rules.
+- [x] **Deploy the Firestore rules** (`end`, `dur` on events, plus the `marks` collection; deployed 5 Oct 2026).
+- [ ] **Measure in the extension, on a real recording:**
+  - Clicking start then end on a playing video.
+  - The next kick or carry follows.
+  - Esc drops a half-done measurement.
+  - R and R time a ruck, and the ruck takes its side from Pass 1.
+  - Removing a ruck with ✕.
+  - Six view buttons fit the 440px panel.
+  - Stoppage buttons on the video. In the web build, checked 4 Oct 2026: labels, events at the whistle, corrections, restarts, kick to touch staying dead until the lineout, and the stats split. Still to check in Veo:
+    - The two rows fit over the video without hiding Veo's controls.
+    - The option row appears for Pen and FK.
+    - "To video time" in Review.
+  - Restart buttons (Throw, Quick throw, Feed, Restart, Missed touch, Missed · play on) on the video. In the web build, checked 4 Oct 2026: whose comes from possession, and a penalty's throw answers whose penalty it was. Still to check in Veo: three rows fitting over the video.
+  - Opposition penalties won and handling errors are counted but not shown in the deck or observations yet.
+  - Running Track from the video:
+    - A click after Ball dead or Clock stopped restarts both, and the first click in a half adds Half start.
+    - The top-right video buttons light while in force, and pressing them never counts as a pitch click.
+    - Veo's own controls under them stay usable.
+  - Track's list (Track changes only): with Follow video, the ▶ row stays centred at 2×. Tapping a row seeks, ✕ removes a change or a kick-off, and scrolling by hand holds the follow off for 4s.
+  - Ctrl+click on Track (5 Oct 2026, typechecked only): a position with nobody's ball. Check that the pulse and band are yellow, that the row reads "nobody's ball", that it survives a reload and a shared match, and that macOS doesn't show its context menu.
+  - Track's ⇆ (built 5 Oct 2026, typechecked only): opens a ±5 s slider above the list. Check that the video pauses and follows the slider, that ← → step 0.1 s (Shift 1 s), and that Enter saves and Esc cancels (the video goes back). Check that a penalty's event moves with its whistle mark, that Undo puts both back, and that the change syncs on a shared match.
+  - The Track band on the video: it should sit on the right zone and follow the camera at 2×. Check its colours (blue, red, grey, yellow) and that it goes when you leave Track. Uncalibrated, the zone's ends along the pitch can be a few metres out.
+  - Half start / Half end on Track, including Veo's own (the 26 Sep 3s v Swanley recording has both, at about 5:41, 47:33, 53:46 and 1:44:24 of video):
+    - They should appear in Track and Review as "(from Veo)".
+    - H1 should total up to the H1 end.
+    - Review should skip from the H1 end to the H2 kick-off.
+    - Veo's tries and conversions appear as "Try (from Veo)", and the ball is dead until the next click. Veo's markers sit a little ahead of the moment. Fixed delays per kind (`VEO_DELAYS`: half start 0 s, the rest +3 s). Check the others against a few of each.
+    - With Veo's half markers missing, our own Half start marks could set the halves; not done yet.
+  - Kick-off: K / Shift+K and the buttons on Track tag one and put the ball live. In the web build, checked 4 Oct 2026: ball in play 9:00 of 10:00.
+  - The playback bar on Track and Measure: play and pause, ±5 s, and speeds 1–3×. Check the speed holds when Veo swaps its video, and that Veo's own controls stay in step. Space and ← → in these views no longer reach Veo's shortcuts.
+- [ ] **Distance and kick target on a deck slide.**
+- [ ] **Opposition ruck speed:** rucks on their ball are timed but not shown.
+- [ ] **Full workflow without Pass 1 done:** the manual 22m entry buttons are hidden, so nothing is counted. Consider showing them until the half has a zone mark.
+
+## Pass 1, Track (position, possession, ball live/dead, clock)
+
+Built on 4 Oct 2026. The web build was checked on localhost: the Ball live/dead toggle, Match Flow ball-in-play (4:00 of 5:00 with a minute dead), and dead spans with their durations in Review, plus an event inside one dimmed.
+
+Still to do:
+- [x] **Deploy the Firestore rules** for the new `marks` subcollection (deployed 5 Oct 2026). Until then, sharing a match with marks fails to write them.
+- [ ] **Extension, on a real recording:**
+  - A plain click and Shift+click on the playing video record zone and possession (amber or blue ring). A click in the same zone does nothing.
+  - **L** and **C** work with the focus on Veo's player, and don't trigger Veo shortcuts.
+  - The ✕ in the recent list removes a mark.
+  - Zones swap ends at half time.
+  - Review skips dead spans while playing, but not when you open an event inside one.
+  - Marks are moved to the right half once Veo's half markers exist.
+- [ ] **Zone accuracy uncalibrated** near the 22s. Setup flags calibration; check how far out it is.
+- [ ] **A tie at the same second** (web clock): a mark and an event at the same mm:ss count the mark as first, so an event tagged just before the whistle reads as dead ball.
+- [ ] **Per-event context in stats:** lineouts won in their 22, penalties conceded in our half. `eventContext` already gives it.
+- [ ] **Match Flow on a deck slide.**
+- [ ] **Clock stopped time** is computed (`clockOff`) but not shown.
+- [ ] **Compare tracked 22m entries with tagged ones,** or drop the manual buttons once Track is routine.
+
+## Phased tagging (Setup → Track → Tag → Review)
+
+The 4 Oct 2026 change makes each event a type plus an outcome and details (`src/catalogue.ts`). It adds a Quick / Detailed mode, a Review queue, and a Setup checklist in the extension. These were checked in the web build on localhost:
+- Quick mode gives the same counts and stats as before.
+- A v13 autosave migrates: legacy types, kick details, numeric ids and an unknown type dropped. It re-saves as v14.
+- In Detailed mode, events show "to review" and PAPDA counts unreviewed tackles.
+- The Review flow works: choosing an outcome moves on, and "Lost" stays to ask why.
+- ✎ in the log opens the event, changing the type keeps the details that still fit, and ← → and 1–9 work.
+
+Still to do:
+- [x] **Deploy the Firestore rules.** Deployed 4 Oct 2026, so shared matches accept `outcome`, `attrs`, `players` and `pos`.
+- [ ] **Shared match, two browsers:** a review edit on one shows on the other. A kick outcome from the Quick prompt still syncs. Editing an event an older build tagged (`lineoutWon`) rewrites it as `lineout`.
+- [ ] **Shared match with an older build on the other device.** It writes legacy types, which this build migrates on read. The older build can't read this build's events (it doesn't know `lineout`), so everyone should update.
+- [ ] **Extension.** Checked 4 Oct 2026 on the 26 Sep 3s v Swanley recording:
+  - The Setup checklist read team names from Veo, flagged no half markers, and flagged calibration and H1 attack not set.
+  - Detailed tags take the video time.
+  - Review seeks to 3s before each event and moves on after an outcome.
+
+  It also turned up Setup showing the Defence tab underneath (an id rule outranked the hide, which Match Details also had) and the Setup mode toggle not highlighted. Both are fixed but not rechecked. Still to check:
+  - Setup again after the fix.
+  - The Review timeline against a playing video:
+    - The ▶ marker moves.
+    - The current event opens and stays centred.
+    - Follow video off stops it.
+    - Scrolling by hand holds it off for 4s.
+    - Tapping an event seeks.
+    - After an outcome, it jumps to the next to review.
+    - With Expand to review on, answering a closed row doesn't fight the follow.
+  - Calibrate and Swap from Setup, with the hint showing under the checklist.
+  - Review seeks the video to each event, and Replay works.
+  - ✎ in the Stats log opens Review.
+  - Timeline ticks are grey and dashed until reviewed, then coloured.
+  - Keys in Review only work while the panel has focus.
+- [ ] **Check the outcome and detail lists with the coaches** (`src/catalogue.ts`): penalty reasons, turnover how, kick kinds, lineout "lost to". Adding options is safe. Renaming or removing a key drops it from older files.
+- [ ] **Deck:** add the new breakdowns (lineout by zone, penalty reasons) to a slide. They're only in Stats and the text export so far.
+- [ ] **Phase 3, players:** a squad list per match (number and name), picking the players involved in Review, and per-player stats and export. `TagEvent.players` is already in the model, sanitiser and rules.
+- [ ] **Phase 4, position:** pick where an event happened from Review. In the extension, a click on the video goes through `video-place.ts`. `TagEvent.pos` is reserved, in map units with our attack up.
+- [ ] **Review edits aren't undoable.** Undo still only removes your last tag. A wrong edit is fixed by editing again.
+
+## Needs testing (shared matches)
+
+Tested 4 Oct 2026 in two tabs of one Chrome profile on localhost. These worked:
+- sharing, and joining from the `#m=` link
+- tags, kick outcomes and deletes in both directions
+- undo only taking back your own tags
+- team names, the clock (start, pause, time in step) and a map item
+- Stop, and joining with a wrong code and the right one
+
+Still to check:
+- [ ] **Two real devices, pitch-side.** Two phones on mobile data: a tag shows on the other phone within a second or two, and the clocks agree. If phones' own clocks differ by more than a second or two, `runFrom` needs a server-time offset.
+- [ ] **Offline and back.** Turn on airplane mode while shared, tag, then turn it off. The status should read "Offline · tags will send…", then "Shared · live", and the tags should arrive on the other device. Also reload while offline: the match should reopen from the cache.
+- [ ] **Opening the HTML from `file://` while shared.** The spike worked from `file://`, but the full app hasn't been tested there.
+- [ ] **Extension:** two Chrome profiles on the same Veo recording. Share in one and reload the other: it should join automatically, and the timeline rows should show both people's tags. Share on a recording someone else has already shared should add your tags to it. Halves fixed from Veo's markers should be written back. Check no `veocdn` URL or token reaches Firestore.
+- [ ] **Map edits from two people at once:** rename, In deck, delete map, clear map, undo map item.
+- [ ] **Observations edited on two devices,** in the same section and in different sections.
+- [ ] **Opening a match file while shared** replaces it for everyone (after the confirm).
+- [ ] **Stuck "sending…" status.** It was seen once after reloading over writes queued by an older build, and it didn't come back on a clean build. Watch for it.
+
+## Shared matches: later
+
+- [ ] **Presence:** show how many people are tagging the match.
+- [ ] **A shared indicator in the extension panel's top bar.** The share bar sits in Match Details, so on Tagging you can't see whether you're shared.
+- [ ] **Auto-join in the extension replaces local tags.** If you tagged a recording offline and someone else shared it meanwhile, opening it again joins theirs, and your unshared tags are left only in the local autosave until it's overwritten. Consider offering to add them, as Share does.
+- [ ] **Cleaning up old shared matches.** The rules never let the app delete a match, so they pile up in Firestore. A test match (`4c1ojurI1EkW7tM1AgUr`) is there from 4 Oct 2026.
+- [ ] **App Check** on the Firebase project, to stop other people's code using the open config.
 
 ## Needs testing (extension)
 
-- [ ] **Tagging / Stats / Match Details views.** Check in Veo: Stats opens on the full match, with the tagging tabs and Veo events hidden; its H1 / H2 / Match buttons filter the stats and log and aren't moved by playback. Tagging returns to the last tab, and to the video's half (or the last half when Veo has no half markers). An autosave left in Match view should open on Tagging. Match Details shows the team names and score (editing a name updates the score labels and autosaves), and switching to it and back keeps the half.
+- [ ] **Tag / Stats / Setup views** (Match Details is now Setup, and Tagging is now Tag). Check in Veo: Stats opens on the full match, with the tagging tabs and Veo events hidden; its H1 / H2 / Match buttons filter the stats and log and aren't moved by playback. Tagging returns to the last tab, and to the video's half (or the last half when Veo has no half markers). An autosave left in Match view should open on Tagging. Match Details shows the team names and score (editing a name updates the score labels and autosaves), and switching to it and back keeps the half.
 - [ ] **Exports from inside Veo:** deck, match file and text summary. They use the same code as the web build but weren't exercised in Veo, because they download real files. Also open a match file saved in the extension in the web build. It should load, with `videoTime` simply ignored.
 - [ ] **Veo's panorama/interactive view.** Only the follow-cam `<video>` was checked. If panorama uses something else (canvas or WebGL), the panel should show a "switch to the standard view" message instead of failing silently. Right now nothing handles that case.
 - [ ] **Hide/show panel.** Check that Hide gives Veo its full width and normal look, that the "Live Tag" tab on the right edge brings the panel back, and that the tab's rotated corners and border sit right. Tagging and autosave should keep working while hidden.
@@ -24,7 +196,7 @@
 - [ ] **Calibrate with the try line too.** Calibration uses halfway and a 22 (28m apart on the map), and the try lines are extrapolated. Pitches range from 94m to 100m between try lines, so near the try line a placement can be about 1.5m out. A third click on a try line would fix that.
 
 - [ ] **Extension icon:** `src/ext/public/manifest.json` has no icons, so Chrome shows a generic one.
-- [ ] **Turn Veo events into draft tags.** At the moment the Veo events list only seeks. Veo doesn't say who won a scrum or who scored, so any import would need a quick confirm step per event.
+- [ ] **Turn Veo events into draft tags.** At the moment the Veo events list only seeks. Veo doesn't say who won a scrum or who scored. Its events could become Phase 1 tags with no outcome, which Review then completes.
 - [ ] **Glossary slide:** `addGlossarySlide` in `src/deck/slides.ts` is built but not added to the deck. Decide whether to include it or delete it.
 - [ ] **Upgrade Node to ≥ 22.12** (`asdf` has 22.22.0) so Vite can move from 6 to 8.
 - [ ] **`npm audit`: 5 high-severity advisories.** All denial-of-service bugs that only matter when fed hostile input:
@@ -32,4 +204,4 @@
   - `image-size`, via `pptxgenjs@4.0.1`. Probably never reached in the browser, because images are passed as data URIs with explicit sizes.
 
   `npm audit fix --force` would downgrade both packages, so don't run it. Wait for upstream fixes.
-- [ ] **No git repo yet.** Run `git init` and commit before the next round of changes.
+- [x] **No git repo yet.** There's an initial commit now.

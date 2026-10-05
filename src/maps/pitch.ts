@@ -3,13 +3,19 @@
 import { $ } from '../dom';
 import { state } from '../state';
 import type { KeyEntry, MapItem, PitchMap } from '../types';
+import { generatedMaps, isGenerated } from './generated';
 import {
   KEY_H, LINE_TOOLS, MARKER_TOOLS, PITCH_H, PITCH_W,
   escapeXml, isPale, keyLabel, markerGlyph,
 } from './tools';
 
 export function activeMap(): PitchMap | null {
-  return state.maps.find(m => m.id === state.activeMapId) || null;
+  return state.maps.find(m => m.id === state.activeMapId) || generatedMaps().find(m => m.id === state.activeMapId) || null;
+}
+
+/** The active map, if it can be drawn on: not one built from the events. */
+export function editableMap(): PitchMap | null {
+  return isGenerated(state.activeMapId) ? null : activeMap();
 }
 
 /* A strip of surround outside the touchlines and dead-ball lines, so play on

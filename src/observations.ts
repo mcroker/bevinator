@@ -11,6 +11,7 @@ import { KICK_OUTCOMES } from './constants';
 import type { Observations } from './types';
 import { computeStats } from './stats';
 import { saveState } from './persistence';
+import { pushObservations } from './sync/sync';
 
 function n1(v: number){ return (Math.round(v*10)/10).toFixed(1); }
 function plural(n: number, one: string, many: string){ return n === 1 ? one : many; }
@@ -24,10 +25,11 @@ export function generateObservations(): Observations {
   const D: string[] = [], A: string[] = [], S: string[] = [], K: string[] = [];
 
   /* ---- defence ---- */
-  if(s.tackleAttempts){
+  // Reviewed tackles only: one tagged in Detailed mode has no result yet.
+  if(s.tackleTotal){
     const p = s.tacklePct!;
-    const from = s.tackleMade+' from '+s.tackleAttempts+' '+plural(s.tackleAttempts,'attempt','attempts');
-    if(s.tackleAttempts < 10) D.push('Tackle success of '+p+'%, '+from+'. Too few attempts to read much into the percentage.');
+    const from = s.tackleMade+' from '+s.tackleTotal+' '+plural(s.tackleTotal,'attempt','attempts');
+    if(s.tackleTotal < 10) D.push('Tackle success of '+p+'%, '+from+'. Too few attempts to read much into the percentage.');
     else if(p >= 90) D.push('Tackle success of '+p+'%, '+from+'. That is excellent and both the individual technique and the defensive system are holding up.');
     else if(p >= 80) D.push('Tackle success of '+p+'%, '+from+'. Solid, though where the misses happened matters as much as how many there were.');
     else D.push('Tackle success of '+p+'%, '+from+'. That is below where it needs to be, and the location of the misses is worth a watch back.');
@@ -109,7 +111,9 @@ export function generateObservations(): Observations {
   if(!lTotal && !scTotal) S.push('No set piece was tagged in this period.');
 
   /* ---- kicking ---- */
-  if(!s.kicksTotal){
+  if(!s.kicksTotal && s.kicksTagged){
+    K.push(s.kicksTagged+' kick'+(s.kicksTagged===1?'':'s')+' from hand tagged, with the outcomes still to review.');
+  } else if(!s.kicksTotal){
     K.push('No kicks from hand were tagged. Teams that kick more win close to 80% of their matches, so it is worth asking whether kicking is being left out of the game plan.');
   } else {
     const p = s.kickAdvantage!;
@@ -160,6 +164,7 @@ export function readObservations(): Observations {
 export function onObsEdit(){
   state.observationsTouched = true;
   readObservations();
+  pushObservations();
   saveState();
 }
 
@@ -167,6 +172,7 @@ export function regenerateObservations(){
   state.observations = generateObservations();
   state.observationsTouched = false;
   paintObservations();
+  pushObservations();
   saveState();
   const el = $('obsMsg');
   el.textContent = 'Redrafted from the current numbers';

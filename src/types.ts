@@ -1,4 +1,5 @@
 import type { computeStats } from './stats';
+import type { EventType } from './catalogue';
 
 export type HalfNum = 1 | 2;
 export type Half = HalfNum | 'all';
@@ -7,32 +8,74 @@ export type KickOutcomeKey =
   | 'entry22' | 'territorialGain' | 'turnoverWon' | 'points'
   | 'penaltyFor' | 'oppError' | 'ballRetained';
 
-export type EventType =
-  | 'tackleMade' | 'tackleMissed' | 'turnoverWon' | 'turnoverLost' | 'penaltyConceded'
-  | 'oppPass' | 'gainlineConceded' | 'oppNoGainline' | 'oppLineBreak' | 'oppEntry22'
-  | 'ourPass' | 'oppTackleAttempt'
-  | 'ourTry' | 'ourConv' | 'ourPen' | 'oppTry' | 'oppConv' | 'oppPen'
-  | 'carryGainlineMade' | 'carryGainlineNo' | 'lineBreak' | 'handlingError'
-  | 'entry22Carry'
-  | 'entry22' // older match files: read as a carried entry
-  | 'lineoutWon' | 'lineoutLost' | 'scrumWon' | 'scrumLost' | 'scrumAgainstHead'
-  | 'kick';
+export type { EventType } from './catalogue';
 
+/* One tag. The type says what happened (Phase 1); the outcome and details
+   can come later (Phase 2). The types, outcomes and details are listed in
+   catalogue.ts. */
 export interface TagEvent {
-  id: number;
+  id: string;
   type: EventType;
   half: HalfNum;
   time: string;
-  detail?: KickOutcomeKey | null;
+  outcome?: string;                 // absent: not reviewed yet (when the type takes one)
+  attrs?: Record<string, string>;   // details, e.g. {zone:'middle'}
+  players?: {num: number; role?: string}[]; // reserved: Phase 3, players involved
+  pos?: {x: number; y: number};     // Pass 4: where it started on the pitch, map units with our attack up
+  end?: {x: number; y: number};     // Pass 4: where it ended (kicks and carries), for the distance
+  needs?: string[];                 // details still to answer in Review (a stoppage's who, from Track)
+  // Worked out from Track (infer.ts), not yet confirmed: stats ignore it
+  // until it's accepted in Review. `from`: the Track mark an auto-made
+  // turnover came from.
+  auto?: {outcome?: string; attrs?: Record<string, string>; from?: string};
+  link?: string;                    // a goal kick's try or penalty; an auto scoring event's goal kick
+  dur?: number;                     // Pass 4: seconds it lasted (a ruck, from going to ground to the ball out)
   videoTime?: number; // seconds into the recording, when tagged against a video
 }
+
+export type TagMode = 'quick' | 'detailed';
+/** Full: passes 1–5 (Track, Tag, Review, Measure, Players). Simplified,
+    stored as 'reduced': passes 2 and 3 (Tag, Review). */
+export type Workflow = 'full' | 'reduced';
+
+/* Pass 1 (track.ts): the state of play, as the points where it changes.
+   Each lasts until the next change of the same kind, and an event takes
+   its context from whatever holds at its moment. */
+export type ZoneKey = 'opp22' | 'oppHalf' | 'ourHalf' | 'our22';
+export interface TrackMark {
+  id: string;
+  kind: 'zone' | 'ball' | 'clock' | 'period' | 'kick';
+  value: string;        // zone: a ZoneKey; ball: live | dead; clock: on | off; period: start | end (of a half); kick: dead (a kick while the ball is dead)
+  poss?: 'us' | 'opp';  // zone: who has the ball
+  x?: number; y?: number; // zone: where the ball was clicked, map units with our attack up
+  half: HalfNum;
+  time: string;         // as shown, like an event's
+  t: number;            // seconds: video time against a recording, else the match clock
+  label?: string;       // only on marks lifted from Veo ("Try"), never stored
+  // ball dead: why, who gets the restart, how they took it, and the Pass 2
+  // event it made (a penalty, free kick or handling error)
+  reason?: Stoppage;
+  to?: 'us' | 'opp';
+  option?: string;
+  ev?: string;
+  // ball live (a position, or a plain ball-live): how play restarted, when
+  // it was a restart button rather than a click (see RESTARTS in track.ts)
+  how?: string;
+  tv?: 'no';            // a position: its suggested turnover was dismissed
+}
+
+export type Stoppage = 'touch' | 'try' | 'penalty' | 'freeKick' | 'handling' | 'other';
 
 /** Where tag times come from when tagging against a recording rather than
     the match clock. */
 export interface TimeSource {
   label(): string;      // shown and stored as the event time, mm:ss
+  labelAt?(seconds: number): string; // the same, for another point in the recording
   seconds(): number;    // position in the recording
   seek(seconds: number): void;
+  play?(): void;
+  pause?(): void;
+  playing?(): boolean;
   half?(): HalfNum | null; // which half the recording is in, if known
 }
 
@@ -80,14 +123,24 @@ export interface Snapshot {
   team: string;
   opp: string;
   currentHalf: Half;
-  idCounter: number;
-  pendingKickId: number | null;
+  pendingKickId: string | null;
   clockSeconds: number;
   events: TagEvent[];
+  marks?: TrackMark[];
   maps: PitchMap[];
   activeMapId: string | null;
   observations: Observations;
   observationsTouched: boolean;
+  tagMode?: TagMode;
+  workflow?: Workflow;
+  genInDeck?: Record<string, boolean>;
+  squad?: Player[];
+  dismissed?: string[];
+  accepted?: string[];
+  playerTypes?: string[];
 }
+
+/** Pass 6: a shirt number on the day, and the name to show for it. */
+export interface Player { num: number; name: string }
 
 export type Stats = ReturnType<typeof computeStats>;

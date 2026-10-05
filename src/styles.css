@@ -98,6 +98,30 @@ header{
 }
 .resumenote button.ghost{background:transparent; border:1px solid var(--amber); color:var(--amber);}
 
+/* Shared match: share or join, then the code and connection state */
+.sharebar{
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+  background:var(--surface); border:1px solid var(--line);
+  border-radius:8px; padding:8px 12px; margin-bottom:10px; font-size:12.5px; color:var(--muted);
+}
+.sharebar > span{display:flex; align-items:center; flex-wrap:wrap; gap:8px;}
+.sharebar.on .share-off, .sharebar:not(.on) .share-on{display:none;}
+.sharebar button{
+  background:var(--amber); color:var(--ink); border:none; font-family:'Barlow'; font-weight:700;
+  font-size:12.5px; padding:7px 14px; border-radius:6px; cursor:pointer;
+}
+.sharebar button.ghost{background:transparent; border:1px solid var(--amber); color:var(--amber);}
+.sharebar input{
+  background:var(--ink); border:1px solid var(--line); color:var(--text);
+  font-family:'Barlow'; font-size:13px; padding:6px 9px; border-radius:6px; width:190px; max-width:100%;
+}
+.sharebar b{color:var(--text); font-family:'Barlow Condensed'; font-size:14px; letter-spacing:.03em; user-select:all;}
+.share-dot::before{content:'●'; margin-right:6px;}
+.share-dot.ok{color:var(--positive);}
+.share-dot.wait{color:var(--amber);}
+.share-dot.bad{color:var(--negative);}
+#shareMsg{font-size:12px;}
+
 .timebar{
   display:flex; align-items:center; gap:8px; background:var(--surface);
   border:1px solid var(--line); border-radius:8px; padding:10px 14px; flex-wrap:wrap;
@@ -115,7 +139,19 @@ header{
 }
 .clockbtn.running{background:var(--amber); color:var(--ink); border-color:var(--amber);}
 .clockbtn.ghost{color:var(--muted);}
-.timebar .hint{font-size:11px; color:var(--muted); margin-left:auto; text-align:right; max-width:190px; line-height:1.3;}
+/* Quick: outcome in one tap. Detailed: the type now, the rest in Review. */
+.mode-toggle{display:inline-flex; gap:4px;}
+.mode-toggle button{
+  background:var(--surface-alt); border:1px solid var(--line); color:var(--muted);
+  font-family:'Barlow'; font-weight:600; font-size:12.5px; padding:7px 10px; border-radius:6px; cursor:pointer;
+}
+.mode-toggle button.active{background:var(--amber); color:var(--ink); border-color:var(--amber);}
+.app.detailed .q-only, .app:not(.detailed) .d-only{display:none;}
+/* Pass 1's ball live / dead, beside the clock. */
+.clockbtn.ball-tog{color:var(--positive);}
+.reduced-flow .ball-tog{display:none;}
+.clockbtn.ball-tog.off{color:var(--negative); border-color:rgba(232,69,44,0.5);}
+.timebar .info.hint{margin-left:auto;}
 
 /* Tabs */
 .tabs{display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap;}
@@ -198,11 +234,13 @@ header{
 #panel-setpiece .sp-lineout{grid-area:1 / 1;}
 #panel-setpiece .sp-scrum  {grid-area:1 / 2;}
 #panel-setpiece .sp-kick   {grid-area:2 / 1;}
+#panel-setpiece .sp-ko     {grid-area:2 / 2;}
 @media (max-width:760px){
   #panel-setpiece.active{grid-template-columns:1fr;}
   #panel-setpiece .sp-lineout{grid-area:1 / 1;}
   #panel-setpiece .sp-kick   {grid-area:2 / 1;}
   #panel-setpiece .sp-scrum  {grid-area:3 / 1;}
+  #panel-setpiece .sp-ko     {grid-area:4 / 1;}
 }
 
 /* ---------------- MAPS TAB ---------------- */
@@ -250,7 +288,6 @@ header{
   background:#FFFFFF; border-radius:4px; display:block;
 }
 .pitch-actions{display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:10px; width:100%;}
-.map-hint{font-size:12px; color:var(--muted); margin:8px 0 0; text-align:center; max-width:420px;}
 .map-meta{display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:10px; font-size:13px;}
 .map-meta label{display:flex; gap:7px; align-items:center; cursor:pointer; color:var(--text);}
 .map-meta input[type=checkbox]{accent-color:var(--amber); width:16px; height:16px;}
@@ -282,6 +319,26 @@ header{
 }
 .card h3 .tag{color:var(--amber); letter-spacing:.06em;}
 
+/* ⓘ: help text on hover (or tap: it takes focus), so the screen isn't
+   covered in explanations. The text lives in data-tip. */
+.info{
+  position:relative; display:inline-flex; align-items:center; justify-content:center; vertical-align:middle;
+  width:15px; height:15px; margin-left:6px; border-radius:50%; border:1px solid currentColor;
+  color:var(--muted); cursor:help; outline:none; flex:none;
+  font:700 10px/1 'Barlow', sans-serif; letter-spacing:0; text-transform:none;
+}
+.info::before{content:'i';}
+.info:hover, .info:focus{color:var(--amber);}
+.info:hover::after, .info:focus::after{
+  content:attr(data-tip); position:absolute; top:calc(100% + 6px); left:-6px; z-index:60;
+  width:max-content; max-width:min(300px, 80vw); white-space:normal;
+  background:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px 10px;
+  color:var(--text); font:400 12px/1.45 'Barlow', sans-serif; letter-spacing:0; text-transform:none; text-align:left;
+  box-shadow:0 6px 18px rgba(0,0,0,.45);
+}
+.info.tip-left:hover::after, .info.tip-left:focus::after{left:auto; right:-6px;}
+.info[data-tip=""]{display:none;}
+
 /* Collapsible guidance — keeps definitions available without eating height */
 details.note{margin:0 0 9px;}
 details.note summary{
@@ -304,6 +361,94 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 .tagbtn.negative{border-color:rgba(232,69,44,0.45); color:var(--negative);}
 .tagbtn.neutral{border-color:rgba(245,166,35,0.42); color:var(--amber);}
 .tagbtn .count{display:block; font-family:'Barlow Condensed'; font-size:19px; margin-top:3px;}
+.tagbtn .todo{display:block; font-size:10.5px; color:var(--muted); font-weight:500; min-height:1em;}
+
+/* Review (Phase 2): a scrolling timeline of every event, the ones still
+   needing an outcome marked, the open one expanded in place. */
+.rv-filters{display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:10px; font-size:12.5px; color:var(--muted);}
+.rv-filters select, .rv-tools select{
+  background:var(--ink); border:1px solid var(--line); color:var(--text);
+  font-family:'Barlow'; font-size:13px; padding:7px 8px; border-radius:6px;
+}
+.app:not(.veo-mode) .rv-follow{display:none;}
+.rv-list{
+  position:relative; /* offsetTop of the rows is measured from here */
+  max-height:calc(100vh - 240px); min-height:260px; overflow-y:auto; overscroll-behavior:contain;
+  border:1px solid var(--line); border-radius:8px; background:var(--ink);
+}
+.rv-item{border-bottom:1px solid var(--line); border-left:3px solid transparent;}
+.rv-item:last-child{border-bottom:none;}
+.rv-item.tone-positive{border-left-color:rgba(76,175,109,0.6);}
+.rv-item.tone-negative{border-left-color:rgba(232,69,44,0.6);}
+.rv-item.tone-neutral{border-left-color:var(--line);}
+/* Still to review: amber edge and badge, so they stand out while scrolling. */
+.rv-item.todo{border-left-color:var(--amber); background:rgba(245,166,35,0.07);}
+.rv-line{display:flex; align-items:center; gap:10px; padding:8px 10px; cursor:pointer; font-size:13px;}
+.rv-line:hover{background:var(--surface-alt);}
+.rv-t{font-family:'Barlow Condensed'; color:var(--muted); font-size:13px; min-width:44px; flex:none;}
+.rv-l{flex:1; min-width:0;}
+.rv-item.todo .rv-l{color:var(--text);}
+.rv-badge{
+  flex:none; font-family:'Barlow Condensed'; font-weight:700; font-size:11px; letter-spacing:.08em;
+  text-transform:uppercase; color:var(--ink); background:var(--amber); border-radius:4px; padding:2px 6px;
+}
+/* Where the video is. */
+.rv-item.now .rv-t::before{content:'▶ '; color:var(--amber);}
+.rv-item.open{background:var(--surface-alt); box-shadow:inset 0 0 0 1px var(--amber);}
+.rv-edit{padding:4px 10px 12px 13px;}
+/* A closed row still wanting something: just the buttons that answer it. */
+.rv-ask{padding:0 10px 10px 13px;}
+.rv-ask .rv-row{margin-top:2px;}
+.rv-ask .rv-chip{padding:6px 10px; font-size:12.5px;}
+.rv-row{margin-top:8px;}
+.rv-row .gh{
+  font-family:'Barlow Condensed'; font-size:11px; letter-spacing:.08em; text-transform:uppercase;
+  color:var(--muted); margin-bottom:5px;
+}
+.rv-chips{display:flex; flex-wrap:wrap; gap:6px;}
+.rv-chip{
+  background:var(--surface); border:1px solid var(--line); color:var(--text);
+  font-family:'Barlow'; font-weight:600; font-size:13px; padding:8px 11px; border-radius:7px; cursor:pointer;
+}
+.rv-chip.positive{color:var(--positive); border-color:rgba(76,175,109,0.4);}
+.rv-chip.negative{color:var(--negative); border-color:rgba(232,69,44,0.45);}
+.rv-chip.suggested{border-style:dashed; border-color:var(--amber); color:var(--amber);}
+.rv-accept{
+  background:var(--amber); color:var(--ink); border:none; border-radius:7px; cursor:pointer;
+  font-family:'Barlow'; font-weight:700; font-size:12.5px; padding:6px 10px; margin-top:6px;
+}
+.rv-suggest{display:flex; gap:8px; align-items:center; margin-bottom:8px; font-size:12px; color:var(--muted);}
+.rv-suggest button{
+  background:var(--surface-alt); border:1px solid var(--line); color:var(--text);
+  font-family:'Barlow'; font-weight:600; font-size:12.5px; padding:6px 10px; border-radius:6px; cursor:pointer;
+}
+.rv-chip.active{background:var(--amber); color:var(--ink); border-color:var(--amber);}
+.rv-chip.positive.active{background:var(--positive); border-color:var(--positive);}
+.rv-chip.negative.active{background:var(--negative); border-color:var(--negative);}
+.rv-ctx{flex:none; font-size:11.5px; color:var(--muted); white-space:nowrap;}
+/* Tagged while the ball was dead (a penalty at a stoppage). */
+.rv-item.in-dead .rv-line{opacity:.6;}
+/* Pass 1's changes between the events. */
+.rv-mark{
+  display:flex; align-items:center; gap:10px; padding:3px 10px 3px 13px; font-size:12px; color:var(--muted);
+  border-bottom:1px solid var(--line); background:var(--surface);
+}
+.rv-mark .rv-ml{flex:1;}
+.rv-mark .rv-ml[data-action]{cursor:pointer;}
+.rv-mark .rv-ml[data-action]:hover{color:var(--amber);}
+.rv-mark.k-zone .rv-ml{color:var(--text);}
+.rv-mark.dead{background:repeating-linear-gradient(135deg, var(--surface) 0 6px, var(--ink) 6px 12px); color:var(--negative);}
+.rv-mark.k-period{color:var(--amber); font-weight:700; background:var(--surface-alt);}
+.rv-mark button{background:none; border:none; color:var(--muted); cursor:pointer; font-size:12px;}
+.rv-mark button:hover{color:var(--negative);}
+.rv-tools{display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:12px;}
+.rv-tools button{
+  background:var(--surface); border:1px solid var(--line); color:var(--text);
+  font-family:'Barlow'; font-weight:600; font-size:12.5px; padding:7px 10px; border-radius:6px; cursor:pointer;
+}
+.rv-tools button.rv-del{color:var(--negative); margin-left:auto;}
+.review-note{margin:0 0 10px; font-size:12px; color:var(--amber);}
+.review-note:empty{display:none;}
 
 /* Kick outcome inline */
 .kick-outcome{
@@ -330,6 +475,12 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 .stat .label{font-family:'Barlow Condensed'; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);}
 .stat .value{font-family:'Barlow Condensed'; font-size:24px; font-weight:700; margin-top:2px;}
 .stat .sub{font-size:11px; color:var(--muted); margin-top:2px;}
+.stat .value.small{font-size:15px;}
+.ptable{width:100%; border-collapse:collapse; font-size:12.5px;}
+.ptable th{font-family:'Barlow Condensed'; font-weight:600; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); text-align:right; padding:4px 6px; border-bottom:1px solid var(--line);}
+.ptable td{text-align:right; padding:5px 6px; border-bottom:1px solid var(--line);}
+.ptable th:first-child, .ptable td:first-child{text-align:left;}
+.gh-note{font-weight:500; letter-spacing:.04em; text-transform:none; color:var(--muted); font-size:11px; margin-left:6px;}
 
 /* Log */
 .log{max-height:260px; overflow-y:auto;}
@@ -345,6 +496,9 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 .log-item button{
   background:none; border:none; color:var(--negative); cursor:pointer; font-size:13px; font-weight:600;
 }
+.log-item .log-btns{display:flex; flex:none;}
+.log-item button.ed{color:var(--amber);}
+.log-item .todo-label{color:var(--muted); font-style:italic;}
 .empty{color:var(--muted); font-size:13px; padding:8px 0;}
 
 .export-row{display:flex; gap:8px; flex-wrap:wrap;}
@@ -356,6 +510,10 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 #copyMsg, #deckMsg, #fileMsg{font-size:12px; color:var(--positive); margin-left:4px; align-self:center;}
 
 /* Undo bar — reachable from every tab */
+/* The undo bar is fixed over the bottom of the window, so a scrolling list
+   whose lower edge sits behind it gets room at its end: its last rows can
+   always be scrolled clear of the bar. */
+.rv-list, .log{padding-bottom:64px;}
 .undobar{
   position:fixed; left:0; right:0; bottom:0; z-index:20;
   display:flex; align-items:center; gap:12px;
@@ -373,5 +531,9 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 
 @media (max-width:600px){
   .meta-inputs input{width:110px;}
-  .timebar .hint{display:none;}
 }
+
+/* Maps drawn from the events: read-only, so the drawing controls go. */
+.map-chip.gen{font-style:italic;}
+.gen-map #mapNameInput, .gen-map [data-action="deleteMap"], .gen-map .pitch-actions button,
+.gen-map .tool-group:not(:has(#swatches)){display:none;}

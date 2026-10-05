@@ -5,7 +5,10 @@ import {
   LINE_TOOLS, MAP_COLOURS, MARKER_TOOLS, PITCH_H, PITCH_W, TEXT_TOOLS,
   isLineTool, isTextTool, markerGlyph, toolDefaultColour, toolLabel,
 } from './tools';
-import { activeMap, drawPitch } from './pitch';
+import { activeMap, drawPitch, editableMap } from './pitch';
+import type { MapItem } from '../types';
+import { newId } from '../ids';
+import { deleteMapItems, isSharing, putMapItem } from '../sync/sync';
 
 /* ---- tool palette ---- */
 
@@ -37,9 +40,10 @@ function paintToolState(){
   $$<HTMLElement>('.swatch').forEach(el =>
     el.classList.toggle('active', el.dataset.colour === state.mapColour));
   const hint = $('mapHint');
-  if(isLineTool(state.mapTool)) hint.textContent = 'Press and drag from where the '+toolLabel(state.mapTool).toLowerCase()+' starts to where it ends.';
-  else if(isTextTool(state.mapTool)) hint.textContent = 'Tap the pitch to place the text, then type it in.';
-  else hint.textContent = 'Tap the pitch to place a '+toolLabel(state.mapTool).toLowerCase()+'.';
+  // An ⓘ icon: the hint shows on hover (or tap).
+  hint.dataset.tip = isLineTool(state.mapTool) ? 'Press and drag from where the '+toolLabel(state.mapTool).toLowerCase()+' starts to where it ends.'
+    : isTextTool(state.mapTool) ? 'Tap the pitch to place the text, then type it in.'
+    : 'Tap the pitch to place a '+toolLabel(state.mapTool).toLowerCase()+'.';
 }
 
 export function setMapTool(key: string){
@@ -87,28 +91,32 @@ export function onPitchUp(ev: PointerEvent){
     release at `end` (portrait pitch units). Shared by the pitch and, in the
     extension, Veo's video. */
 export function addMapItem(start: PitchPoint, end: PitchPoint){
-  const map = activeMap();
-  if(!map) return;
+  const map = editableMap();
+  if(!map){ flashMapMsg('This map is drawn from the events. Pick or add another to draw on.'); return; }
   const dragStart = clampPoint(start.x, start.y);
   end = clampPoint(end.x, end.y);
   const moved = Math.hypot(end.x - dragStart.x, end.y - dragStart.y);
-  const id = 'i'+Date.now()+Math.floor(Math.random()*1000);
+  const id = newId();
   const mapTool = state.mapTool, mapColour = state.mapColour;
+  let item: MapItem;
 
   if(isLineTool(mapTool)){
     if(moved < 25){ flashMapMsg('Drag further to draw a '+toolLabel(mapTool).toLowerCase()); return; }
-    map.items.push({id:id, kind:'line', tool:mapTool, colour:mapColour,
-                    x1:dragStart.x, y1:dragStart.y, x2:end.x, y2:end.y});
+    item = {id:id, kind:'line', tool:mapTool, colour:mapColour,
+            x1:dragStart.x, y1:dragStart.y, x2:end.x, y2:end.y};
   } else if(isTextTool(mapTool)){
     const text = prompt(mapTool === 'note' ? 'Note text' : 'Label text', '');
     if(text === null || !text.trim()) return;
-    map.items.push({id:id, kind:'text', tool:mapTool, colour:mapColour,
-                    x:dragStart.x, y:dragStart.y, text:text.trim()});
+    item = {id:id, kind:'text', tool:mapTool, colour:mapColour,
+            x:dragStart.x, y:dragStart.y, text:text.trim()};
   } else {
     const def = MARKER_TOOLS.find(t=>t.key===mapTool)!;
-    map.items.push({id:id, kind:'marker', tool:mapTool, shape:def.shape, colour:mapColour,
-                    x:dragStart.x, y:dragStart.y});
+    item = {id:id, kind:'marker', tool:mapTool, shape:def.shape, colour:mapColour,
+            x:dragStart.x, y:dragStart.y};
   }
+  map.items.push(item);
+  state.myMapItemIds.push(id);
+  putMapItem(map.id, item);
   drawPitch();
   saveState();
 }
@@ -116,17 +124,22 @@ export function addMapItem(start: PitchPoint, end: PitchPoint){
 export function onPitchLeave(){ state.dragStart = null; }
 
 export function undoMapItem(){
-  const map = activeMap();
-  if(!map || !map.items.length){ flashMapMsg('Nothing to undo'); return; }
-  map.items.pop();
+  const map = editableMap();
+  // On a shared match, only what was drawn on this device.
+  const mine = new Set(state.myMapItemIds);
+  const last = map && [...map.items].reverse().find(it => !isSharing() || mine.has(it.id));
+  if(!map || !last){ flashMapMsg('Nothing to undo'); return; }
+  map.items = map.items.filter(it => it !== last);
+  deleteMapItems([last.id]);
   drawPitch();
   saveState();
 }
 
 export function clearMap(){
-  const map = activeMap();
+  const map = editableMap();
   if(!map || !map.items.length) return;
-  if(!confirm('Clear everything on "'+map.name+'"?')) return;
+  if(!confirm('Clear everything on "'+map.name+'"'+(isSharing() ? ' for everyone on this match' : '')+'?')) return;
+  deleteMapItems(map.items.map(it => it.id));
   map.items = [];
   drawPitch();
   saveState();

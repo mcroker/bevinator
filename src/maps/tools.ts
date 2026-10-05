@@ -8,6 +8,7 @@
 ---------------------------------------------------------------- */
 
 import type { MarkerShape, PitchMap } from '../types';
+import { newId } from '../ids';
 
 export const PITCH_W = 700, PITCH_H = 1200;
 export const KEY_H = 210;                       // legend strip beneath the pitch
@@ -47,12 +48,17 @@ export const TEXT_TOOLS: TextTool[] = [
 ];
 
 export function newMap(name: string): PitchMap {
-  return {id:'m'+Date.now()+Math.floor(Math.random()*1000), name:name, inDeck:true, items:[]};
+  return {id:newId(), name:name, inDeck:true, items:[]};
 }
 
 export function defaultMaps(): PitchMap[] {
   return [newMap('Tries Scored'), newMap('Tries Conceded')];
 }
+
+/* Names for the generated maps' symbols (maps/generated.ts), which can't
+   be imported here: tools.ts stays free of state. */
+const GEN_NAMES: Record<string, string> = {};
+export function registerToolNames(names: Record<string, string>){ Object.assign(GEN_NAMES, names); }
 
 export function toolLabel(key: string): string {
   const m = MARKER_TOOLS.find(t=>t.key===key); if(m) return m.name;
@@ -64,7 +70,7 @@ export function toolLabel(key: string): string {
 export function keyLabel(key: string): string {
   const m = MARKER_TOOLS.find(t=>t.key===key); if(m) return m.name;
   const l = LINE_TOOLS.find(t=>t.key===key); if(l) return l.name;
-  return key;
+  return GEN_NAMES[key] ?? key;
 }
 
 export function isLineTool(key: string){ return LINE_TOOLS.some(t=>t.key===key); }
@@ -114,5 +120,5 @@ export function isPale(hex: string | undefined){
 }
 
 export function escapeXml(s: unknown): string {
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }

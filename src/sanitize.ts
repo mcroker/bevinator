@@ -1,0 +1,178 @@
+/* Events, maps and map items arrive from match files, autosaves and other
+   people's devices (shared matches). They end up in innerHTML and SVG, so
+   each field is checked and anything odd is dropped or defaulted. */
+
+import type { MapItem, MarkerShape, PitchMap, TagEvent, TrackMark } from './types';
+import { LEGACY, def, isEventType, kickOutcomeKey } from './catalogue';
+import { validId } from './ids';
+
+type Raw = Record<string, unknown>;
+
+const isObj = (v: unknown): v is Raw => !!v && typeof v === 'object';
+const num = (v: unknown, lo: number, hi: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null;
+const word = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9]{1,40}$/.test(v) ? v : null;
+const colour = (v: unknown) => typeof v === 'string' && /^#[0-9A-Fa-f]{6}$/.test(v) ? v : '#E8452C';
+const SHAPES: MarkerShape[] = ['triangle','diamond','rect','hept','cross','circle'];
+
+export function cleanEvent(raw: unknown, id?: string): TagEvent | null {
+  if(!isObj(raw)) return null;
+  const eid = validId(id ?? raw.id);
+  const half = raw.half === 1 || raw.half === 2 ? raw.half : null;
+  // Before v14 the outcome was part of the type (lineoutWon).
+  const legacy = typeof raw.type === 'string' && Object.hasOwn(LEGACY, raw.type) ? LEGACY[raw.type] : null;
+  const type = legacy ? legacy.type : raw.type;
+  if(!eid || !half || !isEventType(type)) return null;
+  const e: TagEvent = {
+    id: eid,
+    type,
+    half,
+    time: typeof raw.time === 'string' ? raw.time.slice(0, 8) : '',
+  };
+  const d = def(type);
+  // Set by a later edit, else as the legacy type implied. A pre-v14 kick's
+  // detail is its outcome, and no detail meant no advantage.
+  const outcome = 'outcome' in raw ? raw.outcome
+    : legacy ? legacy.outcome
+    : type === 'kick' && 'detail' in raw ? (kickOutcomeKey(raw.detail as string) ? raw.detail : 'none')
+    : undefined;
+  if(d.outcomes.some(o => o.key === outcome)) e.outcome = outcome as string;
+  const given = isObj(raw.attrs) ? raw.attrs : {};
+  const attrs: Record<string, string> = {};
+  for(const a of d.attrs){
+    const v = Object.hasOwn(given, a.key) ? given[a.key] : legacy?.attrs?.[a.key];
+    if(a.options.some(o => o[0] === v)) attrs[a.key] = v as string;
+  }
+  if(Object.keys(attrs).length) e.attrs = attrs;
+  if(Array.isArray(raw.players)){
+    const players = raw.players.slice(0, 15).flatMap(p => {
+      const n = isObj(p) ? num(p.num, 0, 99) : null;
+      if(n === null || !Number.isInteger(n) || n < 1) return [];
+      const role = isObj(p) ? word(p.role) : null;
+      return [role ? {num: n, role} : {num: n}];
+    });
+    if(players.length) e.players = players;
+  }
+  const point = (p: unknown) => {
+    if(!isObj(p)) return null;
+    const x = num(p.x, -500, 2000), y = num(p.y, -500, 2000);
+    return x !== null && y !== null ? {x, y} : null;
+  };
+  const pos = point(raw.pos), end = point(raw.end);
+  if(pos) e.pos = pos;
+  if(end) e.end = end;
+  if(Array.isArray(raw.needs)){
+    const needs = raw.needs.map(word).filter((k): k is string => !!k && d.attrs.some(a => a.key === k)).slice(0, 5);
+    if(needs.length) e.needs = needs;
+  }
+  if(isObj(raw.auto)){
+    const a = raw.auto, auto: NonNullable<TagEvent['auto']> = {};
+    if(d.outcomes.some(o => o.key === a.outcome)) auto.outcome = a.outcome as string;
+    if(isObj(a.attrs)){
+      const at: Record<string, string> = {};
+      for(const x of d.attrs) if(x.options.some(o => o[0] === (a.attrs as Raw)[x.key])) at[x.key] = (a.attrs as Raw)[x.key] as string;
+      if(Object.keys(at).length) auto.attrs = at;
+    }
+    const from = validId(a.from);
+    if(from) auto.from = from;
+    // A `from` alone: the event itself is the suggestion (infer.ts).
+    if(auto.outcome || auto.attrs || auto.from) e.auto = auto;
+  }
+  const link = validId(raw.link);
+  if(link) e.link = link;
+  const dur = num(raw.dur, 0, 600);
+  if(dur !== null) e.dur = dur;
+  const v = num(raw.videoTime, 0, 1e6);
+  if(v !== null) e.videoTime = v;
+  return e;
+}
+
+const MARK_VALUES: Record<TrackMark['kind'], string[]> = {
+  zone: ['opp22', 'oppHalf', 'ourHalf', 'our22'], ball: ['live', 'dead'], clock: ['on', 'off'], period: ['start', 'end'], kick: ['dead'],
+};
+
+export function cleanMark(raw: unknown, id?: string): TrackMark | null {
+  if(!isObj(raw)) return null;
+  const mid = validId(id ?? raw.id);
+  const kind = raw.kind as TrackMark['kind'];
+  const half = raw.half === 1 || raw.half === 2 ? raw.half : null;
+  const t = num(raw.t, 0, 1e6);
+  if(!mid || !half || t === null || !Object.hasOwn(MARK_VALUES, kind) || !MARK_VALUES[kind].includes(raw.value as string)) return null;
+  const m: TrackMark = {id: mid, kind, value: raw.value as string, half, t,
+    time: typeof raw.time === 'string' ? raw.time.slice(0, 8) : ''};
+  if(kind === 'ball' && raw.value === 'dead'){
+    if(['touch', 'try', 'penalty', 'freeKick', 'handling', 'other'].includes(raw.reason as string)) m.reason = raw.reason as TrackMark['reason'];
+    if(raw.to === 'us' || raw.to === 'opp') m.to = raw.to;
+    const opt = word(raw.option);
+    if(opt) m.option = opt;
+    const ev = validId(raw.ev);
+    if(ev) m.ev = ev;
+  }
+  if(raw.tv === 'no') m.tv = 'no';
+  const how = word(raw.how);
+  if(how && (kind === 'zone' || (kind === 'ball' && raw.value === 'live'))) m.how = how;
+  if(kind === 'zone'){
+    // No poss: a Ctrl-click, nobody's ball.
+    if(raw.poss === 'us' || raw.poss === 'opp') m.poss = raw.poss;
+    const x = num(raw.x, -500, 2000), y = num(raw.y, -500, 2000);
+    if(x !== null && y !== null){ m.x = x; m.y = y; }
+  }
+  return m;
+}
+
+export function cleanItem(raw: unknown, id?: string): MapItem | null {
+  if(!isObj(raw)) return null;
+  const iid = validId(id ?? raw.id);
+  const tool = word(raw.tool);
+  if(!iid || !tool) return null;
+  // Generous bounds: the map is 700×1200 plus its surround.
+  const c = (v: unknown) => num(v, -500, 2000);
+  if(raw.kind === 'marker'){
+    const x = c(raw.x), y = c(raw.y);
+    if(x === null || y === null) return null;
+    const shape = SHAPES.includes(raw.shape as MarkerShape) ? raw.shape as MarkerShape : 'circle';
+    return {id: iid, kind: 'marker', tool, shape, colour: colour(raw.colour), x, y};
+  }
+  if(raw.kind === 'line'){
+    const x1 = c(raw.x1), y1 = c(raw.y1), x2 = c(raw.x2), y2 = c(raw.y2);
+    if(x1 === null || y1 === null || x2 === null || y2 === null) return null;
+    return {id: iid, kind: 'line', tool, colour: colour(raw.colour), x1, y1, x2, y2};
+  }
+  if(raw.kind === 'text'){
+    const x = c(raw.x), y = c(raw.y);
+    if(x === null || y === null || typeof raw.text !== 'string') return null;
+    return {id: iid, kind: 'text', tool, colour: colour(raw.colour), x, y, text: raw.text.slice(0, 500)};
+  }
+  return null;
+}
+
+export function cleanMap(raw: unknown, id?: string): PitchMap | null {
+  if(!isObj(raw)) return null;
+  const mid = validId(id ?? raw.id);
+  if(!mid) return null;
+  const items = Array.isArray(raw.items) ? raw.items.map(i => cleanItem(i)).filter((i): i is MapItem => !!i) : [];
+  return {
+    id: mid,
+    name: typeof raw.name === 'string' ? raw.name.slice(0, 80) : 'Map',
+    inDeck: raw.inDeck !== false,
+    items,
+  };
+}
+
+export function cleanSquad(v: unknown): {num: number; name: string}[] {
+  if(!Array.isArray(v)) return [];
+  return v.flatMap(p => {
+    const n = isObj(p) ? num(p.num, 1, 99) : null;
+    if(n === null || !Number.isInteger(n)) return [];
+    return [{num: n, name: isObj(p) && typeof p.name === 'string' ? p.name.slice(0, 40) : ''}];
+  }).slice(0, 60);
+}
+
+/** A list of ids (dismissed suggestions). */
+export function cleanIds(v: unknown): string[] {
+  return Array.isArray(v) ? [...new Set(v.map(validId).filter((x): x is string => !!x))].slice(0, 2000) : [];
+}
+
+export function cleanLines(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((l): l is string => typeof l === 'string').map(l => l.slice(0, 1000)).slice(0, 50) : [];
+}

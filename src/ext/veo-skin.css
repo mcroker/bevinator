@@ -39,6 +39,8 @@ html:not(.livetag-on) .livetag-tl-chart, html:not(.livetag-on) .livetag-tl-side{
 .livetag-tl-chart .lt-pos .lt-tick{ stroke: #4CAF6D; }
 .livetag-tl-chart .lt-neg .lt-tick{ stroke: #E8452C; }
 .livetag-tl-chart .lt-neu .lt-tick{ stroke: #F5A623; }
+/* Tagged, outcome still to add in Review. */
+.livetag-tl-chart .lt-todo .lt-tick{ stroke: #8A8F98; stroke-dasharray: 3 3; }
 .livetag-tl-side .lt-cap{
   display: flex; align-items: center; padding-left: 18px;
   font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 11px;

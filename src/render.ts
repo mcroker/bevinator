@@ -1,65 +1,63 @@
-import { $, oppName, teamName } from './dom';
+import { $, $$, oppName, teamName } from './dom';
 import { state } from './state';
 import { KICK_OUTCOMES } from './constants';
-import type { EventType, KickOutcomeKey, TagEvent } from './types';
+import { eventLabel, fits, isEventType, isSuggested, needsReview, optionName } from './catalogue';
+import { paintReview } from './review';
 import { computeStats } from './stats';
 import { updateUndoBar } from './tagging';
 import { saveState } from './persistence';
-import { canSeek } from './clock';
+import { canSeek, currentSeconds, fmtClock } from './clock';
+import { contextAt, trackStats } from './track';
+import { playerStats, playerTag } from './players';
+import { escapeXml } from './maps/tools';
 
 function txt(id: string, v: string | number){
   $(id).textContent = String(v);
 }
 
+/* Every tag button's count: data-count is the button's own data-arg
+   (type, type:outcome, then details), counted in the half on show. */
+function paintCounts(){
+  const evs = state.events.filter(e => (state.currentHalf==='all' || e.half===state.currentHalf) && !isSuggested(e));
+  $$<HTMLElement>('[data-count]').forEach(el => {
+    const [type, outcome, ...kv] = el.dataset.count!.split(':');
+    if(!isEventType(type)) return;
+    const attrs = kv.length ? Object.fromEntries(kv.map(p => p.split('='))) : undefined;
+    el.textContent = String(evs.filter(e => fits(e, type, outcome || undefined, attrs)).length);
+  });
+  $$<HTMLElement>('[data-todo]').forEach(el => {
+    const n = evs.filter(e => e.type === el.dataset.todo && needsReview(e)).length;
+    el.textContent = n ? n+' to review' : '';
+  });
+}
+
 export function render(){
   // button counts reflect current half only
   const s = computeStats(state.currentHalf);
-  txt('c-tackleMade', s.tackleMade);
-  txt('c-tackleMissed', s.tackleMissed);
-  txt('c-turnoverWon', s.turnoverWon);
-  txt('c-turnoverLost', s.turnoverLost);
-  txt('c-penaltyConceded', s.penalties);
-  txt('c-oppPass', s.oppPass);
-  txt('c-gainlineConceded', s.gainlineConceded);
-  txt('c-oppNoGainline', s.oppNoGainline);
-  txt('c-oppLineBreak', s.oppLineBreak);
-  txt('c-oppEntry22', s.oppEntries);
-  txt('c-ourPass', s.ourPass);
-  txt('c-oppTackleAttempt', s.oppTackleAttempt);
-  txt('c-ourTry', s.ourTry);
-  txt('c-ourConv', s.ourConv);
-  txt('c-ourPen', s.ourPen);
-  txt('c-oppTry', s.oppTry);
-  txt('c-oppConv', s.oppConv);
-  txt('c-oppPen', s.oppPen);
+  paintCounts();
   txt('scoreOurLabel', s.ourPoints);
   txt('scoreOppLabel', s.oppPoints);
   // Name the scoring panels so tagging the wrong side is obvious on the spot.
   txt('scoreOurTeam', teamName() || 'Your team');
   txt('scoreOppTeam', oppName() || 'Opposition');
-  txt('c-carryGainlineMade', s.gainlineMade);
-  txt('c-carryGainlineNo', s.gainlineNo);
-  txt('c-lineBreak', s.lineBreaks);
-  txt('c-handlingError', s.handlingErrors);
-  txt('c-entry22Carry', s.entriesCarry);
-  txt('c-lineoutWon', s.lineoutWon);
-  txt('c-lineoutLost', s.lineoutLost);
-  txt('c-scrumWon', s.scrumWon);
-  txt('c-scrumLost', s.scrumLost);
-  txt('c-scrumAgainstHead', s.scrumAgainstHead);
-  txt('c-kickTotal', s.kicksTotal);
 
   // stats panel
   const halfLabel = state.currentHalf==='all' ? 'Full Match' : 'H'+state.currentHalf;
   txt('statHalfLabel', halfLabel);
   txt('logHalfLabel', halfLabel);
+  txt('statReviewNote', s.toReview ? s.toReview+' event'+(s.toReview===1?'':'s')+' still to review. Percentages count reviewed events only.' : '');
 
   // Defence
   txt('statTackle', s.tacklePct!==null ? s.tacklePct+'%' : '—');
-  txt('statTackleSub', s.tackleTotal ? (s.tackleMade+'/'+s.tackleTotal+' made') : 'no tackles logged');
+  txt('statTackleSub', s.tackleTotal ? (s.tackleMade+'/'+s.tackleTotal+' made') : s.tackleAttempts ? 'tackles still to review' : 'no tackles logged');
   txt('statPapda', s.papda!==null ? s.papda : '—');
   txt('statPapdaSub', s.tackleAttempts ? (s.oppPass+' passes / '+s.tackleAttempts+' tackle attempts') : 'no tackle attempts');
   txt('statPens', s.penalties);
+  txt('statPensSub', [
+    ...Object.entries(s.penaltyReasons).sort((a, b) => b[1]-a[1]).map(([k, n]) => n+' '+optionName('penalty', 'reason', k).toLowerCase()),
+    ...(s.freeKicks ? [s.freeKicks+' free kick'+(s.freeKicks === 1 ? '' : 's')] : []),
+    ...(s.penaltiesWon ? [s.penaltiesWon+' won'] : []),
+  ].join(', '));
   txt('statTurnovers', s.turnoverWon+'/'+s.turnoverLost);
   txt('statOppCarries', s.oppCarries);
   txt('statOppCarriesSub', s.oppCarries ? (s.gainlineConceded+' past the gainline, '+s.oppNoGainline+' stopped') : 'no opposition carries logged');
@@ -87,14 +85,16 @@ export function render(){
 
   // Set piece
   txt('statLineouts', s.lineoutWon+'/'+s.lineoutLost);
-  txt('statLineoutSub', 'including steals');
+  txt('statLineoutSub', s.lineoutSteals ? 'including '+s.lineoutSteals+' stolen on their throw' : 'including steals');
+  const zones = Object.entries(s.lineoutByZone);
+  txt('statLineoutZone', zones.length ? zones.map(([z, n]) => optionName('lineout', 'zone', z)+' '+n.won+'/'+n.lost).join(' · ') : '—');
   txt('statScrums', s.scrumWon+'/'+s.scrumLost);
   txt('statScrumSub', s.scrumAgainstHead+' won against head');
 
   // Kicking
   txt('statKick', s.kickAdvantage!==null ? s.kickAdvantage+'%' : '—');
-  txt('statKickSub', s.kicksTotal ? (s.kicksWithAdvantage+' of '+s.kicksTotal+' kicks from hand with positive outcome') : 'no kicks tagged yet');
-  txt('statKicksTotal', s.kicksTotal);
+  txt('statKickSub', s.kicksTotal ? (s.kicksWithAdvantage+' of '+s.kicksTotal+' kicks from hand with positive outcome') : s.kicksTagged ? 'kicks still to review' : 'no kicks tagged yet');
+  txt('statKicksTotal', s.kicksTagged);
   const outBox = $('statKickOutcomes');
   outBox.innerHTML = '';
   KICK_OUTCOMES.forEach(o => {
@@ -108,6 +108,39 @@ export function render(){
     el.children[2].textContent = sub;
     outBox.appendChild(el);
   });
+
+  // Match flow, from Pass 1
+  const f = trackStats(state.currentHalf);
+  txt('statInPlay', f.tracked && f.total ? fmtClock(f.live) : '—');
+  txt('statInPlaySub', f.tracked && f.total ? f.livePct+'% of '+fmtClock(f.total)+' tracked' : 'mark the ball live / dead in Track');
+  txt('statPossession', f.possPct !== null ? f.possPct+'%' : '—');
+  txt('statTerritory', f.territoryPct !== null ? f.territoryPct+'%' : '—');
+  txt('statTrackedEntries', f.tracked ? f.entries+' / '+f.oppEntries : '—');
+  const ball = state.currentHalf === 'all' ? null : contextAt(currentSeconds(), state.currentHalf).ball;
+  $$<HTMLElement>('.ball-tog').forEach(b => { b.textContent = ball === 'dead' ? 'Ball dead' : 'Ball live'; b.classList.toggle('off', ball === 'dead'); });
+
+  // Distance and ruck speed, from Pass 4
+  const ms = s.measured;
+  const signed = (m: number) => (m >= 0 ? '+' : '')+m.toFixed(1)+' m';
+  txt('statCarryGain', ms.carries ? Math.round(ms.carryGainTotal)+' m' : '—');
+  txt('statCarryGainSub', ms.carries ? signed(ms.carryGainAvg!)+' per carry, '+ms.carries+' carries measured' : 'measure carries in Measure');
+  txt('statKickLength', ms.kickLengthAvg !== null ? Math.round(ms.kickLengthAvg)+' m' : '—');
+  txt('statKickLengthSub', ms.kicks ? 'average length; '+signed(ms.kickGainAvg!)+' territory each, '+Math.round(ms.kickGainTotal)+' m in all ('+ms.kicks+' kicks)' : 'measure kicks in Measure');
+  txt('statKickTarget', ms.outside15Pct !== null ? ms.outside15Pct+'% wide' : '—');
+  txt('statKickTargetSub', ms.kicks ? ms.outside15+' landed outside the 15s, '+ms.inside15+' inside' : 'where measured kicks landed');
+  txt('statRuck', ms.ruckAvg !== null ? ms.ruckAvg.toFixed(1)+' s' : '—');
+  txt('statRuckSub', ms.rucks ? ms.ruckQuickPct+'% inside 3 s, '+ms.rucks+' of our rucks timed' : 'time our rucks in Measure');
+
+  txt('statGoals', s.goalPct !== null ? s.goalPct+'%' : '—');
+  txt('statGoalsSub', s.goalsTried ? s.goalsMade+' of '+s.goalsTried+' made' : 'goal kicks placed in Locate');
+  const choices = Object.entries(s.penChoices);
+  txt('statPenChoices', choices.length ? choices.sort((a, b) => b[1]-a[1]).map(([k, n]) => n+' '+optionName('penalty', 'option', k).toLowerCase()).join(' · ') : '—');
+
+  // Players, from pass 6
+  const pl = playerStats(state.currentHalf);
+  $('statPlayersGroup').style.display = pl.length ? '' : 'none';
+  $('statPlayers').innerHTML = pl.length ? '<table class="ptable"><tr><th>Player</th><th>Tackles</th><th>Missed</th><th>Carries</th><th>Kicks</th><th>Breaks</th><th>T/O won</th><th>Errors</th></tr>'+
+    pl.map(p => '<tr><td>'+escapeXml(playerTag(p.num))+'</td><td>'+p.tackles+'</td><td>'+p.missed+'</td><td>'+p.carries+'</td><td>'+p.kicks+'</td><td>'+p.lineBreaks+'</td><td>'+p.turnovers+'</td><td>'+p.errors+'</td></tr>').join('')+'</table>' : '';
 
   // Scoring
   txt('statOurPoints', s.ourPoints);
@@ -129,39 +162,18 @@ export function render(){
     logEl.innerHTML = '<div class="empty">No events tagged yet.</div>';
   } else {
     logEl.innerHTML = halfEvents.map(e=>{
-      const label = eventLabel(e);
+      // From files and other people's devices: escape before innerHTML.
+      const label = '<span class="'+(needsReview(e) ? 'todo-label' : '')+'">'+escapeXml(eventLabel(e))+'</span>';
       const hm = state.currentHalf==='all' ? '<span class="lh">H'+e.half+'</span>' : '';
       // Tagged against a recording: tapping the entry jumps the video there.
-      const seek = e.videoTime != null && canSeek() ? ' class="seekable" data-action="seekEvent" data-arg="'+e.id+'" title="Play from here"' : '';
-      return '<div class="log-item"><span'+seek+'><span class="lt">'+e.time+'</span>'+hm+label+'</span><button data-action="removeEvent" data-arg="'+e.id+'">✕</button></div>';
+      const seek = e.videoTime != null && canSeek() ? ' class="seekable" data-action="seekEvent" data-arg="'+escapeXml(e.id)+'" title="Play from here"' : '';
+      return '<div class="log-item"><span'+seek+'><span class="lt">'+escapeXml(e.time)+'</span>'+hm+label+'</span><span class="log-btns"><button class="ed" data-action="editEvent" data-arg="'+escapeXml(e.id)+'" title="Add or change the outcome and details">✎</button><button data-action="removeEvent" data-arg="'+escapeXml(e.id)+'" title="Remove">✕</button></span></div>';
     }).join('');
   }
 
+  paintReview();
   updateUndoBar();
   saveState();
 }
 
-export const EVENT_NAMES: Record<EventType, string> = {
-  tackleMade:'Tackle Made', tackleMissed:'Tackle Missed',
-  turnoverWon:'Turnover Won', turnoverLost:'Turnover Lost',
-  penaltyConceded:'Penalty Conceded', oppPass:'Opposition Pass',
-  gainlineConceded:'Gainline Conceded', oppNoGainline:'Opposition Carry — No Gainline',
-  oppLineBreak:'Opposition Line Break', oppEntry22:'Opposition 22m Entry',
-  ourPass:'Team Pass', oppTackleAttempt:'Opp Tackle Attempt',
-  ourTry:'Try — team (5)', ourConv:'Conversion — team (2)', ourPen:'Penalty goal — team (3)',
-  oppTry:'Try — opposition (5)', oppConv:'Conversion — opposition (2)', oppPen:'Penalty goal — opposition (3)',
-  carryGainlineMade:'Carry — Gainline', carryGainlineNo:'Carry — No Gainline', lineBreak:'Line Break', handlingError:'Handling Error',
-  entry22Carry:'22m Entry — Carry', entry22:'22m Entry — Carry', lineoutWon:'Lineout Won', lineoutLost:'Lineout Lost',
-  scrumWon:'Scrum Won', scrumLost:'Scrum Lost', scrumAgainstHead:'Scrum Won Against Head',
-  kick:'Kick from Hand'
-};
-
-const OUTCOME_NAMES: Record<KickOutcomeKey, string> = {entry22:'22m Entry', territorialGain:'Territorial Gain', turnoverWon:'Turnover Won', points:'Points', penaltyFor:'Penalty For', oppError:'Opposition Error', ballRetained:'Ball Retained'};
-
-export function eventLabel(e: TagEvent): string {
-  let label = EVENT_NAMES[e.type] || e.type;
-  if(e.type==='kick'){
-    label += e.detail ? ' → '+OUTCOME_NAMES[e.detail] : ' (no advantage tagged)';
-  }
-  return label;
-}
+export { eventLabel };

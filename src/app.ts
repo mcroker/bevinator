@@ -1,16 +1,20 @@
-import { $, $input, setRoot } from './dom';
+import { $, $$, $input, setRoot } from './dom';
 import { resetState, state } from './state';
-import type { EventType, Half, KickOutcomeKey, TimeSource } from './types';
+import type { Half, KickOutcomeKey, TimeSource } from './types';
 import { paintClock, resetClock, seekVideo, setTimeSource, syncClockFromField, toggleClock } from './clock';
 import {
   discardSaved, localStorageAdapter, offerResume, openMatchFile, resumeSaved, saveMatchFile,
   setStorage, type StorageAdapter,
 } from './persistence';
 import {
-  dismissKick, log, onMetaChange, removeEvent, resolveKick, scoreTry,
-  setHalf, setTab, startKick, undoLast,
+  buildTagButtons, dismissKick, logArg, onMetaChange, removeEvent, resolveKick,
+  paintTagMode, setHalf, setTab, setTagMode, setWorkflow, startKick, undoLast,
 } from './tagging';
+import {
+  openReview, reviewAttr, reviewDelete, reviewNext, reviewOpenEvent, reviewOutcome, reviewReplay, reviewRetime, reviewSuggest, reviewAcceptAll, reviewAccept, setupReview,
+} from './review';
 import { render } from './render';
+import { removeMark, toggleBall, toggleMatchClock } from './track';
 import { copyExport, downloadExport } from './textExport';
 import { defaultMaps } from './maps/tools';
 import { drawPitch } from './maps/pitch';
@@ -21,6 +25,10 @@ import {
 import { addMap, deleteMap, paintMapChips, renameMap, selectMap, setMapInDeck } from './maps/list';
 import { onObsEdit, refreshObservationsIfUntouched, regenerateObservations } from './observations';
 import { exportDeck } from './deck';
+import { newId, validId } from './ids';
+import {
+  flashShareMsg, isSharing, joinSharing, paintShare, sharedCode, startSharing, stopSharing,
+} from './sync/sync';
 
 /* Every clickable element carries data-action (and data-arg where the
    original inline handler took an argument); one listener dispatches. */
@@ -31,12 +39,33 @@ const actions: Record<string, Action> = {
   resumeSaved, discardSaved,
   toggleClock, resetClock,
   setTab: (arg, el) => setTab(arg, el),
-  log: arg => log(arg as EventType),
-  scoreTry, startKick, dismissKick, undoLast,
+  log: arg => logArg(arg),
+  startKick, dismissKick, undoLast,
+  setTagMode: arg => setTagMode(arg === 'detailed' ? 'detailed' : 'quick'),
+  setWorkflow: arg => setWorkflow(arg === 'reduced' ? 'reduced' : 'full'),
   resolveKick: arg => resolveKick(arg as KickOutcomeKey),
-  removeEvent: arg => removeEvent(Number(arg)),
+  removeEvent: arg => removeEvent(arg),
+  editEvent: arg => {
+    openReview(arg);
+    setTab('review', $$('.tab[data-arg="review"]')[0]);
+  },
+  // The row's event: an unopened row in Review answers for itself.
+  reviewOutcome: (arg, el) => reviewOutcome(arg, el.closest<HTMLElement>('.rv-item')?.dataset.id),
+  reviewAttr: (arg, el) => reviewAttr(arg, el.closest<HTMLElement>('.rv-item')?.dataset.id),
+  reviewOpen: arg => reviewOpenEvent(arg),
+  // Pass 1 toggles. Live, the clock is the match clock itself, so only the
+  // ball's live / dead is marked; the extension adds position and clock.
+  trackBall: () => { toggleBall(); },
+  trackClock: () => { toggleMatchClock(); },
+  removeMark: arg => removeMark(arg),
+  seekMark: arg => {
+    const m = state.marks.find(x => x.id === arg);
+    if(m) seekVideo(m.t - 1);
+  },
+  reviewDelete, reviewReplay, reviewNext, reviewRetime, reviewSuggest, reviewAcceptAll,
+  reviewAccept: (_, el) => reviewAccept(el.closest<HTMLElement>('.rv-item')?.dataset.id),
   seekEvent: arg => {
-    const e = state.events.find(ev => ev.id === Number(arg));
+    const e = state.events.find(ev => ev.id === arg);
     // a few seconds early, so the lead-in to the moment is on screen
     if(e && e.videoTime != null) seekVideo(e.videoTime - 3);
   },
@@ -56,16 +85,49 @@ export interface MountOptions {
   timeSource?: TimeSource;
   storage?: StorageAdapter;
   extraActions?: Record<string, Action>;
+  /** The id a newly shared match gets (the Veo extension uses the recording). */
+  shareId?: () => string;
+  /** Told when this device starts or stops following a shared match. */
+  onShareChange?: (id: string | null) => void;
+}
+
+/* Share / join / stop. Kept here rather than in actions{} because they
+   need the mount options. */
+function shareActions(opts: MountOptions): Record<string, Action> {
+  const told = () => opts.onShareChange?.(sharedCode());
+  return {
+    shareLive: () => { startSharing((opts.shareId ?? newId)()).then(told); },
+    joinShared: () => {
+      const code = validId($input('shareCode').value.trim());
+      if(!code){ flashShareMsg('Type the match code you were given', true); return; }
+      if(state.events.length && !confirm('Joining replaces what is tagged on this device with the shared match. Carry on?')) return;
+      joinSharing(code).then(r => { if(r === 'joined'){ $input('shareCode').value = ''; told(); } });
+    },
+    copyShareCode: () => {
+      const code = sharedCode();
+      if(!code) return;
+      navigator.clipboard.writeText(code)
+        .then(() => flashShareMsg('Code copied'))
+        .catch(() => flashShareMsg('Code: '+code));
+    },
+    stopSharing: () => {
+      if(!confirm('Stop following the shared match? What is tagged stays on this device, but new tags won\'t be shared.')) return;
+      stopSharing();
+      told();
+      render();
+    },
+  };
 }
 
 /** Wire the app to markup already in `root` and start it from a blank
     match (or whatever the storage adapter hands back). */
 export async function mountApp(opts: MountOptions){
+  if(isSharing()) stopSharing();
   resetState();
   setRoot(opts.root);
   setTimeSource(opts.timeSource ?? null);
   setStorage(opts.storage ?? localStorageAdapter);
-  const all: Record<string, Action> = {...actions, ...opts.extraActions};
+  const all: Record<string, Action> = {...actions, ...shareActions(opts), ...opts.extraActions};
   const root = opts.root;
 
   root.addEventListener('click', ev => {
@@ -83,6 +145,8 @@ export async function mountApp(opts: MountOptions){
   $input('matchFileInput').addEventListener('change', openMatchFile);
   ['obsDefence','obsAttack','obsSetpiece','obsKicking'].forEach(id => $(id).addEventListener('input', onObsEdit));
 
+  buildTagButtons();
+  setupReview();
   buildToolPalette();
   $('pitchSvg').addEventListener('pointerdown', onPitchDown);
   $('pitchSvg').addEventListener('pointerup', onPitchUp);
@@ -96,6 +160,8 @@ export async function mountApp(opts: MountOptions){
   drawPitch();
 
   await offerResume();
+  paintTagMode();
+  paintShare();
   paintClock();
   render();
   refreshObservationsIfUntouched();
