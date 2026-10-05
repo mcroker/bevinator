@@ -14,7 +14,11 @@
      matches/{id}/mapItems/{id}   a MapItem + mapId + at
 
    Per person, never shared: the half being tagged, the map and tool in
-   use, the open kick prompt, and undo (which only takes back your own). */
+   use, the open kick prompt, and undo (which only takes back your own).
+
+   Only the session's host window talks to Firestore (session/link.ts):
+   the others' changes reach it as ops and go on from there (forwardOp),
+   and whatever Firestore changes goes back to them as a whole-match sync. */
 
 import {
   collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, setDoc, updateDoc, writeBatch,
@@ -22,22 +26,24 @@ import {
   type Unsubscribe, type WriteBatch,
 } from 'firebase/firestore';
 import { firestore } from './firebase';
-import { state } from '../state';
-import { $, $input, appRoot, oppName, teamName } from '../dom';
+import { state, type ShareStatus } from '../state';
+import { changed } from '../store';
 import { cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad } from '../sanitize';
 import { snapshot } from '../persistence';
 import { render } from '../render';
-import { paintMapChips } from '../maps/list';
-import { drawPitch } from '../maps/pitch';
 import { refreshObservationsIfUntouched } from '../observations';
 import { applySharedClock, sharedClock, type SharedClock } from '../clock';
+import { flash, isEditing } from '../flash';
+import { publish, syncAll } from '../session/link';
+import type { MatchFields, Op as LocalOp } from '../session/ops';
 import type { MapItem, Observations, PitchMap, TagEvent, TrackMark } from '../types';
 
 let db: Firestore | null = null;
 let matchId: string | null = null;
 let unsubs: Unsubscribe[] = [];
 
-export const isSharing = () => !!matchId;
+/* In a window that isn't the host, the shared match is the host's. */
+export const isSharing = () => !!(matchId ?? state.share.code);
 
 const matchRef = () => doc(db!, 'matches', matchId!);
 const sub = (name: string) => collection(db!, 'matches', matchId!, name);
@@ -86,9 +92,8 @@ export async function joinSharing(id: string, bringEvents = false): Promise<'joi
     state.myMarkIds = [];
     state.myMapItemIds = [];
     state.pendingKickId = null;
-    $('kickOutcomeBox').style.display = 'none';
     // Joining settles what this device holds, so a resume prompt is moot.
-    $('resumeNote').style.display = 'none';
+    state.resumeText = null;
     state.storageArmed = true;
     const base = Date.now() - mine.length;
     commitAll(mine.map((e, i): Op => b => b.set(doc(sub('events'), e.id), {...e, at: base + i})));
@@ -119,7 +124,7 @@ export function stopSharing(){
   setStatus('off');
 }
 
-export function sharedCode(): string | null { return matchId; }
+export function sharedCode(): string | null { return matchId ?? state.share.code; }
 
 function fail(e: unknown){
   stopSharing();
@@ -151,42 +156,40 @@ function listen(){
     onSnapshot(sub('events'), opts, guard((s: QuerySnapshot<DocumentData>) => {
       track('events', s.metadata);
       eventsSnap = s;
-      if(changed('events', s)) applyEvents(s);
+      if(snapChanged('events', s)) applyEvents(s);
     }), onListenError),
     onSnapshot(sub('marks'), opts, guard((s: QuerySnapshot<DocumentData>) => {
       track('marks', s.metadata);
       marksSnap = s;
-      if(changed('marks', s)) applyMarks(s);
+      if(snapChanged('marks', s)) applyMarks(s);
     }), onListenError),
     onSnapshot(sub('maps'), opts, guard((s: QuerySnapshot<DocumentData>) => {
       track('maps', s.metadata);
       mapsSnap = s;
-      if(changed('maps', s)) applyMaps();
+      if(snapChanged('maps', s)) applyMaps();
     }), onListenError),
     onSnapshot(sub('mapItems'), opts, guard((s: QuerySnapshot<DocumentData>) => {
       track('mapItems', s.metadata);
       itemsSnap = s;
-      if(changed('mapItems', s)) applyMaps();
+      if(snapChanged('mapItems', s)) applyMaps();
     }), onListenError),
   );
 }
 
 // Metadata-only snapshots (a write reaching the server) change nothing to draw.
 const applied = new Set<string>();
-function changed(name: string, s: QuerySnapshot<DocumentData>){
+function snapChanged(name: string, s: QuerySnapshot<DocumentData>){
   if(!applied.has(name)){ applied.add(name); return true; }
   return s.docChanges().length > 0;
 }
-
-function focused(el: Element){ return appRoot().activeElement === el; }
 
 function applyMatch(d: DocumentData){
   if(Array.isArray(d.squad)) state.squad = cleanSquad(d.squad);
   if(Array.isArray(d.dismissed)) state.dismissed = cleanIds(d.dismissed);
   if(Array.isArray(d.accepted)) state.accepted = cleanIds(d.accepted);
   // A name being typed here wins over the echo of an older one.
-  if(typeof d.team === 'string' && !focused($input('teamName'))) $input('teamName').value = d.team.slice(0, 80);
-  if(typeof d.opp === 'string' && !focused($input('oppName'))) $input('oppName').value = d.opp.slice(0, 80);
+  if(typeof d.team === 'string' && !isEditing('team')) state.team = d.team.slice(0, 80);
+  if(typeof d.opp === 'string' && !isEditing('opp')) state.opp = d.opp.slice(0, 80);
 
   /* Untouched observations are drafted from the numbers on each device,
      so only edited text is shared. */
@@ -195,10 +198,8 @@ function applyMatch(d: DocumentData){
     const o = d.observations || {};
     for(const k of OBS_KEYS){
       lastObs[k] = cleanLines(o[k]);
-      const el = $input(OBS_FIELD[k]);
-      if(focused(el)) continue;
-      state.observations[k] = lastObs[k];
-      el.value = lastObs[k].join('\n');
+      if(isEditing('obs-'+k)) continue;
+      state.observations = {...state.observations, [k]: lastObs[k]};
     }
   } else {
     state.observationsTouched = false;
@@ -220,10 +221,7 @@ function applyEvents(s: QuerySnapshot<DocumentData>){
      closes the kick prompt. myEventIds is never pruned for the same
      reason; undo checks the id is still in the match. */
   const removed = s.docChanges().some(c => c.type === 'removed' && c.doc.id === state.pendingKickId);
-  if(state.pendingKickId && removed){
-    state.pendingKickId = null;
-    $('kickOutcomeBox').style.display = 'none';
-  }
+  if(state.pendingKickId && removed) state.pendingKickId = null;
   repaint();
 }
 
@@ -250,27 +248,29 @@ function applyMaps(){
   maps.forEach(m => { m.items = byMap.get(m.id)!.sort((a, b) => a.at - b.at).map(x => x.it); });
   state.maps = maps;
   if(!maps.some(m => m.id === state.activeMapId)) state.activeMapId = maps[0].id;
-  mapsDirty = true;
   repaint();
 }
 
-/* Several snapshots often land together; paint once. */
-let queued = false, mapsDirty = false;
+/* Several snapshots often land together; paint once, and send the
+   session's other windows the match as it now stands. */
+let queued = false;
 function repaint(){
   if(queued) return;
   queued = true;
   queueMicrotask(() => {
     queued = false;
     if(!matchId) return;
-    if(mapsDirty){ mapsDirty = false; paintMapChips(); drawPitch(); }
     render(); // also keeps the local autosave as a backup copy
+    syncAll();
   });
 }
 
 /* ---------------------------------------------------------------
    WRITING
-   Each does nothing unless a match is shared. Writes are not awaited:
-   offline, Firestore queues them and they land when the signal returns.
+   Each change made here is an op: to this person's other windows, and
+   from the host on to Firestore (forwardOp) when the match is shared.
+   Writes are not awaited: offline, Firestore queues them and they land
+   when the signal returns.
 ---------------------------------------------------------------- */
 
 function write(p: Promise<unknown>){
@@ -321,122 +321,125 @@ export function replaceShared(){
   commitAll(ops.concat(seedOps()));
 }
 
-export function putEvent(e: TagEvent){
-  if(!matchId) return;
-  write(setDoc(doc(sub('events'), e.id), {...e, at: Date.now()}));
-}
+export function putEvent(e: TagEvent){ publish({k: 'event', e}); }
 
 /* A null field removes it from the document (an outcome cleared when the
    type changes, or a pre-v14 kick's detail). */
-export function patchEvent(id: string, fields: {[K in keyof TagEvent | 'detail']?: unknown}){
-  if(!matchId) return;
-  const out: Record<string, unknown> = {};
-  for(const [k, v] of Object.entries(fields)) out[k] = v === null ? deleteField() : v;
-  write(updateDoc(doc(sub('events'), id), out));
-}
+export function patchEvent(id: string, fields: {[K in keyof TagEvent | 'detail']?: unknown}){ publish({k: 'eventPatch', id, f: fields}); }
 
-export function deleteEvent(id: string){
-  if(!matchId) return;
-  write(deleteDoc(doc(sub('events'), id)));
-}
+export function deleteEvent(id: string){ publish({k: 'eventDel', id}); }
 
-export function putMark(m: TrackMark){
-  if(!matchId) return;
-  write(setDoc(doc(sub('marks'), m.id), m));
-}
+export function putMark(m: TrackMark){ publish({k: 'mark', m}); }
 
-export function deleteMark(id: string){
-  if(!matchId) return;
-  write(deleteDoc(doc(sub('marks'), id)));
-}
+export function deleteMark(id: string){ publish({k: 'markDel', id}); }
 
-export function putMap(m: PitchMap){
-  if(!matchId) return;
-  // Time as the order: two people adding a map at once both land at the end.
-  write(setDoc(doc(sub('maps'), m.id), {name: m.name, inDeck: m.inDeck !== false, order: Date.now()}));
-}
+export function putMap(m: PitchMap){ publish({k: 'map', id: m.id, name: m.name, inDeck: m.inDeck !== false, isNew: true}); }
 
-const mapPatches = new Map<string, ReturnType<typeof setTimeout>>();
-export function patchMap(m: PitchMap){
-  if(!matchId) return;
-  // Renames arrive per keystroke.
-  clearTimeout(mapPatches.get(m.id));
-  mapPatches.set(m.id, setTimeout(() => {
-    mapPatches.delete(m.id);
-    if(matchId) write(updateDoc(doc(sub('maps'), m.id), {name: m.name, inDeck: m.inDeck !== false}));
-  }, 400));
-}
+export function patchMap(m: PitchMap){ publish({k: 'map', id: m.id, name: m.name, inDeck: m.inDeck !== false}); }
 
-export function deleteMap(m: PitchMap){
-  if(!matchId) return;
-  commitAll([b => b.delete(doc(sub('maps'), m.id)), ...m.items.map((it): Op => b => b.delete(doc(sub('mapItems'), it.id)))]);
-}
+export function deleteMap(m: PitchMap){ publish({k: 'mapDel', id: m.id, items: m.items.map(it => it.id)}); }
 
-export function putMapItem(mapId: string, it: MapItem){
-  if(!matchId) return;
-  write(setDoc(doc(sub('mapItems'), it.id), {...it, mapId, at: Date.now()}));
-}
+export function putMapItem(mapId: string, it: MapItem){ publish({k: 'item', mapId, it}); }
 
-export function deleteMapItems(ids: string[]){
-  if(!matchId || !ids.length) return;
-  commitAll(ids.map((id): Op => b => b.delete(doc(sub('mapItems'), id))));
-}
+export function deleteMapItems(ids: string[]){ if(ids.length) publish({k: 'itemsDel', ids}); }
 
-let teamTimer: ReturnType<typeof setTimeout> | undefined;
+const pushMatch = (f: MatchFields) => publish({k: 'match', f});
+
 /** Pass 5's squad: the whole list, it's short. */
-export function pushSquad(){
-  if(!matchId) return;
-  write(updateDoc(matchRef(), {squad: state.squad}));
-}
+export function pushSquad(){ pushMatch({squad: state.squad}); }
 
 /** Suggestions taken out, so no device makes them again, and Veo's
     markers accepted in Track. */
-export function pushDismissed(){
-  if(!matchId) return;
-  write(updateDoc(matchRef(), {dismissed: state.dismissed, accepted: state.accepted}));
-}
+export function pushDismissed(){ pushMatch({dismissed: state.dismissed, accepted: state.accepted}); }
 
-export function pushTeams(){
-  if(!matchId) return;
-  clearTimeout(teamTimer);
-  teamTimer = setTimeout(() => {
-    if(matchId) write(updateDoc(matchRef(), {team: teamName(), opp: oppName()}));
-  }, 400);
-}
+export function pushTeams(){ pushMatch({team: state.team, opp: state.opp}); }
+
+export function pushObservations(){ pushMatch({observations: state.observations, observationsTouched: state.observationsTouched}); }
+
+export function pushClock(){ pushMatch({clock: sharedClock()}); }
+
+/** Settings kept on this device: to its other windows only. */
+export function pushSettings(){ pushMatch({workflow: state.workflow, genInDeck: state.genInDeck, playerTypes: state.playerTypes}); }
+
+/* ---- the host's writes to Firestore ---- */
+
+const mapPatches = new Map<string, ReturnType<typeof setTimeout>>();
+let teamTimer: ReturnType<typeof setTimeout> | undefined;
+let obsTimer: ReturnType<typeof setTimeout> | undefined;
 
 const OBS_KEYS = ['defence', 'attack', 'setpiece', 'kicking'] as const;
-const OBS_FIELD: Record<keyof Observations, string> = {defence:'obsDefence', attack:'obsAttack', setpiece:'obsSetpiece', kicking:'obsKicking'};
 
-let obsTimer: ReturnType<typeof setTimeout> | undefined;
-/** Only the sections that changed, so two people editing different
-    sections don't undo each other. */
-export function pushObservations(){
+/** A change made in this session, on its way to the shared match. */
+export function forwardOp(op: LocalOp){
   if(!matchId) return;
-  clearTimeout(obsTimer);
-  obsTimer = setTimeout(() => {
-    if(!matchId) return;
-    const patch: Record<string, unknown> = {observationsTouched: state.observationsTouched};
-    if(state.observationsTouched){
-      for(const k of OBS_KEYS){
-        if(state.observations[k].join('\n') !== lastObs[k].join('\n')) patch['observations.'+k] = state.observations[k];
-      }
+  switch(op.k){
+    case 'event':
+      write(setDoc(doc(sub('events'), op.e.id), {...op.e, at: Date.now()}));
+      return;
+    case 'eventPatch': {
+      const out: Record<string, unknown> = {};
+      for(const [k, v] of Object.entries(op.f)) out[k] = v === null ? deleteField() : v;
+      write(updateDoc(doc(sub('events'), op.id), out));
+      return;
     }
-    write(updateDoc(matchRef(), patch));
-  }, 500);
-}
-
-export function pushClock(){
-  if(!matchId) return;
-  write(updateDoc(matchRef(), {clock: sharedClock()}));
+    case 'eventDel': write(deleteDoc(doc(sub('events'), op.id))); return;
+    case 'mark': write(setDoc(doc(sub('marks'), op.m.id), op.m)); return;
+    case 'markDel': write(deleteDoc(doc(sub('marks'), op.id))); return;
+    case 'map': {
+      // Time as the order: two people adding a map at once both land at the end.
+      if(op.isNew){ write(setDoc(doc(sub('maps'), op.id), {name: op.name, inDeck: op.inDeck, order: Date.now()})); return; }
+      // Renames arrive per keystroke.
+      clearTimeout(mapPatches.get(op.id));
+      mapPatches.set(op.id, setTimeout(() => {
+        mapPatches.delete(op.id);
+        const m = state.maps.find(x => x.id === op.id);
+        if(matchId && m) write(updateDoc(doc(sub('maps'), m.id), {name: m.name, inDeck: m.inDeck !== false}));
+      }, 400));
+      return;
+    }
+    case 'mapDel':
+      commitAll([b => b.delete(doc(sub('maps'), op.id)), ...op.items.map((id): Op => b => b.delete(doc(sub('mapItems'), id)))]);
+      return;
+    case 'item': write(setDoc(doc(sub('mapItems'), op.it.id), {...op.it, mapId: op.mapId, at: Date.now()})); return;
+    case 'itemsDel': commitAll(op.ids.map((id): Op => b => b.delete(doc(sub('mapItems'), id)))); return;
+    case 'replace': replaceShared(); return;
+    case 'match': {
+      const f = op.f;
+      const now: Record<string, unknown> = {};
+      if(f.squad) now.squad = state.squad;
+      if(f.dismissed || f.accepted){ now.dismissed = state.dismissed; now.accepted = state.accepted; }
+      if(f.clock) now.clock = sharedClock();
+      if(Object.keys(now).length) write(updateDoc(matchRef(), now));
+      if('team' in f || 'opp' in f){
+        clearTimeout(teamTimer);
+        teamTimer = setTimeout(() => { if(matchId) write(updateDoc(matchRef(), {team: state.team, opp: state.opp})); }, 400);
+      }
+      // Only the sections that changed, so two people editing different
+      // sections don't undo each other.
+      if('observations' in f || 'observationsTouched' in f){
+        clearTimeout(obsTimer);
+        obsTimer = setTimeout(() => {
+          if(!matchId) return;
+          const patch: Record<string, unknown> = {observationsTouched: state.observationsTouched};
+          if(state.observationsTouched){
+            for(const k of OBS_KEYS){
+              if(state.observations[k].join('\n') !== lastObs[k].join('\n')) patch['observations.'+k] = state.observations[k];
+            }
+          }
+          write(updateDoc(matchRef(), patch));
+        }, 500);
+      }
+      return;
+    }
+  }
 }
 
 /* ---------------------------------------------------------------
    STATUS
 ---------------------------------------------------------------- */
 
-type Status = 'off' | 'connecting' | 'live' | 'saving' | 'offline' | 'error';
+type Status = ShareStatus;
 let status: Status = 'off';
-let errorCode = '';
 const meta = new Map<string, SnapshotMetadata>();
 let reachedServer = false;
 
@@ -451,14 +454,17 @@ function track(name: string, m: SnapshotMetadata){
 
 function onListenError(e: Error){ setStatus('error', (e as {code?: string}).code); }
 
+/* In the session's state, so every window of it shows the share bar. */
 function setStatus(s: Status, code?: string){
   if(s === 'off' || s === 'connecting'){ meta.clear(); reachedServer = false; }
   status = s;
-  errorCode = code || '';
-  paintShare();
+  const next = {code: matchId, status: s, error: code || ''};
+  if(JSON.stringify(next) === JSON.stringify(state.share)) return;
+  state.share = next;
+  changed();
 }
 
-const LABELS: Record<Status, [string, string]> = {
+export const SHARE_LABELS: Record<Status, [string, string]> = {
   off: ['', ''],
   connecting: ['Connecting…', 'wait'],
   live: ['Shared · live', 'ok'],
@@ -467,20 +473,6 @@ const LABELS: Record<Status, [string, string]> = {
   error: ['Sharing problem', 'bad'],
 };
 
-export function paintShare(){
-  let bar: HTMLElement;
-  try{ bar = $('shareBar'); }catch(e){ return; } // not mounted yet
-  bar.classList.toggle('on', !!matchId || status === 'connecting');
-  $('shareCodeShown').textContent = matchId || '';
-  const [label, cls] = LABELS[status];
-  const el = $('shareStatus');
-  el.textContent = label + (status === 'error' && errorCode ? ' ('+errorCode+')' : '');
-  el.className = 'share-dot '+cls;
-}
-
 export function flashShareMsg(text: string, isError?: boolean){
-  const el = $('shareMsg');
-  el.textContent = text;
-  el.style.color = isError ? 'var(--negative)' : 'var(--positive)';
-  setTimeout(() => { if(el.textContent === text) el.textContent = ''; }, 4000);
+  flash('share', text, !!isError, 4000);
 }

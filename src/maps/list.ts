@@ -2,12 +2,12 @@
 
 import { $, $input, appRoot } from '../dom';
 import { state } from '../state';
-import { saveState } from '../persistence';
+import { changed } from '../store';
 import { escapeXml, m_inDeck, newMap } from './tools';
 import { activeMap, drawPitch, editableMap } from './pitch';
 import { generatedMaps, isGenerated } from './generated';
 import { flashMapMsg } from './interaction';
-import { deleteMap as deleteSharedMap, isSharing, patchMap, putMap } from '../sync/sync';
+import { deleteMap as deleteSharedMap, isSharing, patchMap, pushSettings, putMap } from '../sync/sync';
 
 export function paintMapChips(){
   const box = $('mapChips');
@@ -32,7 +32,7 @@ export function selectMap(id: string){
   state.activeMapId = id;
   paintMapChips();
   drawPitch();
-  saveState();
+  changed();
 }
 
 export function addMap(){
@@ -51,16 +51,16 @@ export function renameMap(value: string){
   const chip = appRoot().querySelector('.map-chip.active');
   if(chip) chip.textContent = value + (map.items.length ? ' · '+map.items.length : '');
   patchMap(map);
-  saveState();
+  changed();
 }
 
 export function setMapInDeck(on: boolean){
-  if(isGenerated(state.activeMapId)){ state.genInDeck[state.activeMapId!] = !!on; saveState(); return; }
+  if(isGenerated(state.activeMapId)){ state.genInDeck = {...state.genInDeck, [state.activeMapId!]: !!on}; pushSettings(); changed(); return; }
   const map = activeMap();
   if(!map) return;
   map.inDeck = !!on;
   patchMap(map);
-  saveState();
+  changed();
 }
 
 export function deleteMap(){
@@ -73,5 +73,5 @@ export function deleteMap(){
   state.activeMapId = state.maps[0].id;
   paintMapChips();
   drawPitch();
-  saveState();
+  changed();
 }

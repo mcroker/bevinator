@@ -1,0 +1,64 @@
+/* The recording as this session sees it. The Veo tab, which has the
+   <video>, fills it in on every media event and a few times a second while
+   playing, and sends it to the other windows; each window reads it to draw
+   the time, the playback bar and anything that follows the video. Kept
+   apart from `state` because it changes all the time and isn't the match. */
+
+import { fmtClock } from '../clock';
+import type { HalfNum } from '../types';
+
+export interface VideoState {
+  t: number;              // seconds into the recording when sent
+  at: number;             // Date.now() when sent: playing, it has moved on since
+  paused: boolean;
+  rate: number;
+  muted: boolean;
+  duration: number;
+  halfStarts: number[];   // from Veo's "Half start" markers
+  markers: {label: string; seconds: number}[];  // Veo's own events
+  cam: CamState | null;   // Veo's camera data has loaded: map placing on the video
+}
+
+/** Placing on the video (ext/video-place.ts), for its buttons and Setup's checklist. */
+export interface CamState { calibrated: boolean; attack: 'left' | 'right' | null; place: boolean; lines: boolean; calibrating: boolean }
+
+let video: VideoState | null = null;
+let version = 0;
+const subs = new Set<() => void>();
+
+export function setVideo(v: VideoState | null){
+  video = v;
+  version++;
+  for(const fn of [...subs]) fn();
+}
+
+export const getVideo = () => video;
+export const videoVersion = () => version;
+
+export function subscribeVideo(fn: () => void): () => void {
+  subs.add(fn);
+  return () => { subs.delete(fn); };
+}
+
+/** Where the recording is now, allowing for play since it was sent. */
+export function videoNow(): number {
+  if(!video) return 0;
+  if(video.paused) return video.t;
+  return Math.min(video.duration || Infinity, video.t + (Date.now() - video.at) / 1000 * video.rate);
+}
+
+/* Tag times read as match time within the half (video time less that
+   half's kick-off), the way analysts talk about a game. With no half
+   markers it is plain video time. */
+export function halfOf(t: number, starts: number[]): HalfNum {
+  return starts.length > 1 && t >= starts[1] ? 2 : 1;
+}
+
+/* Both "Half start" markers are needed to tell the halves apart. With
+   fewer, the H1/H2 buttons stay as the fallback. */
+export const halvesKnown = (starts: number[]) => starts.length > 1;
+
+export function videoLabelAt(t: number, starts: number[]): string {
+  if(!starts.length) return fmtClock(t);
+  return fmtClock(t - starts[halfOf(t, starts) - 1]);
+}

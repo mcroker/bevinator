@@ -10,7 +10,7 @@ import type { Half, TagEvent } from './types';
 import { CATALOGUE, attrOf, isEventType, isSuggested } from './catalogue';
 import { playVideo, seekVideo } from './clock';
 import { render } from './render';
-import { patchEvent, pushSquad } from './sync/sync';
+import { patchEvent, pushSettings, pushSquad } from './sync/sync';
 import { cleanSquad } from './sanitize';
 
 export const playerName = (num: number) => state.squad.find(p => p.num === num)?.name ?? '';
@@ -82,6 +82,7 @@ export const squadText = () => state.squad.map(p => p.num+' '+p.name).join('\n')
 export function setPlayerType(type: string, on: boolean){
   if(!isEventType(type)) return;
   state.playerTypes = on ? [...new Set([...state.playerTypes, type])] : state.playerTypes.filter(t => t !== type);
+  pushSettings();
   render();
 }
 

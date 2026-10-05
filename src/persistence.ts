@@ -1,8 +1,8 @@
-import { $, $input, oppName, teamName } from './dom';
-import { state } from './state';
+import { oppName, state, teamName } from './state';
+import { changed, subscribe } from './store';
 import { FILE_FORMAT, FILE_FORMATS_ACCEPTED, FILE_VERSION, STORAGE_KEY } from './constants';
 import type { PitchMap, Snapshot, TagEvent, TrackMark } from './types';
-import { cleanEvent, cleanIds, cleanLines, cleanMap, cleanMark, cleanSquad } from './sanitize';
+import { cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanSquad, cleanTypes } from './sanitize';
 import { validId } from './ids';
 import { paintClock, toggleClock } from './clock';
 import { paintTagMode, setHalf } from './tagging';
@@ -11,7 +11,9 @@ import { defaultMaps } from './maps/tools';
 import { drawPitch } from './maps/pitch';
 import { paintMapChips } from './maps/list';
 import { paintObservations } from './observations';
-import { isSharing, replaceShared } from './sync/sync';
+import { isSharing } from './sync/sync';
+import { isHost, publish, syncAll } from './session/link';
+import { flash } from './flash';
 
 /* ---------------------------------------------------------------
    STATE
@@ -54,16 +56,14 @@ export function applySnapshot(st: Partial<Snapshot>){
   state.myEventIds = [];
   state.myMarkIds = [];
   state.myMapItemIds = [];
-  state.clockSeconds = st.clockSeconds || 0;
-  $input('teamName').value = typeof st.team === 'string' ? st.team : '';
-  $input('oppName').value = typeof st.opp === 'string' ? st.opp : '';
+  state.clockSeconds = typeof st.clockSeconds === 'number' && st.clockSeconds > 0 ? st.clockSeconds : 0;
+  state.team = cleanName(st.team);
+  state.opp = cleanName(st.opp);
   paintClock();
-  setHalf(st.currentHalf === 'all' ? 'all' : (st.currentHalf || 1), true);
-  $('kickOutcomeBox').style.display = state.pendingKickId ? 'block' : 'none';
+  setHalf(st.currentHalf === 'all' ? 'all' : st.currentHalf === 2 ? 2 : 1, true);
   state.tagMode = st.tagMode === 'detailed' ? 'detailed' : 'quick';
   state.workflow = st.workflow === 'reduced' ? 'reduced' : 'full';
-  state.genInDeck = {};
-  if(st.genInDeck && typeof st.genInDeck === 'object') for(const [k, v] of Object.entries(st.genInDeck)) if(/^gen-[a-z]+$/.test(k)) state.genInDeck[k] = v !== false;
+  state.genInDeck = cleanGenInDeck(st.genInDeck);
   state.measureId = state.openRuckId = null;
   state.reviewId = null;
   paintTagMode();
@@ -86,8 +86,10 @@ export function applySnapshot(st: Partial<Snapshot>){
   state.squad = cleanSquad(st.squad);
   state.dismissed = cleanIds(st.dismissed);
   state.accepted = cleanIds(st.accepted);
-  if(Array.isArray(st.playerTypes)) state.playerTypes = st.playerTypes.filter(t => typeof t === 'string' && /^[A-Za-z0-9]{1,40}$/.test(t));
+  const types = cleanTypes(st.playerTypes);
+  if(types) state.playerTypes = types;
   paintObservations();
+  changed();
 }
 
 /* Where the autosave lives. The web build keeps one match in localStorage;
@@ -111,7 +113,7 @@ let storage: StorageAdapter = localStorageAdapter;
 export function setStorage(s: StorageAdapter){ storage = s; }
 
 export function saveState(){
-  if(!state.storageArmed) return;
+  if(!state.storageArmed || !isHost()) return;
   try{
     storage.save(JSON.stringify(snapshot()));
   }catch(e){ /* private browsing or storage full — the tool still works, it just won't remember */ }
@@ -147,24 +149,28 @@ export async function offerResume(){
   const when = new Date(savedState.savedAt || '');
   const stamp = isNaN(when.getTime()) ? 'earlier' : when.toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
   const who = (savedState.team || 'Team')+' v '+(savedState.opp || 'Opposition');
-  $('resumeText').textContent =
-    'A tagged match is still here — '+who+', '+savedState.events.length+' event'+(savedState.events.length===1?'':'s')+', last saved '+stamp+'.';
-  $('resumeNote').style.display = 'flex';
+  state.resumeText = 'A tagged match is still here — '+who+', '+savedState.events.length+' event'+(savedState.events.length===1?'':'s')+', last saved '+stamp+'.';
+  changed();
 }
 
 export function resumeSaved(){
   if(savedState) applySnapshot(savedState);
-  $('resumeNote').style.display = 'none';
+  state.resumeText = null;
   state.storageArmed = true;
+  // The other windows opened while this one was asking: they get it too.
+  syncAll();
   render();
 }
 
 export function discardSaved(){
-  $('resumeNote').style.display = 'none';
+  state.resumeText = null;
   state.storageArmed = true;
   try{ storage.clear(); }catch(e){}
   render();
 }
+
+/* The autosave follows every change, from the host window only. */
+subscribe(saveState);
 
 /* ---------------------------------------------------------------
    MATCH FILE
@@ -191,7 +197,11 @@ export function saveMatchFile(){
 export function openMatchFile(ev: Event){
   const input = ev.target as HTMLInputElement;
   const file = input.files && input.files[0];
-  if(!file) return;
+  if(file) openMatchFileFrom(file, () => { input.value = ''; });
+}
+
+export function openMatchFileFrom(file: File, done: () => void = () => {}){
+  const input = {set value(_: string){ done(); }};
   const reader = new FileReader();
   reader.onload = () => {
     let st;
@@ -208,8 +218,8 @@ export function openMatchFile(ev: Event){
     }
     if(state.clockRunning) toggleClock();
     applySnapshot(st);
-    replaceShared();
-    saveState();
+    // The whole match, to the other windows (and, from the host, to everyone sharing it).
+    publish({k: 'replace', snap: snapshot()});
     render();
     flashFileMsg('Loaded '+st.events.length+' events ✓');
     input.value='';
@@ -218,8 +228,5 @@ export function openMatchFile(ev: Event){
 }
 
 function flashFileMsg(text: string, isError?: boolean){
-  const el = $('fileMsg');
-  el.textContent = text;
-  el.style.color = isError ? 'var(--negative)' : 'var(--positive)';
-  setTimeout(()=>{ el.textContent=''; }, 3000);
+  flash('file', text, !!isError);
 }

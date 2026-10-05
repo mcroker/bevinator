@@ -33,6 +33,11 @@ header{
 }
 .brand h1{font-size:19px; margin:0; font-weight:600;}
 .brand .ver{font-family:'Barlow Condensed'; font-size:12px; color:var(--muted); letter-spacing:.1em;}
+.brand .newwin{
+  align-self:center; background:none; border:1px solid var(--line); color:var(--muted);
+  font-family:'Barlow'; font-size:11.5px; padding:3px 8px; border-radius:6px; cursor:pointer;
+}
+.brand .newwin:hover{ border-color:var(--amber); color:var(--text); }
 .meta-inputs{display:flex; flex-wrap:wrap; gap:8px;}
 .meta-inputs input, .half-toggle button{
   background:var(--surface); border:1px solid var(--line); color:var(--text);

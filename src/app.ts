@@ -7,8 +7,8 @@ import {
   setStorage, type StorageAdapter,
 } from './persistence';
 import {
-  buildTagButtons, dismissKick, logArg, onMetaChange, removeEvent, resolveKick,
-  paintTagMode, setHalf, setTab, setTagMode, setWorkflow, startKick, undoLast,
+  buildTagButtons, dismissKick, logArg, removeEvent, resolveKick,
+  paintTagMode, setHalf, setTab, setTagMode, setTeams, setWorkflow, startKick, undoLast,
 } from './tagging';
 import {
   openReview, reviewAttr, reviewDelete, reviewNext, reviewOpenEvent, reviewOutcome, reviewReplay, reviewRetime, reviewSuggest, reviewAcceptAll, reviewAccept, setupReview,
@@ -27,8 +27,12 @@ import { onObsEdit, refreshObservationsIfUntouched, regenerateObservations } fro
 import { exportDeck } from './deck';
 import { newId, validId } from './ids';
 import {
-  flashShareMsg, isSharing, joinSharing, paintShare, sharedCode, startSharing, stopSharing,
+  flashShareMsg, isSharing, joinSharing, sharedCode, startSharing, stopSharing,
 } from './sync/sync';
+import { command, connect, isHost, onCommand, promote, requestSync, type Role } from './session/link';
+import type { Bus } from './session/bus';
+import { setEditing } from './flash';
+import { openWindow } from './session/web';
 
 /* Every clickable element carries data-action (and data-arg where the
    original inline handler took an argument); one listener dispatches. */
@@ -78,6 +82,7 @@ const actions: Record<string, Action> = {
   saveMatchFile,
   pickMatchFile: () => $input('matchFileInput').click(),
   copyExport, downloadExport,
+  newWindow: () => openWindow(),
 };
 
 export interface MountOptions {
@@ -89,19 +94,27 @@ export interface MountOptions {
   shareId?: () => string;
   /** Told when this device starts or stops following a shared match. */
   onShareChange?: (id: string | null) => void;
+  /** This person's other windows on the match, and this one's part. A
+      follower with no host to answer becomes the host. */
+  session?: {bus: Bus; role: Role};
 }
 
 /* Share / join / stop. Kept here rather than in actions{} because they
    need the mount options. */
 function shareActions(opts: MountOptions): Record<string, Action> {
   const told = () => opts.onShareChange?.(sharedCode());
+  /* Firestore is the host window's: the buttons in any window run there. */
+  onCommand('shareLive', () => { startSharing((opts.shareId ?? newId)()).then(told); });
+  onCommand('joinShared', (code: string) => { joinSharing(code).then(r => { if(r === 'joined') told(); }); });
+  onCommand('stopSharing', () => { stopSharing(); told(); render(); });
   return {
-    shareLive: () => { startSharing((opts.shareId ?? newId)()).then(told); },
+    shareLive: () => command('shareLive'),
     joinShared: () => {
       const code = validId($input('shareCode').value.trim());
       if(!code){ flashShareMsg('Type the match code you were given', true); return; }
       if(state.events.length && !confirm('Joining replaces what is tagged on this device with the shared match. Carry on?')) return;
-      joinSharing(code).then(r => { if(r === 'joined'){ $input('shareCode').value = ''; told(); } });
+      $input('shareCode').value = '';
+      command('joinShared', code);
     },
     copyShareCode: () => {
       const code = sharedCode();
@@ -112,9 +125,7 @@ function shareActions(opts: MountOptions): Record<string, Action> {
     },
     stopSharing: () => {
       if(!confirm('Stop following the shared match? What is tagged stays on this device, but new tags won\'t be shared.')) return;
-      stopSharing();
-      told();
-      render();
+      command('stopSharing');
     },
   };
 }
@@ -122,7 +133,7 @@ function shareActions(opts: MountOptions): Record<string, Action> {
 /** Wire the app to markup already in `root` and start it from a blank
     match (or whatever the storage adapter hands back). */
 export async function mountApp(opts: MountOptions){
-  if(isSharing()) stopSharing();
+  if(isHost() && isSharing()) stopSharing();
   resetState();
   setRoot(opts.root);
   setTimeSource(opts.timeSource ?? null);
@@ -137,13 +148,21 @@ export async function mountApp(opts: MountOptions){
     if(fn) fn(el.dataset.arg ?? '', el);
   });
 
-  $input('teamName').addEventListener('input', onMetaChange);
-  $input('oppName').addEventListener('input', onMetaChange);
+  const names = () => setTeams($input('teamName').value, $input('oppName').value);
+  for(const [id, key] of [['teamName', 'team'], ['oppName', 'opp']]){
+    $input(id).addEventListener('input', names);
+    $input(id).addEventListener('focus', () => setEditing(key, true));
+    $input(id).addEventListener('blur', () => setEditing(key, false));
+  }
   $input('matchTime').addEventListener('change', syncClockFromField);
   $input('mapNameInput').addEventListener('input', ev => renameMap((ev.target as HTMLInputElement).value));
   $input('mapInDeck').addEventListener('change', ev => setMapInDeck((ev.target as HTMLInputElement).checked));
   $input('matchFileInput').addEventListener('change', openMatchFile);
-  ['obsDefence','obsAttack','obsSetpiece','obsKicking'].forEach(id => $(id).addEventListener('input', onObsEdit));
+  for(const [id, key] of [['obsDefence', 'defence'], ['obsAttack', 'attack'], ['obsSetpiece', 'setpiece'], ['obsKicking', 'kicking']]){
+    $(id).addEventListener('input', onObsEdit);
+    $(id).addEventListener('focus', () => setEditing('obs-'+key, true));
+    $(id).addEventListener('blur', () => setEditing('obs-'+key, false));
+  }
 
   buildTagButtons();
   setupReview();
@@ -159,9 +178,15 @@ export async function mountApp(opts: MountOptions){
   paintMapChips();
   drawPitch();
 
-  await offerResume();
+  // A window joining the session takes the match from the host; the
+  // host (or a window finding none) starts from the autosave.
+  if(opts.session) connect(opts.session.bus, opts.session.role);
+  const synced = opts.session?.role === 'follower' && await requestSync();
+  if(!synced){
+    promote();
+    await offerResume();
+  }
   paintTagMode();
-  paintShare();
   paintClock();
   render();
   refreshObservationsIfUntouched();

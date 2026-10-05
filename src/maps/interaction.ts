@@ -1,6 +1,7 @@
 import { $, $$ } from '../dom';
 import { state } from '../state';
-import { saveState } from '../persistence';
+import { changed } from '../store';
+import { flash } from '../flash';
 import {
   LINE_TOOLS, MAP_COLOURS, MARKER_TOOLS, PITCH_H, PITCH_W, TEXT_TOOLS,
   isLineTool, isTextTool, markerGlyph, toolDefaultColour, toolLabel,
@@ -118,7 +119,7 @@ export function addMapItem(start: PitchPoint, end: PitchPoint){
   state.myMapItemIds.push(id);
   putMapItem(map.id, item);
   drawPitch();
-  saveState();
+  changed();
 }
 
 export function onPitchLeave(){ state.dragStart = null; }
@@ -132,7 +133,7 @@ export function undoMapItem(){
   map.items = map.items.filter(it => it !== last);
   deleteMapItems([last.id]);
   drawPitch();
-  saveState();
+  changed();
 }
 
 export function clearMap(){
@@ -142,11 +143,9 @@ export function clearMap(){
   deleteMapItems(map.items.map(it => it.id));
   map.items = [];
   drawPitch();
-  saveState();
+  changed();
 }
 
 export function flashMapMsg(text: string){
-  const el = $('mapMsg');
-  el.textContent = text;
-  setTimeout(()=>{ if(el.textContent === text) el.textContent = ''; }, 2500);
+  flash('map', text, false, 2500);
 }

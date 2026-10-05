@@ -14,11 +14,14 @@ import { copyEvent, lastUndo, noteUndo, onUndoChange, undo, type UndoEntry } fro
 import { refreshObservationsIfUntouched } from './observations';
 import { drawPitch } from './maps/pitch';
 import { newId } from './ids';
-import { deleteEvent, isSharing, patchEvent, pushDismissed, pushTeams, putEvent, putMark } from './sync/sync';
+import { deleteEvent, isSharing, patchEvent, pushDismissed, pushSettings, pushTeams, putEvent, putMark } from './sync/sync';
 
-export function onMetaChange(){
-  render();
+/** The team names, as typed. */
+export function setTeams(team: string, opp: string){
+  state.team = team.slice(0, 80);
+  state.opp = opp.slice(0, 80);
   pushTeams();
+  render();
 }
 
 export function setHalf(h: Half, silent?: boolean){
@@ -33,9 +36,8 @@ export function setHalf(h: Half, silent?: boolean){
 }
 
 function dismissResumeIfOpen(){
-  const note = $('resumeNote');
-  if(note.style.display === 'flex'){
-    note.style.display = 'none';
+  if(state.resumeText){
+    state.resumeText = null;
     state.storageArmed = true;
   }
 }
@@ -159,6 +161,7 @@ export function paintTagMode(){
     (stored as 'reduced'): just Tag → Review. */
 export function setWorkflow(w: Workflow){
   state.workflow = w;
+  pushSettings();
   paintTagMode();
   render();
 }
@@ -170,7 +173,6 @@ export function startKick(){
   // A kick left open when the next one comes is a kick with no advantage.
   if(state.pendingKickId) setKickOutcome(state.pendingKickId, 'none');
   state.pendingKickId = addEvent('kick').id;
-  $('kickOutcomeBox').style.display = 'block';
   render();
 }
 
@@ -184,14 +186,12 @@ function setKickOutcome(id: string, outcome: string){
 export function resolveKick(outcome: KickOutcomeKey){
   if(state.pendingKickId) setKickOutcome(state.pendingKickId, outcome);
   state.pendingKickId = null;
-  $('kickOutcomeBox').style.display = 'none';
   render();
 }
 
 export function dismissKick(){
   if(state.pendingKickId) setKickOutcome(state.pendingKickId, 'none');
   state.pendingKickId = null;
-  $('kickOutcomeBox').style.display = 'none';
   render();
 }
 
@@ -203,10 +203,7 @@ export function saveEdit(e: TagEvent){
 }
 
 export function removeEvent(id: string){
-  if(state.pendingKickId === id){
-    state.pendingKickId = null;
-    $('kickOutcomeBox').style.display = 'none';
-  }
+  if(state.pendingKickId === id) state.pendingKickId = null;
   const gone = state.events.find(e => e.id === id);
   if(gone) noteUndo({t: 'event-', e: copyEvent(gone)});
   // A suggested turnover dismissed: don't suggest it again.

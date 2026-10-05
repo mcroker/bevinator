@@ -8,7 +8,7 @@ import skinCss from './veo-skin.css?inline';
 import { mountApp } from '../app';
 import { fmtClock, paintClock } from '../clock';
 import { setPieceGuess } from '../infer';
-import { fixTagMode, log, onMetaChange, removeEvent, saveEdit, undoLast, setHalf, setTab, setWorkflow } from '../tagging';
+import { fixTagMode, log, setTeams, removeEvent, saveEdit, undoLast, setHalf, setTab, setWorkflow } from '../tagging';
 import { PLAYER_TYPE_CHOICES, addPlayer, nextPlayerEvent, openPlayerEvent, playerList, playerName, playerTag, removePlayer, selectPlayerEvent, setPlayerType, setSquadFromText, squadText, toName } from '../players';
 import { currentStep, locateList, measureChoose, measureClick, noRuck, pendingStep, ruckDone, ruckList, selectMeasure, selectRuck, skipMeasure, timeRuck, toLocate } from '../measure';
 import { def, eventLabel, eventSide, isSuggested, needsInfo, optionName, shortName } from '../catalogue';
@@ -1204,9 +1204,7 @@ async function mount(slug: string){
   if(!teamName() && !oppName()){
     const teams = matchTeams();
     if(teams){
-      $input('teamName').value = teams[0];
-      $input('oppName').value = teams[1];
-      onMetaChange();
+      setTeams(teams[0], teams[1]);
     }
   }
   paintSetup();

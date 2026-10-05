@@ -5,12 +5,13 @@
    drafts bullets to edit rather than a blank page.
 ---------------------------------------------------------------- */
 
-import { $, $input } from './dom';
+import { $input } from './dom';
 import { state } from './state';
 import { KICK_OUTCOMES } from './constants';
 import type { Observations } from './types';
 import { computeStats } from './stats';
-import { saveState } from './persistence';
+import { changed } from './store';
+import { flash } from './flash';
 import { pushObservations } from './sync/sync';
 
 function n1(v: number){ return (Math.round(v*10)/10).toFixed(1); }
@@ -165,7 +166,7 @@ export function onObsEdit(){
   state.observationsTouched = true;
   readObservations();
   pushObservations();
-  saveState();
+  changed();
 }
 
 export function regenerateObservations(){
@@ -173,10 +174,8 @@ export function regenerateObservations(){
   state.observationsTouched = false;
   paintObservations();
   pushObservations();
-  saveState();
-  const el = $('obsMsg');
-  el.textContent = 'Redrafted from the current numbers';
-  setTimeout(()=>{ el.textContent=''; }, 3000);
+  changed();
+  flash('obs', 'Redrafted from the current numbers');
 }
 
 export function refreshObservationsIfUntouched(){

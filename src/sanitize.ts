@@ -176,3 +176,17 @@ export function cleanIds(v: unknown): string[] {
 export function cleanLines(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((l): l is string => typeof l === 'string').map(l => l.slice(0, 1000)).slice(0, 50) : [];
 }
+
+/** Which generated maps go in the deck (maps/generated.ts ids). */
+export function cleanGenInDeck(v: unknown): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  if(isObj(v)) for(const [k, on] of Object.entries(v)) if(/^gen-[a-z]+$/.test(k)) out[k] = on !== false;
+  return out;
+}
+
+/** The event types pass 6 asks about. */
+export function cleanTypes(v: unknown): string[] | null {
+  return Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && /^[A-Za-z0-9]{1,40}$/.test(t)) : null;
+}
+
+export const cleanName = (v: unknown) => typeof v === 'string' ? v.slice(0, 80) : '';

@@ -4,7 +4,7 @@
 
 import { $, $input } from './dom';
 import { state } from './state';
-import { saveState } from './persistence';
+import { changed } from './store';
 import type { HalfNum, TimeSource } from './types';
 import { pushClock } from './sync/sync';
 
@@ -21,7 +21,13 @@ export function fmtClock(total: number): string {
 }
 
 export function paintClock(){
-  $input('matchTime').value = timeSource ? timeSource.label() : fmtClock(state.clockSeconds);
+  const el = (() => { try{ return $input('matchTime'); }catch(e){ return null; } })();
+  if(el && !(el.ownerDocument.activeElement === el || (el.getRootNode() as ShadowRoot).activeElement === el)) el.value = clockLabel();
+}
+
+/** The time shown: the recording's, else the match clock. */
+export function clockLabel(): string {
+  return timeSource ? timeSource.label() : fmtClock(runningSeconds());
 }
 
 /* While running, the time is worked out from when the clock last started
@@ -40,13 +46,15 @@ function tickClock(){
 }
 
 function setRunning(on: boolean){
-  const btn = $('clockToggle');
   if(state.clockTimer) clearInterval(state.clockTimer);
   state.clockTimer = on ? setInterval(tickClock, 250) : null;
   state.clockRunning = on;
   if(!on) runFrom = null;
-  btn.textContent = on ? 'Pause' : 'Start';
-  btn.classList.toggle('running', on);
+  try{
+    const btn = $('clockToggle');
+    btn.textContent = on ? 'Pause' : 'Start';
+    btn.classList.toggle('running', on);
+  }catch(e){ /* not drawn in this window */ }
 }
 
 /** The clock now, as shared with the other devices on a match. */
@@ -82,7 +90,7 @@ export function toggleClock(){
   }
   paintClock();
   pushClock();
-  saveState();
+  changed();
 }
 
 export function resetClock(){
@@ -90,7 +98,7 @@ export function resetClock(){
   restartRun();
   paintClock();
   pushClock();
-  saveState();
+  changed();
 }
 
 export function syncClockFromField(){
@@ -102,12 +110,11 @@ export function syncClockFromField(){
     pushClock();
   }
   paintClock();
-  saveState();
+  changed();
 }
 
 export function currentTime(): string {
-  if(timeSource) return timeSource.label();
-  return $input('matchTime').value || '00:00';
+  return clockLabel();
 }
 
 /** The time label for another moment on the same scale as currentSeconds(). */
@@ -120,13 +127,18 @@ export function currentVideoSeconds(): number | undefined {
   return timeSource ? Math.round(timeSource.seconds()*10)/10 : undefined;
 }
 
-/** The half the recording is in right now, when the time source knows. */
 /** Seconds for ordering Pass 1 marks: the recording's position, else the
     match clock. */
 export function currentSeconds(): number {
   return timeSource ? Math.round(timeSource.seconds()*10)/10 : runningSeconds();
 }
 
+/** The recording's position as it is, unrounded (0 with no recording). */
+export function videoSeconds(): number {
+  return timeSource ? timeSource.seconds() : 0;
+}
+
+/** The half the recording is in right now, when the time source knows. */
 export function videoHalf(): HalfNum | null {
   return timeSource?.half?.() ?? null;
 }
@@ -141,3 +153,4 @@ export function seekVideo(seconds: number){
     seeking and playing. */
 export function playVideo(){ timeSource?.play?.(); }
 export function pauseVideo(){ timeSource?.pause?.(); }
+export function videoPlaying(): boolean { return !!timeSource?.playing?.(); }

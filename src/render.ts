@@ -1,12 +1,16 @@
-import { $, $$, oppName, teamName } from './dom';
-import { state } from './state';
+import { $, $$, $input, appRoot } from './dom';
+import { oppName, state, teamName, type MsgKey } from './state';
+import { changed, storeVersion, subscribe } from './store';
+import { isEditing } from './flash';
+import { SHARE_LABELS } from './sync/sync';
 import { KICK_OUTCOMES } from './constants';
 import { eventLabel, fits, isEventType, isSuggested, needsReview, optionName } from './catalogue';
 import { paintReview } from './review';
 import { computeStats } from './stats';
-import { updateUndoBar } from './tagging';
-import { saveState } from './persistence';
-import { canSeek, currentSeconds, fmtClock } from './clock';
+import { paintTagMode, updateUndoBar } from './tagging';
+import { canSeek, currentSeconds, fmtClock, paintClock } from './clock';
+import { paintMapChips } from './maps/list';
+import { drawPitch } from './maps/pitch';
 import { contextAt, trackStats } from './track';
 import { playerStats, playerTag } from './players';
 import { escapeXml } from './maps/tools';
@@ -31,7 +35,62 @@ function paintCounts(){
   });
 }
 
+/** Something changed: mark it, and repaint. (Changes from other windows
+    are repainted by the subscription below.) */
 export function render(){
+  changed();
+  paint();
+}
+
+let painted = -1;
+subscribe(() => {
+  if(painted === storeVersion()) return;
+  try{ paint(); }catch(e){ /* not mounted yet */ }
+});
+
+/* Ids of the elements each card's message goes in. */
+const MSG_EL: Record<MsgKey, string> = {
+  track: 'ltTrackMsg', meas: 'ltMeasMsg', ruck: 'ltRuckMsg', players: 'ltPlayersMsg', setup: 'ltSetupMsg', vid: 'ltVidMsg',
+  review: 'reviewSuggestMsg', share: 'shareMsg', file: 'fileMsg', deck: 'deckMsg', map: 'mapMsg', obs: 'obsMsg', copy: 'copyMsg',
+};
+
+function paintBits(){
+  const root = appRoot();
+  for(const [k, id] of Object.entries(MSG_EL) as [MsgKey, string][]){
+    const el = root.getElementById(id);
+    if(!el) continue;
+    const m = state.msg[k];
+    el.textContent = m?.text ?? '';
+    el.style.color = m?.error ? 'var(--negative)' : (k === 'file' || k === 'share') && m?.text ? 'var(--positive)' : '';
+  }
+  // The names: not while one is being typed into here.
+  if(!isEditing('team')) $input('teamName').value = state.team;
+  if(!isEditing('opp')) $input('oppName').value = state.opp;
+  for(const [id, k] of [['obsDefence', 'defence'], ['obsAttack', 'attack'], ['obsSetpiece', 'setpiece'], ['obsKicking', 'kicking']] as const){
+    if(!isEditing('obs-'+k)) $input(id).value = state.observations[k].join('\n');
+  }
+  $('resumeNote').style.display = state.resumeText ? 'flex' : 'none';
+  $('resumeText').textContent = state.resumeText ?? '';
+  $('kickOutcomeBox').style.display = state.pendingKickId ? 'block' : 'none';
+  const sh = state.share;
+  $('shareBar').classList.toggle('on', !!sh.code || sh.status === 'connecting');
+  $('shareCodeShown').textContent = sh.code || '';
+  const [label, cls] = SHARE_LABELS[sh.status];
+  const dot = $('shareStatus');
+  dot.textContent = label + (sh.status === 'error' && sh.error ? ' ('+sh.error+')' : '');
+  dot.className = 'share-dot '+cls;
+  paintClock();
+  paintTagMode();
+  paintMapChips();
+  drawPitch();
+  const btn = $('clockToggle');
+  btn.textContent = state.clockRunning ? 'Pause' : 'Start';
+  btn.classList.toggle('running', state.clockRunning);
+}
+
+function paint(){
+  painted = storeVersion();
+  paintBits();
   // button counts reflect current half only
   const s = computeStats(state.currentHalf);
   paintCounts();
@@ -173,7 +232,6 @@ export function render(){
 
   paintReview();
   updateUndoBar();
-  saveState();
 }
 
 export { eventLabel };
