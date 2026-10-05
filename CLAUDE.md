@@ -6,14 +6,14 @@ Two builds from the same code:
 - **Web:** an offline single HTML file for tagging pitch-side.
 - **Chrome extension:** runs Live Tag as a panel inside Veo's recording page (`app.veo.co/matches/*`) and tags against Veo's video. The panel can be detached into its own window.
 
-Either build can have several windows open on one match (a **session**): they stay in step. On the web, "New window" opens another; in the extension, "Detach" moves the panel to its own window while Veo's tab keeps the video.
+Either build can have several windows open on one match (a **session**): they stay in step. On the web, "New window" opens another; in the extension, "Detach" moves the panel to its own window while Veo's tab keeps the video, and "Timeline" opens the match on a time axis in a wide window of its own.
 
 ## Commands
 
 - `npm run dev` — Vite dev server. `/harness.html` is the extension's panel without Veo (`src/dev/harness.tsx`): a fake video clock as the host, `/harness.html?follower` as a detached window following it, and `/harness.html?follower&timeline` as the timeline window. Use it to check panel and multi-window changes in the browser.
 - `npm run typecheck` — `tsc --noEmit` (strict)
 - `npm run build` — typecheck, then build a **single self-contained** `dist/index.html`
-- `npm run build:ext` — build the extension into `dist-ext/`: `content.js` (IIFE, `vite.ext.config.ts`), then `panel.html` / `panel.js` (the detached window) and `background.js` (the service worker that opens it) as ES modules (`vite.ext-pages.config.ts`), plus `manifest.json`. `npm run dev:ext` rebuilds both on change. Load it via chrome://extensions → Developer mode → Load unpacked → `dist-ext/`, click reload there after each build, then refresh the Veo tab. Claude can't open chrome://extensions, so ask the user to reload it.
+- `npm run build:ext` — build the extension into `dist-ext/`: `content.js` (IIFE, `vite.ext.config.ts`), then `panel.html` / `panel.js` (the detached panel, and the timeline window with `?kind=timeline`) and `background.js` (the service worker that opens them) as ES modules (`vite.ext-pages.config.ts`), plus `manifest.json`. `npm run dev:ext` rebuilds both on change. Load it via chrome://extensions → Developer mode → Load unpacked → `dist-ext/`, click reload there after each build, then refresh the Veo tab. Claude can't open chrome://extensions, so ask the user to reload it.
 - `ASDF_NODEJS_VERSION=22.22.0 firebase deploy --only firestore:rules` — deploy `firestore.rules` to the `livetag-4fe27` project (the Firebase CLI needs the newer Node).
 
 There are no tests; verify changes by running the app in a browser.
