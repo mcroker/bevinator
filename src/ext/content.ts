@@ -110,17 +110,21 @@ const veoTime: TimeSource = {
   },
 };
 
-/* The windows detached from this tab connect here (panel.tsx). While
-   one is open the docked panel steps aside. */
+/* The windows detached from this tab connect here (panel.tsx): the panel
+   ('livetag') or the timeline ('livetag-timeline'). While a panel window
+   is open the docked panel steps aside; a timeline window leaves it be. */
 const hub = hubBus();
+let panelWindows = 0;
 chrome.runtime.onConnect.addListener(port => {
-  if(port.name !== 'livetag' || !current) return;
+  if(!current || (port.name !== 'livetag' && port.name !== 'livetag-timeline')) return;
   hub.add(port);
+  if(port.name !== 'livetag') return;
+  panelWindows++;
   detached = true;
   layout();
   port.onDisconnect.addListener(() => {
-    // The last window closed: the panel comes back beside the video.
-    if(hub.count() === 0){ detached = false; layout(); }
+    // The last panel window closed: the panel comes back beside the video.
+    if(--panelWindows <= 0){ panelWindows = 0; detached = false; layout(); }
   });
 });
 
@@ -152,6 +156,7 @@ async function mount(slug: string){
     hide: () => { hidden = true; layout(); },
     show: () => { hidden = false; layout(); },
     detach: () => { chrome.runtime.sendMessage({open: slug}).catch(() => {}); },
+    timeline: () => { chrome.runtime.sendMessage({open: slug, kind: 'timeline'}).catch(() => {}); },
   });
 
   // Someone already shares this recording: follow it.
@@ -406,6 +411,7 @@ function unmount(){
   current.host.remove();
   current = null;
   detached = false;
+  panelWindows = 0;
   document.documentElement.classList.remove('livetag-on');
 }
 

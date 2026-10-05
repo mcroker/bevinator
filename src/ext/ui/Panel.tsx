@@ -36,6 +36,8 @@ export interface PanelControls {
   detach?(): void;
   /** Docked and hidden: the tab on the right edge brings it back. */
   show?(): void;
+  /** Open the timeline in a window of its own. */
+  timeline?(): void;
 }
 
 function Head({controls}: {controls: PanelControls}){
@@ -43,6 +45,7 @@ function Head({controls}: {controls: PanelControls}){
   return <div className="lt-head">
     <span>Live Tag<span className="ver">V12</span></span>
     <span className="lt-head-btns">
+      {controls.timeline && <button className="lt-hide" onClick={controls.timeline} title="Open a timeline of the match in its own window: Track's play and every tag against the video, following it. Put it on a second screen.">Timeline ⧉</button>}
       {controls.detach && <button className="lt-hide" onClick={controls.detach} title="Move Live Tag to its own window, with Veo full width here. It stays in step with this tab, which keeps the video.">Detach ⧉</button>}
       <button className="lt-hide" onClick={controls.hide} title={env.detached ? 'Put Live Tag back beside the video' : 'Hide Live Tag and show Veo full width'}>{env.detached ? 'Dock ‹' : 'Hide ›'}</button>
     </span>

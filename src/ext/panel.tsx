@@ -3,19 +3,24 @@
    opened it over a port (session/bus.ts portBus); the tab has the video,
    and does what needs it (commands), and tells this window where the
    video is (remote-time.ts). Closing the window, or Dock, puts the panel
-   back on Veo's page. */
+   back on Veo's page. With ?kind=timeline it is the timeline instead
+   (ui/Timeline.tsx), and the panel stays where it is. */
 
 import { startApp } from '../app';
 import { state } from '../state';
 import { portBus } from '../session/bus';
 import { remoteTime } from '../session/remote-time';
 import { mountPanel } from './ui/Panel';
+import { mountTimeline } from './ui/Timeline';
 import { passKey } from './passes';
 import { reviewKey } from '../review';
 
 const params = new URLSearchParams(location.search);
 const tab = Number(params.get('tab'));
-document.title = 'Live Tag · '+(params.get('slug') ?? '');
+const slug = params.get('slug') ?? '';
+// The same page serves the timeline window (kind=timeline).
+const timeline = params.get('kind') === 'timeline';
+document.title = (timeline ? 'Live Tag timeline · ' : 'Live Tag · ')+slug;
 
 const host = document.getElementById('host')!;
 // The panel's own styles, full width.
@@ -27,13 +32,17 @@ function lost(text: string){
   document.querySelector('button')!.onclick = () => location.reload();
 }
 
-const port = chrome.tabs.connect(tab, {name: 'livetag'});
+const port = chrome.tabs.connect(tab, {name: timeline ? 'livetag-timeline' : 'livetag'});
 const bus = portBus(port, () => lost('Lost the Veo tab: it was closed, or moved to another page.'));
 
 startApp({timeSource: remoteTime, storage: {load: async () => null, save: () => {}, clear: () => {}}, session: {bus, role: 'follower'}, followOnly: true})
   .then(synced => {
     if(!synced){ lost('No Live Tag on the Veo tab that opened this window.'); return; }
-    mountPanel(host, {veo: true, detached: true}, {hide: () => window.close()});
+    if(timeline) mountTimeline(host);
+    else mountPanel(host, {veo: true, detached: true}, {
+      hide: () => window.close(),
+      timeline: () => { chrome.runtime.sendMessage({open: slug, kind: 'timeline', tab}).catch(() => {}); },
+    });
   });
 
 /* The pass keys, and Review's, with the focus anywhere in this window. */

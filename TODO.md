@@ -20,7 +20,14 @@ Still to check:
 - [ ] The resume prompt race: a reload can briefly start as a follower of the closing page (Web Lock). Saving waits for a sync (`wasSynced`), but watch for a lost autosave.
 
 Later:
-- [ ] More window kinds on the same plumbing: a big Review timeline window, a Stats / maps window.
+- [ ] More window kinds on the same plumbing: a big Review list window, a Stats / maps window. (The timeline window is built: see below.)
+
+Timeline window (5 Oct 2026). Checked in `/harness.html?follower&timeline` with injected data: rows, Track's lanes and dead spans, Veo markers, zoom presets, following at a third of the way in while playing, a tick click seeking 3 s before, a double click opening Review in the other window. Still to check:
+- [ ] In Veo (reload the extension first): Timeline ⧉ from the docked panel and from a detached panel opens it along the bottom of the screen; the docked panel doesn't step aside for it; closing it leaves the panel be.
+- [ ] Drag, Shift + wheel / sideways swipe pans and turns Follow off; Ctrl / ⌘ + wheel and a pinch zoom about the pointer. Not tried with a real mouse (the test browser's clicks went to another tab).
+- [ ] Pass keys with the focus in the timeline window (Space, ← →).
+- [ ] A long match (90 min, a few hundred tags) stays smooth at Match zoom and while following at 1 min.
+- [ ] Maybe: a row for Track's stoppages (why the ball went dead), and the open Review event highlighted in a Review-coloured strip.
 - [ ] Two Veo tabs on the same recording are two hosts; the second should follow the first.
 - [ ] Without Web Locks, several followers can each take over when the host closes.
 - [ ] CSS still keys off some `data-arg` / `data-action` attributes kept on the React markup; move those to classes.

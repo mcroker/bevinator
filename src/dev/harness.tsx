@@ -1,7 +1,8 @@
 /* Dev only (npm run dev, then /harness.html): the extension's panel
    without Veo. A fake video clock stands in for the <video>, as the host;
    /harness.html?follower opens a window that follows it, as a detached
-   window follows the Veo tab (over a BroadcastChannel instead of a port).
+   window follows the Veo tab (over a BroadcastChannel instead of a port),
+   and /harness.html?follower&timeline is the timeline window.
    Not part of either build. */
 
 import { startApp } from '../app';
@@ -13,11 +14,13 @@ import { onCommand, postVideo } from '../session/link';
 import { remoteTime } from '../session/remote-time';
 import { videoLabelAt } from '../session/video';
 import { mountPanel } from '../ext/ui/Panel';
+import { mountTimeline } from '../ext/ui/Timeline';
 import { passKey, watchWhistles } from '../ext/passes';
 import { reviewKey, reviewPlayback } from '../review';
 import { fixTagMode } from '../tagging';
 
 const follower = location.search.includes('follower');
+const timeline = follower && location.search.includes('timeline');
 const fake = {t: 0, paused: true, rate: 1, muted: false, at: Date.now()};
 const now = () => fake.paused ? fake.t : fake.t + (Date.now() - fake.at) / 1000 * fake.rate;
 const set = (t: number) => { fake.t = Math.max(0, t); fake.at = Date.now(); };
@@ -53,8 +56,10 @@ startApp({timeSource: follower ? remoteTime : fakeTime, storage: {load: async ()
   fixTagMode('detailed');
   if(!follower){ state.view = 'tag'; send(); }
   const host = document.getElementById('host')!;
+  if(timeline){ mountTimeline(host); return; }
   if(follower) host.style.setProperty('--livetag-w', '100vw');
-  mountPanel(host, {veo: true, detached: follower}, {hide: () => {}});
+  mountPanel(host, {veo: true, detached: follower}, {hide: () => {},
+    timeline: () => { window.open('/harness.html?follower&timeline', '_blank', 'popup,width=1400,height=380'); }});
   subscribe(() => {});
 });
 
