@@ -30,7 +30,6 @@ import { state, type ShareStatus } from '../state';
 import { changed } from '../store';
 import { cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad } from '../sanitize';
 import { snapshot } from '../persistence';
-import { render } from '../render';
 import { refreshObservationsIfUntouched } from '../observations';
 import { applySharedClock, sharedClock, type SharedClock } from '../clock';
 import { flash, isEditing } from '../flash';
@@ -260,7 +259,7 @@ function repaint(){
   queueMicrotask(() => {
     queued = false;
     if(!matchId) return;
-    render(); // also keeps the local autosave as a backup copy
+    changed(); // also keeps the local autosave as a backup copy
     syncAll();
   });
 }

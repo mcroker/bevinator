@@ -13,6 +13,8 @@ import {
   pitchToGround, videoToGround, type Calibration, type Ground,
 } from './projection';
 import { findVideo, isStandardView, type CameraData } from './veo';
+import { say as sayIn } from '../flash';
+import type { CamState } from '../session/video';
 
 type Mode = 'off' | 'place' | 'calHalf' | 'cal22' | 'track';
 
@@ -33,8 +35,8 @@ export interface VideoPlace {
       BALL DEAD shows: Reject on the left, Accept on the right. `fn` says
       what to ask each frame (null: nothing); `answer` gets the button. */
   setAsk(fn: AskFn | null, answer?: (ok: boolean) => void, choose?: (key: string) => void): void;
-  /** For the Setup checklist. */
-  status(): {calibrated: boolean; attack: 'left' | 'right' | null};
+  /** For the Setup checklist and the map bar's buttons. */
+  status(): CamState;
   destroy(): void;
 }
 
@@ -77,7 +79,7 @@ export type AskFn = () => {
 
 export type ControlsFn = () => {key: string; label: string; on: boolean; title?: string; row?: number; tone?: 'us' | 'opp'; info?: boolean}[];
 
-export function createVideoPlace(root: ShadowRoot, data: CameraData, slug: string, halfNow: () => 1 | 2, onChange: () => void): VideoPlace {
+export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 1 | 2, onChange: () => void): VideoPlace {
   let onClick: ClickFn | null = null;
   let overlay: OverlayFn | null = null;
   let controls: ControlsFn | null = null;
@@ -212,9 +214,8 @@ export function createVideoPlace(root: ShadowRoot, data: CameraData, slug: strin
   layer.appendChild(askBox);
   document.body.appendChild(layer);
 
-  const el = (id: string) => root.getElementById(id) as HTMLElement | null;
   // Calibrating can start from Maps or from Setup; say it in both.
-  const say = (text: string) => { for(const id of ['ltVidMsg', 'ltSetupMsg', 'ltTrackMsg', 'ltMeasMsg']){ const m = el(id); if(m) m.textContent = text; } };
+  const say = (text: string) => { for(const k of ['vid', 'setup', 'track', 'meas'] as const) sayIn(k, text); };
   const calibration = () => cal || defaultCalibration(data);
 
   chrome.storage.local.get(calKey).then(r => {
@@ -228,19 +229,8 @@ export function createVideoPlace(root: ShadowRoot, data: CameraData, slug: strin
     paint();
   });
 
+  /* The buttons (ext/ui/Cards.tsx VideoMapBar) draw from status(). */
   function paint(){
-    el('ltPlaceBtn')?.classList.toggle('active', mode === 'place');
-    el('ltLinesBtn')?.classList.toggle('active', lines);
-    el('ltCalBtn')?.classList.toggle('active', mode === 'calHalf' || mode === 'cal22');
-    const atk = el('ltAttackBtn');
-    if(atk){
-      atk.textContent = 'H1 attack ' + (firstHalfLeft === null ? '?' : firstHalfLeft ? '←' : '→');
-      atk.classList.toggle('needed', firstHalfLeft === null);
-    }
-    const hint = el('ltVidHint');
-    if(hint) hint.dataset.tip = cal
-      ? 'Calibrated. Pause the video and click where it happened, using the tool picked below.'
-      : 'Not calibrated yet: across the pitch is right, but along it can be a few metres out. Calibrate once per match.';
     const taking = mode !== 'off';
     layer.style.pointerEvents = taking ? 'auto' : 'none';
     layer.style.display = (taking || lines || overlay || controls || ask) ? 'block' : 'none';
@@ -506,7 +496,8 @@ export function createVideoPlace(root: ShadowRoot, data: CameraData, slug: strin
       say('In the first half we attack towards the camera\'s '+(firstHalfLeft ? 'left' : 'right')+'; the second half swaps.');
       paint();
     },
-    status: () => ({calibrated: !!cal, attack: firstHalfLeft === null ? null : firstHalfLeft ? 'left' : 'right'}),
+    status: () => ({calibrated: !!cal, attack: firstHalfLeft === null ? null : firstHalfLeft ? 'left' : 'right',
+      place: mode === 'place', lines, calibrating: mode === 'calHalf' || mode === 'cal22'}),
     destroy(){
       cancelAnimationFrame(raf);
       clearInterval(timer);

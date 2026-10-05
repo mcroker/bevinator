@@ -1,5 +1,6 @@
 import PptxGenJS from 'pptxgenjs';
-import { $, oppName, teamName } from '../dom';
+import { oppName, teamName } from '../state';
+import { flash, say } from '../flash';
 import { keyEntries } from '../maps/pitch';
 import { decksMaps, mapToPng } from '../maps/raster';
 import { addComparisonSlide, addMapSlides, addObservationsSlide, addPeriodSlide } from './slides';
@@ -28,12 +29,7 @@ function buildDeck(){
 }
 
 export function exportDeck(){
-  const msg = $('deckMsg');
-  msg.textContent = 'Building…';
-  buildDeck().then(()=>{
-    msg.textContent = 'Deck downloaded ✓';
-    setTimeout(()=>msg.textContent='', 2500);
-  }).catch((err: Error)=>{
-    msg.textContent = 'Export failed — '+err.message;
-  });
+  say('deck', 'Building…');
+  buildDeck().then(() => flash('deck', 'Deck downloaded ✓', false, 2500))
+    .catch((err: Error) => say('deck', 'Export failed — '+err.message, true));
 }

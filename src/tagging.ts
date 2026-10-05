@@ -2,17 +2,14 @@
    TAGGING
 ---------------------------------------------------------------- */
 
-import { $, $$, appEl } from './dom';
-import { state } from './state';
+import { state, type Tab } from './state';
+import { changed } from './store';
 import type { EventType, Half, KickOutcomeKey, TagEvent, TagMode, Workflow } from './types';
 import { currentTime, currentVideoSeconds, videoHalf } from './clock';
-import { render } from './render';
 import { CATALOGUE, eventLabel, isEventType, type QuickDef } from './catalogue';
-import { escapeXml } from './maps/tools';
 import { ballLiveAt, markLabel } from './track';
 import { copyEvent, lastUndo, noteUndo, onUndoChange, undo, type UndoEntry } from './undo';
 import { refreshObservationsIfUntouched } from './observations';
-import { drawPitch } from './maps/pitch';
 import { newId } from './ids';
 import { deleteEvent, isSharing, patchEvent, pushDismissed, pushSettings, pushTeams, putEvent, putMark } from './sync/sync';
 
@@ -21,18 +18,14 @@ export function setTeams(team: string, opp: string){
   state.team = team.slice(0, 80);
   state.opp = opp.slice(0, 80);
   pushTeams();
-  render();
+  changed();
 }
 
+/** The half being tagged, or 'all' to look at the match (no tagging).
+    `silent`: the caller repaints. */
 export function setHalf(h: Half, silent?: boolean){
   state.currentHalf = h;
-  $('h1btn').classList.toggle('active', h===1);
-  $('h2btn').classList.toggle('active', h===2);
-  $('allbtn').classList.toggle('active', h==='all');
-  appEl().classList.toggle('viewonly', h==='all');
-  if(!silent){
-    render();
-  }
+  if(silent) changed(); else changed();
 }
 
 function dismissResumeIfOpen(){
@@ -65,15 +58,10 @@ function addEvent(type: EventType, outcome?: string, attrs?: Record<string, stri
   return e;
 }
 
-export function setTab(name: string, tab: Element){
-  $$('.tab').forEach(t=>t.classList.remove('active'));
-  $$('.panel').forEach(p=>p.classList.remove('active'));
-  tab.classList.add('active');
-  $('panel-'+name).classList.add('active');
-  if(name==='stats'){ render(); refreshObservationsIfUntouched(); }
-  // Repaints the editor, and against a video plays the event open in it.
-  if(name==='review') render();
-  if(name==='maps') drawPitch();
+export function setTab(name: Tab){
+  state.tab = name;
+  if(name === 'stats') refreshObservationsIfUntouched();
+  changed();
 }
 
 /** An event made by the app rather than a tap (a suggested turnover):
@@ -94,7 +82,7 @@ export function log(type: EventType, outcome?: string, attrs?: Record<string, st
   const e = addEvent(type, outcome, attrs);
   // The kick-off puts the ball in play.
   if(type === 'kickOff') ballLiveAt(e);
-  render();
+  changed();
   return e;
 }
 
@@ -111,27 +99,23 @@ export function logArg(arg: string){
 const quickArg = (type: EventType, q: QuickDef) =>
   [type, q.outcome || '', ...Object.entries(q.attrs || {}).map(([k, v]) => k+'='+v)].join(':').replace(/:+$/, '');
 
-function tagBtn(cls: string, tone: string, action: string, arg: string, label: string, todo: boolean){
-  return '<div class="tagbtn '+tone+' '+cls+'" data-action="'+action+'"'+(arg ? ' data-arg="'+escapeXml(arg)+'"' : '')+'>'+
-    escapeXml(label)+'<span class="count" data-count="'+escapeXml(arg)+'">0</span>'+
-    (todo ? '<span class="todo" data-todo="'+escapeXml(arg)+'"></span>' : '')+'</div>';
-}
+/** One tag button: `arg` is what it logs (logArg), and what its count counts. */
+export interface TagButton { arg: string; label: string; tone: string; only?: 'q' | 'd'; action?: string; todo?: boolean }
 
-/* Each tag card lists its types in data-types; its buttons come from the
-   catalogue. A type with outcomes gets its Quick buttons (outcome in one
-   tap) and one Detailed button (the type alone, reviewed later); CSS
-   shows whichever the mode wants. */
-export function buildTagButtons(){
-  $$<HTMLElement>('.btn-grid[data-types]').forEach(grid => {
-    grid.innerHTML = grid.dataset.types!.split(' ').filter(isEventType).map(type => {
-      const d = CATALOGUE[type];
-      // No outcome to leave for later: the same buttons in both modes.
-      if(!d.outcomes.length) return d.quick
-        ? d.quick.map(q => tagBtn('', q.tone, 'log', quickArg(type, q), q.label, false)).join('')
-        : tagBtn('', d.tone, 'log', type, d.btn || d.name, false);
-      return (d.quick || []).map(q => tagBtn('q-only', q.tone, q.action || 'log', q.action ? type : quickArg(type, q), q.label, false)).join('')
-        + tagBtn('d-only', d.tone, 'log', type, d.btn || d.name, true);
-    }).join('');
+/* A card's buttons come from the catalogue. A type with outcomes gets its
+   Quick buttons (outcome in one tap) and one Detailed button (the type
+   alone, reviewed later); the mode shows whichever it wants. */
+export function tagButtons(types: EventType[]): TagButton[] {
+  return types.flatMap(type => {
+    const d = CATALOGUE[type];
+    // No outcome to leave for later: the same buttons in both modes.
+    if(!d.outcomes.length) return d.quick
+      ? d.quick.map(q => ({arg: quickArg(type, q), label: q.label, tone: q.tone}))
+      : [{arg: type, label: d.btn || d.name, tone: d.tone}];
+    return [
+      ...(d.quick || []).map((q): TagButton => ({arg: q.action ? type : quickArg(type, q), label: q.label, tone: q.tone, only: 'q', action: q.action})),
+      {arg: type, label: d.btn || d.name, tone: d.tone, only: 'd', todo: true},
+    ];
   });
 }
 
@@ -145,16 +129,12 @@ export function fixTagMode(mode: TagMode){
 
 export function setTagMode(mode: TagMode){
   state.tagMode = fixedMode ?? mode;
-  paintTagMode();
-  render();
+  changed();
 }
 
-export function paintTagMode(){
+/** A file or autosave's mode, unless the build fixes it. */
+export function keepTagMode(){
   if(fixedMode) state.tagMode = fixedMode;
-  appEl().classList.toggle('detailed', state.tagMode === 'detailed');
-  appEl().classList.toggle('reduced-flow', state.workflow === 'reduced');
-  $$<HTMLElement>('[data-action="setTagMode"]').forEach(b => b.classList.toggle('active', b.dataset.arg === state.tagMode));
-  $$<HTMLElement>('[data-action="setWorkflow"]').forEach(b => b.classList.toggle('active', b.dataset.arg === state.workflow));
 }
 
 /** Full: every pass (Track → Tag → Review → Measure → Players). Simplified
@@ -162,8 +142,7 @@ export function paintTagMode(){
 export function setWorkflow(w: Workflow){
   state.workflow = w;
   pushSettings();
-  paintTagMode();
-  render();
+  changed();
 }
 
 export function startKick(){
@@ -173,7 +152,7 @@ export function startKick(){
   // A kick left open when the next one comes is a kick with no advantage.
   if(state.pendingKickId) setKickOutcome(state.pendingKickId, 'none');
   state.pendingKickId = addEvent('kick').id;
-  render();
+  changed();
 }
 
 function setKickOutcome(id: string, outcome: string){
@@ -186,13 +165,13 @@ function setKickOutcome(id: string, outcome: string){
 export function resolveKick(outcome: KickOutcomeKey){
   if(state.pendingKickId) setKickOutcome(state.pendingKickId, outcome);
   state.pendingKickId = null;
-  render();
+  changed();
 }
 
 export function dismissKick(){
   if(state.pendingKickId) setKickOutcome(state.pendingKickId, 'none');
   state.pendingKickId = null;
-  render();
+  changed();
 }
 
 /** A Phase 2 edit, already made to the event in state. Type, outcome and
@@ -214,7 +193,7 @@ export function removeEvent(id: string){
   if(gone && gone.id.startsWith('auto-') && !state.dismissed.includes(id)){ state.dismissed.push(id); pushDismissed(); }
   state.events = state.events.filter(e=>e.id!==id);
   deleteEvent(id);
-  render();
+  changed();
 }
 
 /* On a shared match, undo takes back your own last tag, never one that
@@ -227,13 +206,13 @@ function lastUndoable(): TagEvent | undefined {
 }
 
 export function undoLast(){
-  if(undo()){ render(); return; }
+  if(undo()){ changed(); return; }
   // Nothing from this session (after a reload): the last tag, as before.
   const last = lastUndoable();
   if(last) removeEvent(last.id);
 }
 
-onUndoChange(() => updateUndoBar());
+onUndoChange(() => changed());
 
 function undoLabel(entry: UndoEntry): string {
   switch(entry.t){
@@ -246,21 +225,11 @@ function undoLabel(entry: UndoEntry): string {
   }
 }
 
-export function updateUndoBar(){
-  const btn = $<HTMLButtonElement>('undoBtn');
-  const label = $('undoLabel');
+/** The undo bar: what Undo would take back, if anything. */
+export function undoState(): {label: string; can: boolean} {
   const entry = lastUndo();
-  if(entry){
-    btn.disabled = false;
-    label.textContent = 'Undo: '+undoLabel(entry);
-    return;
-  }
+  if(entry) return {label: 'Undo: '+undoLabel(entry), can: true};
   const last = lastUndoable();
-  if(!last){
-    btn.disabled = true;
-    label.textContent = isSharing() ? 'Nothing tagged on this device yet' : 'Nothing tagged yet';
-    return;
-  }
-  btn.disabled = false;
-  label.textContent = (isSharing() ? 'Your last tag: H' : 'Last tagged: H')+last.half+' '+last.time+' — '+eventLabel(last);
+  if(!last) return {label: isSharing() ? 'Nothing tagged on this device yet' : 'Nothing tagged yet', can: false};
+  return {label: (isSharing() ? 'Your last tag: H' : 'Last tagged: H')+last.half+' '+last.time+' — '+eventLabel(last), can: true};
 }

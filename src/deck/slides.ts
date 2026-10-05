@@ -2,7 +2,7 @@ import type PptxGenJS from 'pptxgenjs';
 import { KICK_OUTCOMES } from '../constants';
 import type { Half, HalfNum, KeyEntry, Stats } from '../types';
 import { computeStats } from '../stats';
-import { readObservations } from '../observations';
+import { state } from '../state';
 import { PITCH_H, PITCH_W } from '../maps/tools';
 import { BRAND, BODY, HEAD, fmtPct, fmtVal } from './theme';
 import { addNativeKey } from './key';
@@ -385,7 +385,7 @@ export function addGlossarySlide(pptx: PptxGenJS, team: string, opp: string){
 /* --- Statistical observations: the qualitative read, drafted from the numbers --- */
 
 export function addObservationsSlide(pptx: PptxGenJS, _team: string, _opp: string){
-  const obs = readObservations();
+  const obs = state.observations;
   const slide = pptx.addSlide();
   slide.background = {color: BRAND.navy};
 

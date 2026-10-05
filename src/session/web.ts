@@ -7,7 +7,7 @@
 import { state } from '../state';
 import { changed } from '../store';
 import { bothBus, broadcastBus, storageBus, type Bus } from './bus';
-import { onHostLost, promote, type Role } from './link';
+import { onHostLost, promote, wasSynced, type Role } from './link';
 import { joinSharing } from '../sync/sync';
 
 const LOCK = 'livetag-host';
@@ -44,6 +44,10 @@ export async function webSession(): Promise<{bus: Bus; role: Role}> {
 
 function takeOver(){
   promote();
+  // Still starting (a reload that beat the old page's lock): startApp
+  // goes on to offer the autosave as usual. Arming the save here would
+  // overwrite it with an empty match.
+  if(!wasSynced()) return;
   state.storageArmed = true;
   // The shared match was the old host's to follow: follow it from here.
   const code = state.share.code;

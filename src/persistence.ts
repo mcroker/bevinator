@@ -4,13 +4,9 @@ import { FILE_FORMAT, FILE_FORMATS_ACCEPTED, FILE_VERSION, STORAGE_KEY } from '.
 import type { PitchMap, Snapshot, TagEvent, TrackMark } from './types';
 import { cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanSquad, cleanTypes } from './sanitize';
 import { validId } from './ids';
-import { paintClock, toggleClock } from './clock';
-import { paintTagMode, setHalf } from './tagging';
-import { render } from './render';
+import { toggleClock } from './clock';
+import { keepTagMode, setHalf } from './tagging';
 import { defaultMaps } from './maps/tools';
-import { drawPitch } from './maps/pitch';
-import { paintMapChips } from './maps/list';
-import { paintObservations } from './observations';
 import { isSharing } from './sync/sync';
 import { isHost, publish, syncAll } from './session/link';
 import { flash } from './flash';
@@ -59,20 +55,17 @@ export function applySnapshot(st: Partial<Snapshot>){
   state.clockSeconds = typeof st.clockSeconds === 'number' && st.clockSeconds > 0 ? st.clockSeconds : 0;
   state.team = cleanName(st.team);
   state.opp = cleanName(st.opp);
-  paintClock();
   setHalf(st.currentHalf === 'all' ? 'all' : st.currentHalf === 2 ? 2 : 1, true);
   state.tagMode = st.tagMode === 'detailed' ? 'detailed' : 'quick';
   state.workflow = st.workflow === 'reduced' ? 'reduced' : 'full';
   state.genInDeck = cleanGenInDeck(st.genInDeck);
   state.measureId = state.openRuckId = null;
   state.reviewId = null;
-  paintTagMode();
+  keepTagMode();
 
   const maps = Array.isArray(st.maps) ? st.maps.map(m => cleanMap(m)).filter((m): m is PitchMap => !!m) : [];
   state.maps = maps.length ? maps : defaultMaps();
   state.activeMapId = state.maps.some(m => m.id === st.activeMapId) ? st.activeMapId! : state.maps[0].id;
-  paintMapChips();
-  drawPitch();
 
   state.observations = st.observations && typeof st.observations === 'object'
     ? {
@@ -88,7 +81,6 @@ export function applySnapshot(st: Partial<Snapshot>){
   state.accepted = cleanIds(st.accepted);
   const types = cleanTypes(st.playerTypes);
   if(types) state.playerTypes = types;
-  paintObservations();
   changed();
 }
 
@@ -159,14 +151,14 @@ export function resumeSaved(){
   state.storageArmed = true;
   // The other windows opened while this one was asking: they get it too.
   syncAll();
-  render();
+  changed();
 }
 
 export function discardSaved(){
   state.resumeText = null;
   state.storageArmed = true;
   try{ storage.clear(); }catch(e){}
-  render();
+  changed();
 }
 
 /* The autosave follows every change, from the host window only. */
@@ -220,7 +212,7 @@ export function openMatchFileFrom(file: File, done: () => void = () => {}){
     applySnapshot(st);
     // The whole match, to the other windows (and, from the host, to everyone sharing it).
     publish({k: 'replace', snap: snapshot()});
-    render();
+    changed();
     flashFileMsg('Loaded '+st.events.length+' events ✓');
     input.value='';
   };

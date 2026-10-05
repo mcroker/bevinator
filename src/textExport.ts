@@ -1,5 +1,5 @@
-import { $, oppName, teamName } from './dom';
-import { state } from './state';
+import { oppName, state, teamName } from './state';
+import { flash } from './flash';
 import { KICK_OUTCOMES } from './constants';
 import type { Half } from './types';
 import { computeStats } from './stats';
@@ -114,11 +114,7 @@ function buildExportText(): string {
 
 export function copyExport(){
   const text = buildExportText();
-  navigator.clipboard.writeText(text).then(()=>{
-    const msg = $('copyMsg');
-    msg.textContent = 'Copied ✓';
-    setTimeout(()=>msg.textContent='', 2000);
-  });
+  navigator.clipboard.writeText(text).then(() => flash('copy', 'Copied ✓', false, 2000));
 }
 
 export function downloadExport(){

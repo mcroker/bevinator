@@ -2,7 +2,6 @@
    MATCH CLOCK
 ---------------------------------------------------------------- */
 
-import { $, $input } from './dom';
 import { state } from './state';
 import { changed } from './store';
 import type { HalfNum, TimeSource } from './types';
@@ -18,11 +17,6 @@ export function fmtClock(total: number): string {
   const mm = Math.floor(s/60);
   const ss = s % 60;
   return String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0');
-}
-
-export function paintClock(){
-  const el = (() => { try{ return $input('matchTime'); }catch(e){ return null; } })();
-  if(el && !(el.ownerDocument.activeElement === el || (el.getRootNode() as ShadowRoot).activeElement === el)) el.value = clockLabel();
 }
 
 /** The time shown: the recording's, else the match clock. */
@@ -42,7 +36,6 @@ function runningSeconds(): number {
 
 function tickClock(){
   state.clockSeconds = runningSeconds();
-  paintClock();
 }
 
 function setRunning(on: boolean){
@@ -50,11 +43,6 @@ function setRunning(on: boolean){
   state.clockTimer = on ? setInterval(tickClock, 250) : null;
   state.clockRunning = on;
   if(!on) runFrom = null;
-  try{
-    const btn = $('clockToggle');
-    btn.textContent = on ? 'Pause' : 'Start';
-    btn.classList.toggle('running', on);
-  }catch(e){ /* not drawn in this window */ }
 }
 
 /** The clock now, as shared with the other devices on a match. */
@@ -72,7 +60,6 @@ export function applySharedClock(c: SharedClock){
   setRunning(!!c.running);
   if(c.running) runFrom = {seconds, at};
   state.clockSeconds = c.running ? runningSeconds() : seconds;
-  paintClock();
 }
 
 /* Each change restarts the run from now, so the shared value is exact. */
@@ -88,7 +75,6 @@ export function toggleClock(){
     setRunning(true);
     runFrom = {seconds: state.clockSeconds, at: Date.now()};
   }
-  paintClock();
   pushClock();
   changed();
 }
@@ -96,20 +82,19 @@ export function toggleClock(){
 export function resetClock(){
   state.clockSeconds = 0;
   restartRun();
-  paintClock();
   pushClock();
   changed();
 }
 
-export function syncClockFromField(){
-  const raw = ($input('matchTime').value || '').trim();
+/** The time typed over the clock, mm:ss (or minutes). */
+export function setClockFrom(text: string){
+  const raw = (text || '').trim();
   const m = raw.match(/^(\d{1,3})(?::([0-5]?\d))?$/);
   if(m){
     state.clockSeconds = parseInt(m[1],10)*60 + (m[2] ? parseInt(m[2],10) : 0);
     restartRun();
     pushClock();
   }
-  paintClock();
   changed();
 }
 

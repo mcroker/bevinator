@@ -9,7 +9,7 @@ export default defineConfig({
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   build: {
     outDir: 'dist-ext',
-    emptyOutDir: true,
+    emptyOutDir: false, // build:ext clears it; the pages build adds to it
     lib: {
       entry: 'src/ext/content.ts',
       formats: ['iife'],

@@ -1,58 +1,28 @@
-import { $, $$ } from '../dom';
 import { state } from '../state';
 import { changed } from '../store';
 import { flash } from '../flash';
 import {
-  LINE_TOOLS, MAP_COLOURS, MARKER_TOOLS, PITCH_H, PITCH_W, TEXT_TOOLS,
-  isLineTool, isTextTool, markerGlyph, toolDefaultColour, toolLabel,
+  MARKER_TOOLS, PITCH_H, PITCH_W,
+  isLineTool, isTextTool, toolDefaultColour, toolLabel,
 } from './tools';
-import { activeMap, drawPitch, editableMap } from './pitch';
+import { activeMap, editableMap } from './pitch';
 import type { MapItem } from '../types';
 import { newId } from '../ids';
 import { deleteMapItems, isSharing, putMapItem } from '../sync/sync';
 
-/* ---- tool palette ---- */
-
-type PaletteTool = { key: string; name: string; short?: string; colour?: string; shape?: (typeof MARKER_TOOLS)[number]['shape']; dash?: string };
-
-export function buildToolPalette(){
-  const mk = (list: PaletteTool[], withGlyph: boolean) => list.map(t => {
-    const c = t.colour || 'currentColor';
-    const ring = (t.colour === '#FFFF00') ? ' stroke="#8A7A00" stroke-width="1"' : '';
-    const glyph = withGlyph
-      ? '<svg viewBox="0 0 15 15">'+markerGlyph(t.shape, c, 15, ring)+'</svg>'
-      : (t.dash !== undefined
-          ? '<svg viewBox="0 0 15 15"><line x1="1" y1="12" x2="14" y2="3" stroke="'+c+'" stroke-width="2.2"'+(t.dash?' stroke-dasharray="'+t.dash.split(' ').map(n=>Math.max(1,Math.round(Number(n)/5))).join(' ')+'"':'')+'/></svg>'
-          : '');
-    return '<div class="tool" data-tool="'+t.key+'" data-action="setMapTool" data-arg="'+t.key+'">'+glyph+'<span>'+(t.short||t.name)+'</span></div>';
-  }).join('');
-
-  $('markerTools').innerHTML = mk(MARKER_TOOLS, true);
-  $('lineTools').innerHTML = mk(LINE_TOOLS, false);
-  $('textTools').innerHTML = mk(TEXT_TOOLS, false);
-  $('swatches').innerHTML = MAP_COLOURS.map(c =>
-    '<div class="swatch" data-colour="'+c+'" style="background:'+c+'" data-action="setMapColour" data-arg="'+c+'"></div>').join('');
-  paintToolState();
-}
-
-function paintToolState(){
-  $$<HTMLElement>('.tool').forEach(el =>
-    el.classList.toggle('active', el.dataset.tool === state.mapTool));
-  $$<HTMLElement>('.swatch').forEach(el =>
-    el.classList.toggle('active', el.dataset.colour === state.mapColour));
-  const hint = $('mapHint');
-  // An ⓘ icon: the hint shows on hover (or tap).
-  hint.dataset.tip = isLineTool(state.mapTool) ? 'Press and drag from where the '+toolLabel(state.mapTool).toLowerCase()+' starts to where it ends.'
-    : isTextTool(state.mapTool) ? 'Tap the pitch to place the text, then type it in.'
-    : 'Tap the pitch to place a '+toolLabel(state.mapTool).toLowerCase()+'.';
-}
-
 export function setMapTool(key: string){
   state.mapTool = key;
   if(!isTextTool(key)) state.mapColour = toolDefaultColour(key);
-  paintToolState();
+  changed();
 }
-export function setMapColour(c: string){ state.mapColour = c; paintToolState(); }
+export function setMapColour(c: string){ state.mapColour = c; changed(); }
+
+/** The hint for the tool in hand. */
+export function toolHint(): string {
+  return isLineTool(state.mapTool) ? 'Press and drag from where the '+toolLabel(state.mapTool).toLowerCase()+' starts to where it ends.'
+    : isTextTool(state.mapTool) ? 'Tap the pitch to place the text, then type it in.'
+    : 'Tap the pitch to place a '+toolLabel(state.mapTool).toLowerCase()+'.';
+}
 
 /* ---- interaction ---- */
 
@@ -65,8 +35,7 @@ const clampPoint = (x: number, y: number): PitchPoint => ({
 
 /* A tap in the surround or the key lands on the nearest point of the
    pitch: the clamp is that, for a rectangle. */
-function pitchPoint(ev: PointerEvent): PitchPoint {
-  const svg = $('pitchSvg') as unknown as SVGSVGElement;
+function pitchPoint(ev: PointerEvent, svg: SVGSVGElement): PitchPoint {
   const r = svg.getBoundingClientRect();
   const vb = svg.viewBox.baseVal;
   const sx = vb.x + (ev.clientX - r.left) / r.width * vb.width;
@@ -74,18 +43,18 @@ function pitchPoint(ev: PointerEvent): PitchPoint {
   return clampPoint(sx, sy);
 }
 
-export function onPitchDown(ev: PointerEvent){
+export function onPitchDown(ev: PointerEvent, svg: SVGSVGElement){
   if(!activeMap()) return;
   ev.preventDefault();
-  state.dragStart = pitchPoint(ev);
+  state.dragStart = pitchPoint(ev, svg);
 }
 
-export function onPitchUp(ev: PointerEvent){
+export function onPitchUp(ev: PointerEvent, svg: SVGSVGElement){
   const dragStart = state.dragStart;
   if(!activeMap() || !dragStart) return;
   ev.preventDefault();
   state.dragStart = null;
-  addMapItem(dragStart, pitchPoint(ev));
+  addMapItem(dragStart, pitchPoint(ev, svg));
 }
 
 /** Places the current tool on the active map, from a press at `start` to a
@@ -118,7 +87,6 @@ export function addMapItem(start: PitchPoint, end: PitchPoint){
   map.items.push(item);
   state.myMapItemIds.push(id);
   putMapItem(map.id, item);
-  drawPitch();
   changed();
 }
 
@@ -132,7 +100,6 @@ export function undoMapItem(){
   if(!map || !last){ flashMapMsg('Nothing to undo'); return; }
   map.items = map.items.filter(it => it !== last);
   deleteMapItems([last.id]);
-  drawPitch();
   changed();
 }
 
@@ -142,7 +109,6 @@ export function clearMap(){
   if(!confirm('Clear everything on "'+map.name+'"'+(isSharing() ? ' for everyone on this match' : '')+'?')) return;
   deleteMapItems(map.items.map(it => it.id));
   map.items = [];
-  drawPitch();
   changed();
 }
 

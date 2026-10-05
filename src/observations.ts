@@ -5,7 +5,6 @@
    drafts bullets to edit rather than a blank page.
 ---------------------------------------------------------------- */
 
-import { $input } from './dom';
 import { state } from './state';
 import { KICK_OUTCOMES } from './constants';
 import type { Observations } from './types';
@@ -144,27 +143,10 @@ export function generateObservations(): Observations {
 }
 
 
-export function paintObservations(){
-  $input('obsDefence').value  = state.observations.defence.join('\n');
-  $input('obsAttack').value   = state.observations.attack.join('\n');
-  $input('obsSetpiece').value = state.observations.setpiece.join('\n');
-  $input('obsKicking').value  = state.observations.kicking.join('\n');
-}
-
-export function readObservations(): Observations {
-  const grab = (id: string) => $input(id).value.split('\n').map(l=>l.trim()).filter(Boolean);
-  state.observations = {
-    defence:  grab('obsDefence'),
-    attack:   grab('obsAttack'),
-    setpiece: grab('obsSetpiece'),
-    kicking:  grab('obsKicking')
-  };
-  return state.observations;
-}
-
-export function onObsEdit(){
+/** A section edited by hand: one bullet a line. */
+export function onObsEdit(key: keyof Observations, text: string){
   state.observationsTouched = true;
-  readObservations();
+  state.observations = {...state.observations, [key]: text.split('\n').map(l => l.trim()).filter(Boolean)};
   pushObservations();
   changed();
 }
@@ -172,7 +154,6 @@ export function onObsEdit(){
 export function regenerateObservations(){
   state.observations = generateObservations();
   state.observationsTouched = false;
-  paintObservations();
   pushObservations();
   changed();
   flash('obs', 'Redrafted from the current numbers');
@@ -181,5 +162,4 @@ export function regenerateObservations(){
 export function refreshObservationsIfUntouched(){
   if(state.observationsTouched) return;
   state.observations = generateObservations();
-  paintObservations();
 }

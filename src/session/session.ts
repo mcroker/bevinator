@@ -12,7 +12,7 @@ export const SESSION_KEYS = [
   'currentHalf', 'pendingKickId', 'tagMode', 'measureId', 'openRuckId', 'reviewId', 'reviewQueue',
   'myEventIds', 'myMarkIds', 'myMapItemIds', 'playerQuery', 'external', 'view',
   'whyId', 'whyTagged', 'sp', 'armed', 'pausedForAsk', 'heldJump', 'nudge',
-  'liveOnly', 'pauseAsk', 'tagOverlay', 'tagNames', 'allTags', 'share', 'msg',
+  'liveOnly', 'pauseAsk', 'tagOverlay', 'tagNames', 'allTags', 'share', 'msg', 'reviewSkipDead',
 ] as const satisfies readonly (keyof State)[];
 
 type SessionKey = typeof SESSION_KEYS[number];

@@ -8,8 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "build:ext": "tsc --noEmit && vite build -c vite.ext.config.ts",
-    "dev:ext": "vite build -c vite.ext.config.ts --watch"
+    "build:ext": "tsc --noEmit && rm -rf dist-ext && vite build -c vite.ext.config.ts && vite build -c vite.ext-pages.config.ts",
+    "dev:ext": "vite build -c vite.ext.config.ts --watch & vite build -c vite.ext-pages.config.ts --watch"
   },
   "dependencies": {
     "firebase": "^12.19.0",

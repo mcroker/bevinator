@@ -8,11 +8,11 @@
    ball-in-play, possession and territory.
 ---------------------------------------------------------------- */
 
+import { changed } from './store';
 import { state } from './state';
 import type { EventType, Half, HalfNum, Stoppage, TagEvent, TrackMark, ZoneKey } from './types';
 import { canSeek, currentSeconds, currentTime, timeLabelAt, videoHalf } from './clock';
 import { newId } from './ids';
-import { render } from './render';
 import { deleteMark, patchEvent, putMark } from './sync/sync';
 import { log, removeEvent, saveEdit } from './tagging';
 import { copyMark, noteUndo, undoGroup } from './undo';
@@ -55,13 +55,15 @@ export interface Context {
    Veo's own "Half start" and "Half end" markers, and its tries and
    conversions (the ball is dead from a try until the restart). They count like ours
    but can't be removed here (ids start "veo-"). */
-let external: TrackMark[] = [];
-export function setExternalMarks(ms: TrackMark[]){ external = ms; }
+export function setExternalMarks(ms: TrackMark[]){
+  state.external = ms;
+  changed();
+}
 export const isExternal = (m: TrackMark) => m.id.startsWith('veo-');
 
 /** The marks in a half (or both), in time order. */
 export function marksIn(half: Half): TrackMark[] {
-  const all = [...state.marks, ...external]
+  const all = [...state.marks, ...state.external]
     .filter(m => half === 'all' || m.half === half)
     .sort((a, b) => a.half - b.half || a.t - b.t);
   // Against a video, where positions are tracked the restart is always a
@@ -234,7 +236,7 @@ function addMark(m: Omit<TrackMark, 'id' | 'half' | 'time' | 't'>, lead = 0, at?
   state.myMarkIds.push(mark.id);
   putMark(mark);
   noteUndo({t: 'mark+', id: mark.id});
-  render();
+  changed();
   return mark;
 }
 
@@ -378,7 +380,7 @@ function giveReason(m: TrackMark, reason: Stoppage, to: 'us' | 'opp' | undefined
   if(m.option && m.option !== 'tap' && !STOPPAGES[reason].options?.some(o => o[0] === m.option)) delete m.option;
   if(!m.ev && makeEvent) stoppageEvent(m);
   putMark(m);
-  render();
+  changed();
   return m;
 }
 
@@ -397,7 +399,7 @@ export function setStoppageOption(option: string): TrackMark | null {
   putMark(m);
   const e = state.events.find(x => x.id === m.ev);
   if(e){ e.attrs = {...e.attrs, option}; saveEdit(e); }
-  render();
+  changed();
   return m;
 }
 
@@ -490,7 +492,7 @@ export function removeMark(id: string){
     state.marks = state.marks.filter(x => x.id !== id);
     deleteMark(id);
   });
-  render();
+  changed();
 }
 
 /** A small correction to when a change happened (Track's ⇆ slider). The
@@ -503,7 +505,7 @@ export function setMarkPoss(id: string, poss: 'us' | 'opp'){
   noteUndo({t: 'mark=', m: copyMark(m)});
   m.poss = poss;
   putMark(m);
-  render();
+  changed();
 }
 
 export function moveMark(id: string, t: number){
@@ -522,7 +524,7 @@ export function moveMark(id: string, t: number){
     if(e.videoTime != null) e.videoTime = t;
     patchEvent(e.id, {time: e.time, ...(e.videoTime != null ? {videoTime: t} : {})});
   }
-  render();
+  changed();
 }
 
 /** Track's Delete all: every change tracked on this match (not Veo's own
@@ -536,7 +538,7 @@ export function removeAllMarks(): number {
     }
     state.marks = [];
   });
-  render();
+  changed();
   return all.length;
 }
 

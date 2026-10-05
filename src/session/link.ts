@@ -41,8 +41,11 @@ const me = Math.random().toString(36).slice(2);
 const commands = new Map<string, (...args: unknown[]) => void>();
 let synced: (() => void) | null = null;
 let onLost: (() => void) | null = null;
+let hadSync = false;
 
 export const isHost = () => role === 'host';
+/** This window has had the match from a host (so holds a copy worth keeping). */
+export const wasSynced = () => hadSync;
 export const linked = () => !!bus;
 
 /** Join the session's windows over `b`, as host or follower. */
@@ -128,6 +131,7 @@ function receive(raw: unknown){
       applySession(m.session);
       sessionBaseline();
       setVideo(m.video);
+      hadSync = true;
       changed();
       synced?.();
       return;

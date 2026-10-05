@@ -7,12 +7,12 @@
    says what to click or choose next.
 ---------------------------------------------------------------- */
 
+import { changed } from './store';
 import { state } from './state';
 import type { EventType, TagEvent } from './types';
 import { attrOf, eventLabel, isSuggested } from './catalogue';
 import { currentSeconds, playVideo, seekVideo } from './clock';
 import { createEvent, log, removeEvent, saveEdit } from './tagging';
-import { render } from './render';
 import { patchEvent } from './sync/sync';
 import { contextAt, eventSeconds, isExternal, marksIn } from './track';
 
@@ -97,7 +97,7 @@ function finish(e: TagEvent): string {
   const label = eventLabel(e);
   const next = nextToMeasure();
   if(next) selectMeasure(next.id); else state.measureId = null;
-  render();
+  changed();
   return label+(next ? '' : '. All placed.');
 }
 
@@ -118,7 +118,7 @@ export function measureClick(p: {x: number; y: number}): string {
   const e = cur.e;
   if(cur.step === 'pos') e.pos = pt; else e.end = pt;
   patchEvent(e.id, cur.step === 'pos' ? {pos: pt} : {end: pt});
-  return pendingStep(e) ? (render(), '') : finish(e);
+  return pendingStep(e) ? (changed(), '') : finish(e);
 }
 
 /** A choice on the video: a penalty's option, or a goal kick made / missed. */
@@ -136,7 +136,7 @@ export function measureChoose(value: string): string {
     saveEdit(e);
     syncGoalPoints(e);
   }
-  return pendingStep(e) ? (render(), '') : finish(e);
+  return pendingStep(e) ? (changed(), '') : finish(e);
 }
 
 /** Esc: leave this one and go on. */
@@ -144,7 +144,7 @@ export function skipMeasure(): string {
   first = null;
   const next = nextToMeasure();
   if(next) selectMeasure(next.id); else state.measureId = null;
-  render();
+  changed();
   return '';
 }
 
@@ -179,7 +179,7 @@ function nextRuck(e: TagEvent): boolean {
   const list = ruckList();
   const next = list.slice(list.findIndex(x => x.id === e.id) + 1).find(x => !ruckDone(x)) ?? null;
   if(next) selectRuck(next.id); else { state.measureId = null; ruckStart = null; }
-  render();
+  changed();
   return !!next;
 }
 
@@ -221,7 +221,7 @@ export function ruckToggle(): string {
     open.dur = dur;
     patchEvent(open.id, {dur});
     state.openRuckId = null;
-    render();
+    changed();
     return 'Ruck: '+dur.toFixed(1)+' s';
   }
   const half = state.currentHalf === 'all' ? 1 : state.currentHalf;

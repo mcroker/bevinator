@@ -81,12 +81,15 @@ function initialState(){ return {
   share: {code: null as string | null, status: 'off' as ShareStatus, error: ''},
   msg: {} as Partial<Record<MsgKey, Msg>>,
 
+  reviewSkipDead: true, // against a video: playback jumps over dead-ball spans
+
   /* ---- window ---- */
+  tab: 'defence' as Tab,  // the tagging tab, or Review / Maps / Stats (web)
+  reviewNowId: null as string | null, // the event the video has reached, in Review
   reviewType: '' as EventType | '',
   reviewTodoOnly: false,
   reviewExpand: true,   // rows still wanting something show the buttons to answer them
   reviewFollow: true,   // against a video: the list keeps pace while it plays
-  reviewSkipDead: true, // against a video: playback jumps over dead-ball spans
   activeMapId: null as string | null,
   mapTool: 'ruck',
   mapColour: MAP_COLOURS[0],
@@ -95,6 +98,12 @@ function initialState(){ return {
   storageArmed: false, // held back until the resume decision is made
   resumeText: null as string | null, // the web build's "carry on with the saved match?"
 }; }
+
+export type Tab = 'defence' | 'attack' | 'setpiece' | 'scoring' | 'review' | 'maps' | 'stats';
+export const TABS: [Tab, string][] = [
+  ['defence', 'Defence'], ['attack', 'Attack'], ['setpiece', 'Set Piece & Kicking'], ['scoring', 'Scoring'],
+  ['review', 'Review'], ['maps', 'Maps'], ['stats', 'Stats & Export'],
+];
 
 export type ShareStatus = 'off' | 'connecting' | 'live' | 'saving' | 'offline' | 'error';
 

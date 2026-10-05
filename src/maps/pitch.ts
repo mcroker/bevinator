@@ -1,6 +1,5 @@
 /* ---- the pitch itself ---- */
 
-import { $ } from '../dom';
 import { state } from '../state';
 import type { KeyEntry, MapItem, PitchMap } from '../types';
 import { generatedMaps, isGenerated } from './generated';
@@ -204,13 +203,12 @@ function keySvg(map: PitchMap | null, width = PITCH_W, y0 = 0, height = KEY_H): 
 
 /* The pitch keeps its own units (0,0 at a corner); the surround and the key
    go around it, so the viewBox starts at minus the margin. */
-export function drawPitch(){
-  const svg = $('pitchSvg');
-  const map = activeMap();
+export const PITCH_VIEWBOX = -MAP_MARGIN+' '+-MAP_MARGIN+' '+(PITCH_W + 2*MAP_MARGIN)+' '+(PITCH_H + 2*MAP_MARGIN + KEY_H);
+
+/** The on-screen map: surround, markings, items and key, as SVG markup. */
+export function pitchSvg(map: PitchMap | null): string {
   const M = MAP_MARGIN;
-  svg.setAttribute('viewBox', -M+' '+-M+' '+(PITCH_W + 2*M)+' '+(PITCH_H + 2*M + KEY_H));
-  svg.innerHTML =
-    '<rect x="'+-M+'" y="'+-M+'" width="'+(PITCH_W + 2*M)+'" height="'+(PITCH_H + 2*M)+'" fill="'+SURROUND+'"/>' +
+  return '<rect x="'+-M+'" y="'+-M+'" width="'+(PITCH_W + 2*M)+'" height="'+(PITCH_H + 2*M)+'" fill="'+SURROUND+'"/>' +
     // Maps are always drawn with our attack going up (see video-place.ts).
     '<text x="'+PITCH_W/2+'" y="'+(-M/2 + 7)+'" fill="#6B7280" font-size="19" font-weight="bold" font-family="Arial, Helvetica, sans-serif" letter-spacing="2" text-anchor="middle">▲ ATTACK</text>' +
     pitchMarkings() + (map ? map.items.map(it => itemSvg(it)).join('') : '') +

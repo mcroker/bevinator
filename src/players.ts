@@ -5,11 +5,11 @@
    nothing moves on). Names come from the squad set in Setup.
 ---------------------------------------------------------------- */
 
+import { changed } from './store';
 import { state } from './state';
 import type { Half, TagEvent } from './types';
 import { CATALOGUE, attrOf, isEventType, isSuggested } from './catalogue';
 import { playVideo, seekVideo } from './clock';
-import { render } from './render';
 import { patchEvent, pushSettings, pushSquad } from './sync/sync';
 import { cleanSquad } from './sanitize';
 
@@ -44,7 +44,7 @@ export function addPlayer(num: number): string {
     e.players = [...(e.players ?? []), {num}];
     patchEvent(e.id, {players: e.players});
   }
-  render();
+  changed();
   return playerTag(num)+' added';
 }
 
@@ -54,7 +54,7 @@ export function removePlayer(id: string, num: number){
   e.players = e.players.filter(p => p.num !== num);
   patchEvent(e.id, {players: e.players.length ? e.players : null});
   if(!e.players.length) delete e.players;
-  render();
+  changed();
 }
 
 /** On to the next event still without anyone named. */
@@ -63,7 +63,7 @@ export function nextPlayerEvent(): string {
   const at = list.findIndex(e => e.id === state.measureId);
   const next = list.slice(at + 1).find(e => !e.players?.length) ?? list.find(e => !e.players?.length && e.id !== state.measureId) ?? null;
   selectPlayerEvent(next?.id ?? null);
-  render();
+  changed();
   return next ? '' : 'Everyone named.';
 }
 
@@ -74,7 +74,7 @@ export function setSquadFromText(text: string){
     return m ? {num: Number(m[1]), name: m[2].trim()} : null;
   }).filter(Boolean));
   pushSquad();
-  render();
+  changed();
 }
 
 export const squadText = () => state.squad.map(p => p.num+' '+p.name).join('\n');
@@ -83,7 +83,7 @@ export function setPlayerType(type: string, on: boolean){
   if(!isEventType(type)) return;
   state.playerTypes = on ? [...new Set([...state.playerTypes, type])] : state.playerTypes.filter(t => t !== type);
   pushSettings();
-  render();
+  changed();
 }
 
 /* ---- numbers ---- */
