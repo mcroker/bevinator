@@ -18,7 +18,7 @@ import { DIGITS, bind, dirOf, keyFor, runKey, type Binding, type KeyAction, type
 import { patchEvent, pushDismissed } from '../sync/sync';
 import { undoGroup } from '../undo';
 import {
-  STOPPAGES, contextAt, halfOver, isExternal, markDead, markDeadKick, markLabel, markPeriod, markRestart, markRestartKick,
+  STOPPAGES, contextAt, halfOver, isExternal, markDead, markDeadKick, markLabel, markPeriod, markRestartKick,
   marksIn, moveEvent, moveMark, setMarkPoss, setStoppageReason, toggleMatchClock,
 } from '../track';
 import { currentStep, locateList, measureChoose, noRuck, pendingStep, ruckDone, ruckList, selectMeasure, selectRuck, skipMeasure, timeRuck } from '../measure';
@@ -81,11 +81,6 @@ export const track = (fn: () => TrackMark | null) => () => trackSay(fn());
 export function markAdvantage(){
   const e = log('advantage');
   say('track', e ? 'Advantage' : '');
-}
-
-export function kickOff(by: 'us' | 'opp'){
-  const e = log('kickOff', undefined, {by});
-  say('track', e ? (by === 'us' ? 'Our' : 'Their')+' kick-off · ball live' : '');
 }
 
 /* ---- Veo's markers in Track: accepted or dismissed ---- */
@@ -335,10 +330,8 @@ const ALL_PTAGS: PTag[] = EVENT_TYPES
   .sort((a, b) => a.at - b.at);
 // A misspelt `theirs` would quietly tag ours: say so while developing.
 if(import.meta.env?.DEV) for(const b of ALL_PTAGS) if(b.theirs && !isEventType(b.theirs)) console.error('Live Tag: '+b.id+' theirs '+b.theirs+' is no type');
-export const PTAGS = ALL_PTAGS.filter(b => b.row === 'main');
 /* Set pieces and scores mostly come from Veo's markers and Track, so their
-   buttons are the small row at the bottom. */
-export const PTAGS_MINOR = ALL_PTAGS.filter(b => b.row === 'minor');
+   buttons are the small row at the bottom (`row: 'minor'`). */
 
 /** Who has the ball now, from Track. */
 export const possNow = (): Team | undefined => contextAt(now(), halfNow()).poss;
@@ -548,56 +541,95 @@ export function videoOverlay(): Overlay {
   return words.length ? {...band, words: words.map(({text, tone}) => ({text, tone}))} : band;
 }
 
-/* Track's buttons on the video itself, top right. Pass 1 is kept to the
-   minimum at speed: the ball dead (why is worked out afterwards, from
-   Veo's lineouts and scrums and from Pass 2's events), the clock, and the
-   half's whistle. Clicking the ball is play on; Veo's lineouts and scrums
-   restart it by themselves. Before a half has kicked off, a Kick-off pair
-   starts it. */
-export function trackControls(): Control[] {
+/* ---- adding events and marks: the panel's buttons, every pass ----
+   One list per pass of what can be added at the video's time, drawn by
+   one component (ext/ui/AddPad.tsx). The key hint comes from KEY, and the
+   keys themselves are the pass's table below, doing the same. */
+
+export type AddBtn = {
+  id: string; label: string; run?: () => void;
+  /** The key, shown in the button's corner. */
+  hint?: string; title?: string;
+  /** Lit: what holds now (the ball dead, the clock stopped). */
+  on?: boolean; off?: boolean; tone?: Team;
+  /** Greyed out: it means nothing just now (a restart with the ball live). */
+  disabled?: boolean;
+  /** main: the big grid; minor: the small row under it. */
+  row?: 'main' | 'minor';
+};
+
+function halfEnd(){
+  if(halfOver()) return;
   const half = halfNow();
-  const c = contextAt(now(), half);
-  const list: Control[] = [
-    {key: 'dead', label: 'Ball dead', on: c.ball === 'dead', title: keyFor('dead')+': the ball is dead. Click the ball (or Veo\'s lineout / scrum) to restart.'},
-    ...(c.ball === 'dead' ? [
-      {key: 'kick', label: 'Kick', on: false, title: keyFor('kick')+': a kick while the ball is dead (a penalty to touch, a shot at goal). Pass 2 plays it.'},
-      {key: 'restart', label: 'Restart', on: false, title: keyFor('restart')+': the restart kick (after a conversion or penalty goal, a drop-out). Ball live; click whose after.'},
-    ] : []),
-    ...(c.ball === 'live' ? [{key: 'advantage', label: 'Advantage', on: false, title: keyFor('advantage')+': the referee is playing advantage'}] : []),
-    {key: 'clock', label: 'Clock stopped', on: c.clock === 'off', title: keyFor('clock')},
-    {key: 'ht', label: half === 2 ? 'Full-time' : 'Half-time', on: halfOver(), title: 'The final whistle of this half: ball dead, clock stopped'},
-  ];
-  // A half start puts the ball live, so the pair stays until the first
-  // click says whose it is.
-  if(!halfOver() && !marksIn(half).some(m => m.kind === 'zone' || (m.kind === 'ball' && m.value === 'live'))){
-    for(const t of ['us', 'opp'] as const) list.push({key: 'go:kickOff:'+t, label: 'Kick-off', on: false, row: 1, tone: t, title: 'Kick-off'+(t === 'us' ? ' (ours)' : ' (theirs)')+': starts the half'});
-  }
-  return list;
+  trackSay(markPeriod('end'));
+  // No half markers from Veo: tagging moves on to the second half.
+  if(half === 1 && !halvesKnown(getVideo()?.halfStarts ?? [])) setHalf(2);
 }
 
-export function pressControl(key: string){
-  const [what, arg] = key.split(':');
-  if(what === 'clock') return track(toggleMatchClock)();
-  if(what === 'dead') return track(markDead)();
-  if(what === 'kick') return track(markDeadKick)();
-  if(what === 'restart') return track(markRestartKick)();
-  if(what === 'advantage') return markAdvantage();
-  if(what === 'ht'){
-    if(halfOver()) return;
-    const half = halfNow();
-    trackSay(markPeriod('end'));
-    // No half markers from Veo: tagging moves on to the second half.
-    if(half === 1 && !halvesKnown(getVideo()?.halfStarts ?? [])) setHalf(2);
-    return;
+/* Pass 1 is kept to the minimum at speed: the ball dead (why is worked
+   out afterwards, from Veo's lineouts and scrums and from Pass 2's
+   events), the clock, and the half's whistles. Clicking the ball on the
+   video is play on; Veo's lineouts and scrums restart it by themselves.
+   The buttons stay put, greyed out when they mean nothing just now, so a
+   tap at speed lands where it did last time. */
+function trackAdds(): AddBtn[] {
+  const half = halfNow();
+  const c = contextAt(now(), half);
+  const dead = c.ball === 'dead';
+  return [
+    {id: 'dead', label: dead ? 'Ball dead' : 'Ball live', on: dead, hint: keyFor('dead'), run: track(markDead),
+      title: 'The ball is dead (on a dead ball: restart where it was). Click the ball (or Veo\'s lineout / scrum) to restart.'},
+    {id: 'clock', label: c.clock === 'off' ? 'Clock stopped' : 'Clock running', on: c.clock === 'off', hint: keyFor('clock'), run: track(toggleMatchClock),
+      title: 'Stops and starts the clock (the whistle)'},
+    {id: 'kick', label: 'Kick', hint: keyFor('kick'), disabled: !dead, run: track(markDeadKick),
+      title: 'A kick while the ball is dead (a penalty to touch, a shot at goal). Pass 2 plays it.'},
+    {id: 'restart', label: 'Restart', hint: keyFor('restart'), disabled: !dead, run: track(markRestartKick),
+      title: 'The restart kick (after a conversion or penalty goal, a drop-out). Ball live; click whose after.'},
+    {id: 'advantage', label: 'Advantage', hint: keyFor('advantage'), disabled: dead, run: markAdvantage,
+      title: 'The referee is playing advantage'},
+    halfButton(half),
+  ];
+}
+
+/* The half's whistles, one button: Half start until the half has started
+   (Veo's marker, this button, or the first click on the ball), then
+   Half-time / Full-time, then lit once it's over. As halfOver, it goes by
+   the video's time, so back before kick-off it's Half start again: greyed
+   out if the half already has a start later on (⇆ in the list moves it). */
+function halfButton(half: HalfNum): AddBtn {
+  const t = now(), marks = marksIn(half);
+  const last = marks.filter(m => m.kind === 'period' && m.t <= t).pop();
+  const end = half === 2 ? 'Full-time' : 'Half-time';
+  if(last?.value === 'end') return {id: 'half', label: end, on: true, disabled: true, title: 'This half is over'};
+  if(last || marks.some(m => m.kind === 'zone' && m.t <= t))
+    return {id: 'half', label: end, run: halfEnd, title: 'The final whistle of this half: ball dead, clock stopped'};
+  const later = marks.find(m => m.kind === 'period' && m.value === 'start');
+  return later ? {id: 'half', label: 'Half start', disabled: true, title: 'This half starts at H'+half+' '+later.time+': ⇆ in the list below moves it'}
+    : {id: 'half', label: 'Half start', run: track(() => markPeriod('start')), title: 'The start of this half: ball live, clock running (the first click on the ball does this too)'};
+}
+
+/** What can be added on each pass, at the video's time. */
+export function addButtons(view: View): AddBtn[] {
+  if(view === 'track') return trackAdds();
+  // Tag's grid needs whose ball it is; without it, the catalogue's tabs.
+  if(view === 'tag') return !possTracked() ? [] : ALL_PTAGS.map(b =>
+    ({id: b.id, label: b.label, hint: keyFor(b.key), title: b.title, row: b.row, run: () => ptag(b)}));
+  if(view === 'rucks'){
+    const open = !!state.measureId && ruckList().some(e => e.id === state.measureId);
+    return [
+      {id: 'ballOut', label: 'Ball out', hint: keyFor('ballOut'), disabled: !open, run: () => say('ruck', timeRuck(false)), title: 'The ball comes out of the ruck'},
+      {id: 'formed', label: 'Ruck formed', hint: '⇧'+keyFor('ballOut'), disabled: !open, run: () => say('ruck', timeRuck(true)), title: 'The ruck formed, if well after the tackle (before Ball out)'},
+      {id: 'noRuck', label: 'No ruck', hint: keyFor('noRuck'), disabled: !open, run: () => say('ruck', noRuck()), title: 'No ruck after this tackle'},
+    ];
   }
-  if(what === 'go') trackSay(markRestart(arg, key.split(':')[2] === 'opp' ? 'opp' : 'us'));
+  return [];
 }
 
 /* ---- keys ----
    Pass keys, wherever the focus is: in the Veo tab they're caught before
    Veo's own shortcuts, and a detached window takes the same. Each pass's
    keys are one table (keys.ts): passKey runs it and the keys pane lists
-   it, so a key is written once. Tag's letters come from PTAGS and the
+   it, so a key is written once. Tag's letters come from ALL_PTAGS and the
    why box's from WHY. Review's are REVIEW_KEYS (review.ts), run by the
    panel. ? shows the pane on every view. */
 

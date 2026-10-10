@@ -4,6 +4,12 @@
 
 - [x] **Escape event text in the event log.** `e.time`, the label and `e.id` are escaped in `render()`, and loaded events go through `src/sanitize.ts`. Done with shared matches, 4 Oct 2026.
 
+## One component for adding (10 Oct 2026)
+
+- [x] **`AddPad`** (`ext/ui/AddPad.tsx`, from `addButtons` in `passes.ts`): Track's, Tag's and Rucks' add buttons in one component. Track's buttons are off the video and in the panel, with Half start / Half end merged in (the old Ball live / Clock toggles and Half start / Half end row are gone). The Our / Their kick-off buttons are gone too: Half start or the half's first click does the same. Older files' kick-off marks still read. Half start and Half-time / Full-time are one button (`halfButton`), Half start until the half has started. Checked in the harness: Track's buttons grey out and light up with play, a kick-off, ball dead and half-time mark as before; Tag's 18 buttons tag; Rucks' No ruck times the open tackle.
+- [ ] In Veo: no buttons left over the video on Track (Locate's prompt still there); the panel's buttons at 440px and detached.
+- [ ] Maybe: a Follow up button on Review (`addButtons('review')`), to mark a moment while reviewing.
+
 ## Event config in the catalogue (10 Oct 2026)
 
 - [x] **Tag's grid from the catalogue** (`ptag` on each type): checked in the harness that all 18 buttons give the same events as the old switch, on our ball and theirs. Not yet clicked in Veo.

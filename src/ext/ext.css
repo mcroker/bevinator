@@ -172,14 +172,26 @@
 .lt-spchip.opp.on{ background: var(--negative); border-color: var(--negative); color: #fff; }
 .lt-spok{ background: var(--amber); color: var(--ink); border: none; border-radius: 6px; font-weight: 700; padding: 5px 12px; cursor: pointer; }
 .lt-splater{ background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 4px 8px; cursor: pointer; }
-.lt-ptag-grid{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
-.lt-ptag-grid .tagbtn{ padding: 9px 4px; font-size: 12.5px; }
+/* Adding events and marks (AddPad), on Track, Tag and Rucks: a grid, and a
+   small row under it, boxed so it reads apart from the video control. */
+.lt-add{ margin-bottom: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--ink); }
+.lt-ptag .lt-add{ margin: 0; }
+.lt-add-grid{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.lt-add-rucks .lt-add-grid{ grid-template-columns: repeat(3, 1fr); }
+.lt-add-grid .tagbtn{ padding: 9px 4px; font-size: 12.5px; }
 /* The button's key, small in its corner. */
-.lt-ptag .tagbtn{ position: relative; }
-.lt-ptag .tagbtn .kb{ position: absolute; top: 2px; right: 4px; font-family: 'Barlow Condensed'; font-size: 9.5px; font-weight: 600; color: var(--muted); opacity: .8; }
-/* Set pieces and scores: Veo and Track usually have them already. */
-.lt-ptag-minor{ display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
-.lt-ptag-minor .tagbtn{ padding: 4px 2px; font-size: 11px; min-height: 0; color: var(--muted); }
+.lt-add .tagbtn{ position: relative; }
+.lt-add .tagbtn .kb{ position: absolute; top: 2px; right: 4px; font-family: 'Barlow Condensed'; font-size: 9.5px; font-weight: 600; color: var(--muted); opacity: .8; }
+.lt-add .tagbtn:disabled{ opacity: .35; cursor: default; }
+/* Lit: what holds now (the ball dead, the clock stopped, the half over). */
+.lt-add .tagbtn.on{ background: var(--amber); border-color: var(--amber); color: var(--ink); }
+.lt-add .tagbtn.on .kb{ color: var(--ink); }
+.lt-add .tagbtn.us{ border-color: #2F80ED; }
+.lt-add .tagbtn.opp{ border-color: var(--negative); }
+/* Tag's set pieces and scores: Veo and Track usually have them already. */
+.lt-add-minor{ display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.lt-add-minor .tagbtn{ padding: 4px 2px; font-size: 11px; min-height: 0; color: var(--muted); }
+.lt-add-minor .tagbtn.on{ color: var(--ink); }
 /* Maps live under Locate in the panel, not among the tagging tabs. */
 .veo-mode .tab[data-arg="maps"]{ display: none; }
 .measure-view #panel-maps.active{ display: block !important; }
@@ -209,17 +221,6 @@
 }
 .lt-now-zone.ours{ color: #5B9DF5; border-color: #2F80ED; }
 .lt-now-zone.theirs{ color: var(--negative); border-color: var(--negative); }
-.lt-tog{
-  background: var(--surface-alt); border: 1px solid rgba(76,175,109,0.5); color: var(--positive);
-  font-family: 'Barlow'; font-weight: 700; font-size: 13px; padding: 8px 12px; border-radius: 8px; cursor: pointer;
-}
-.lt-tog.off{ color: var(--negative); border-color: rgba(232,69,44,0.55); }
-.lt-ko{ display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
-.lt-ko button{
-  flex: 1 1 auto; background: var(--surface-alt); border: 1px solid var(--line); color: var(--amber);
-  font-family: 'Barlow'; font-weight: 700; font-size: 12.5px; padding: 7px 10px; border-radius: 6px; cursor: pointer;
-}
-.lt-ko [data-action="trackPeriod"]{ color: var(--text); }
 .lt-play{ display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
 .lt-play button{
   background: var(--surface-alt); border: 1px solid var(--line); color: var(--text);

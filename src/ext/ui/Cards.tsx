@@ -18,17 +18,18 @@ import { removeEvent } from '../../tagging';
 import { suggestionReason } from '../../infer';
 import { PLAYER_TYPE_CHOICES, openPlayerEvent, playerList, playerName, playerTag, removePlayer, selectPlayerEvent, setPlayerType, setSquadFromText, squadText, toName } from '../../players';
 import { currentStep, locateList, pendingStep, ruckDone, ruckList, selectMeasure, selectRuck, toLocate } from '../../measure';
-import { contextAt, isExternal, markLabel, markPeriod, marksIn, removeAllMarks, removeMark, toggleMatchClock, markDead, zoneName } from '../../track';
+import { contextAt, isExternal, markLabel, marksIn, removeAllMarks, removeMark, zoneName } from '../../track';
 import { isSharing } from '../../sync/sync';
 import { say } from '../../flash';
 import { keyFor } from '../../keys';
 import {
-  FULL_ONLY, PASSES, PTAGS, PTAGS_MINOR, STEP_NAMES, chooseWorkflow, halfNow, needsWhy, nudgeLabel, nudgePoss, nudgeRange, nudgeTo,
-  closeNudge, openNudge, possNow, possTracked, promptFor, ptag, settleSetPiece, setView, spSet, suggestedLabel, tagAccept, toggleHideType, toggleOverlay, toggleTagNames, track,
-  spWords, unconfirmed, VEO_WHY, veoAcceptAll, veoChoice, veoDecide, veoPending, type PTag,
+  FULL_ONLY, PASSES, STEP_NAMES, chooseWorkflow, halfNow, needsWhy, nudgeLabel, nudgePoss, nudgeRange, nudgeTo,
+  closeNudge, openNudge, possNow, possTracked, promptFor, settleSetPiece, setView, spSet, suggestedLabel, tagAccept, toggleHideType, toggleOverlay, toggleTagNames,
+  spWords, unconfirmed, VEO_WHY, veoAcceptAll, veoChoice, veoDecide, veoPending,
 } from '../passes';
 import { PlayBar } from './PlayBar';
 import { LogList, type LogRow } from './LogList';
+import { AddPad } from './AddPad';
 import { TimeLayoutSelect } from '../../ui/timeLayout';
 
 /* ---- the pass stepper ---- */
@@ -102,7 +103,7 @@ export function PassPlayback(){
 
 /* Clicks go on the video itself, which keeps playing; the panel shows
    what holds now and the latest changes, to undo a slip. */
-const TRACK_TIP = `Pass 1, at speed. Click where the ball is: a plain click for our ball, Shift+click for theirs, Ctrl+click for nobody's (a loose ball, a contest). That is the ball live: it starts the half if needed and restarts the clock. When the ball goes dead press ${keyFor('dead')} (or Ball dead on the video, top right); while it's dead, ${keyFor('kick')} (or Kick) marks a penalty kicked to touch or a shot at goal, so Pass 2 plays it; ${keyFor('restart')} (or Restart) is the restart kick after a conversion or penalty goal. ${keyFor('clock')} stops and starts the clock (the whistle); Half-time is beside them. ${keyFor('playPause')} plays and pauses; ${keyFor('nextItem')} jumps to Veo's next event (the scrum, lineout, try…), ${keyFor('prevItem')} back to the one before. Veo's lineouts and scrums restart play by themselves; otherwise your next click does. The zone shades on the video: blue our ball, red theirs, yellow nobody's or clock stopped, grey dead. ${keyFor('back5')} ${keyFor('on5')} skip 5 s.`;
+const TRACK_TIP = `Pass 1, at speed. Click where the ball is: a plain click for our ball, Shift+click for theirs, Ctrl+click for nobody's (a loose ball, a contest). That is the ball live: it starts the half if needed and restarts the clock. When the ball goes dead press ${keyFor('dead')} (or Ball dead in the panel); while it's dead, ${keyFor('kick')} (or Kick in the panel) marks a penalty kicked to touch or a shot at goal, so Pass 2 plays it; ${keyFor('restart')} (or Restart) is the restart kick after a conversion or penalty goal. ${keyFor('clock')} stops and starts the clock (the whistle); Half start and Half-time are under them. ${keyFor('playPause')} plays and pauses; ${keyFor('nextItem')} jumps to Veo's next event (the scrum, lineout, try…), ${keyFor('prevItem')} back to the one before. Veo's lineouts and scrums restart play by themselves; otherwise your next click does. The zone shades on the video: blue our ball, red theirs, yellow nobody's or clock stopped, grey dead. ${keyFor('back5')} ${keyFor('on5')} skip 5 s.`;
 
 function Nudge(){
   const n = state.nudge;
@@ -162,13 +163,8 @@ export function TrackCard(){
     <div className="lt-now">
       <span className={'lt-now-zone'+(c.poss === 'opp' ? ' theirs' : c.poss === 'us' ? ' ours' : '')}>
         {c.zone ? zoneName(c.zone)+(c.poss === 'opp' ? ' · their ball' : c.poss === 'us' ? ' · our ball' : ' · nobody\'s ball') : 'Click the ball on the video'}</span>
-      <button className={'lt-tog'+(c.ball === 'dead' ? ' off' : '')} onClick={track(markDead)} title={keyFor('dead')}>{c.ball === 'live' ? 'Ball live' : 'Ball dead'}</button>
-      <button className={'lt-tog'+(c.clock === 'off' ? ' off' : '')} onClick={track(toggleMatchClock)} title={keyFor('clock')}>{c.clock === 'on' ? 'Clock running' : 'Clock stopped'}</button>
     </div>
-    <div className="lt-ko">
-      <button data-action="trackPeriod" onClick={track(() => markPeriod('start'))} title="The start of this half">Half start</button>
-      <button data-action="trackPeriod" onClick={track(() => markPeriod('end'))} title="The final whistle of this half: ball dead, clock stopped">Half end</button>
-    </div>
+    <AddPad view="track"/>
     <PlayBar filters/>
     <p className="lt-vidmap-msg"><Msg k="track"/></p>
     <div className="lt-track-head">
@@ -184,9 +180,6 @@ export function TrackCard(){
 }
 
 /* ---- Tag (pass 2) ---- */
-
-const PtagBtn = ({p}: {p: PTag}) =>
-  <button className="tagbtn neutral" title={p.title+' ('+keyFor(p.key)+')'} onClick={() => ptag(p)}>{p.label}<span className="kb">{keyFor(p.key)}</span></button>;
 
 function SetPieceConfirm(){
   const sp = state.sp;
@@ -215,8 +208,7 @@ export function PTagCard(){
     <div className="lt-ptag-head"><span className={'lt-poss'+(p ? ' '+p : '')}>{p === 'opp' ? 'Their ball' : p === 'us' ? 'Our ball' : 'Ball: not known'}</span>
       <button className="lt-ptag-all" onClick={() => { state.allTags = !state.allTags; changed(); }} title="The full set of tag buttons, by tab">All buttons</button></div>
     <SetPieceConfirm/>
-    <div className="lt-ptag-grid">{PTAGS.map(t => <PtagBtn key={t.id} p={t}/>)}</div>
-    <div className="lt-ptag-minor">{PTAGS_MINOR.map(t => <PtagBtn key={t.id} p={t}/>)}</div>
+    <AddPad view="tag"/>
   </div>;
 }
 
@@ -287,7 +279,8 @@ export function RucksCard(){
   const open = list.find(e => e.id === state.measureId);
   return <div className="card lt-rucks">
     <h3>Ruck speed <Info tip={`A ruck may follow any tackle, so each tackle made plays from a second before it. Press ${keyFor('ballOut')} when the ball comes out of the ruck, or ${keyFor('noRuck')} if there was no ruck; the next tackle follows. Shift+${keyFor('ballOut')} first if the ruck formed well after the tackle. ${keyFor('playPause')} pauses, ${keyFor('back5')} ${keyFor('on5')} skip 5 s, ${keyFor('prevItem')} ${keyFor('nextItem')} the previous / next still to time.`}/></h3>
-    <div className="lt-now"><span className="lt-now-zone">{open ? keyFor('ballOut')+' ball out · '+keyFor('noRuck')+' no ruck · '+eventLabel(open) : list.filter(e => !ruckDone(e)).length+' to do · pick one'}</span></div>
+    <div className="lt-now"><span className="lt-now-zone">{open ? eventLabel(open) : list.filter(e => !ruckDone(e)).length+' to do · pick one'}</span></div>
+    <AddPad view="rucks"/>
     <PlayBar filters/>
     <p className="lt-vidmap-msg"><Msg k="ruck"/></p>
     <LogList className="lt-meas-list" empty="No tackles tagged against the video yet."

@@ -29,8 +29,8 @@ import { createTimelineRows } from './timeline-rows';
 import { createPlayFollower } from './play';
 import { mountPanel } from './ui/Panel';
 import {
-  answerTag, askSuggestion, askVeo, chooseInAsk, skipAsk, decideVeoNow, halfNow, measureControls, passKey, pressControl,
-  pressMeasure, trackControls, videoOverlay, watchWhistles,
+  answerTag, askSuggestion, askVeo, chooseInAsk, skipAsk, decideVeoNow, halfNow, measureControls, passKey,
+  pressMeasure, videoOverlay, watchWhistles,
 } from './passes';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap';
@@ -229,8 +229,8 @@ async function mount(slug: string){
     if(sig === clicksSig || !videoPlace) return;
     clicksSig = sig;
     videoPlace.setOverlay(state.overlay || state.tagNames ? videoOverlay : null);
-    videoPlace.setControls(view === 'track' ? trackControls : view === 'measure' ? measureControls : null,
-      view === 'track' ? pressControl : pressMeasure);
+    // Only Locate's prompt is on the video; adding is in the panel (AddPad).
+    videoPlace.setControls(view === 'measure' ? measureControls : null, pressMeasure);
     videoPlace.setAsk(view === 'track' ? askVeo : view === 'tag' ? askSuggestion : null,
       view === 'track' ? decideVeoNow : answerTag, chooseInAsk, skipAsk);
     videoPlace.setClicks(

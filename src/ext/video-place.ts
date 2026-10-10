@@ -29,8 +29,8 @@ export interface VideoPlace {
   setClicks(fn: ClickFn | null): void;
   /** Pass 1: a faint band over the pitch, redrawn every frame while set. */
   setOverlay(fn: OverlayFn | null): void;
-  /** Pass 1: buttons over the video's top-right corner, so Track runs from
-      the video. `fn` says what to show (and which are lit) each frame. */
+  /** Pass 4: Locate's prompt and choices over the video's top-right
+      corner. `fn` says what to show (and which are lit) each frame. */
   setControls(fn: ControlsFn | null, press?: (key: string) => void): void;
   /** A question in a box over the picture (a suggestion to accept), where
       BALL DEAD shows: Reject on the left, Accept on the right. `fn` says
