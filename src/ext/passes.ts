@@ -10,8 +10,8 @@ import { changed } from '../store';
 import { say } from '../flash';
 import type { EventType, HalfNum, Stoppage, TagEvent, TrackMark } from '../types';
 import { pauseVideo, playVideo, seekVideo, timeLabelAt, videoHalf, videoSeconds } from '../clock';
-import { def, eventLabel, eventSide, isSuggested, needsInfo, optionName, shortName } from '../catalogue';
-import { inferStoppage, setPieceGuess } from '../infer';
+import { EVENT_TYPES, def, eventLabel, isEventType, roleKey, eventSide, isSuggested, needsInfo, optionName, shortName, type PTagDef } from '../catalogue';
+import { inferStoppage, rejectSuggestion, setPieceGuess, stoppageGuess, suggestionReason } from '../infer';
 import { log, removeEvent, saveEdit, setHalf, setWorkflow } from '../tagging';
 import { REVIEW_KEYS, reviewAccept, reviewStep } from '../review';
 import { DIGITS, bind, dirOf, keyFor, runKey, type Binding, type KeyAction, type KeyIn } from '../keys';
@@ -136,7 +136,7 @@ function decideSuggestionNow(ok: boolean){
   if(!e) return;
   if(ok) reviewAccept(e.id);
   else if(isSuggested(e)) removeEvent(e.id); // made by the app: it goes
-  else { delete e.auto; patchEvent(e.id, {auto: null}); changed(); } // yours: just the suggestion goes
+  else { rejectSuggestion(e); changed(); } // yours: just the suggestion goes, for good
   afterAnswer();
 }
 
@@ -152,15 +152,25 @@ export function skipAsk(){
   afterAnswer();
 }
 
-export const askVeo = () => { const m = veoNow(); return m ? {title: 'Veo: '+veoName(m), detail: 'H'+m.half+' '+m.time} : null; };
+export const askVeo = () => { const m = veoNow(); return m ? {title: 'Suggested: '+veoName(m)+' · H'+m.half+' '+m.time, detail: VEO_WHY} : null; };
+/** Why a Veo marker is asked about, in the words of a suggestion's reason. */
+export const VEO_WHY = 'Veo\'s marker';
 
 type Team = 'us' | 'opp';
 const sideChoices = (label: string, what: string, cur: Team | 'none' | undefined, notDone = false) =>
   ({label, options: [...(['us', 'opp'] as const).map(t => ({key: what+':'+t, label: t === 'us' ? 'Ours' : 'Theirs', on: cur === t, tone: t})),
     ...(notDone ? [{key: what+':none', label: 'Not completed', on: cur === 'none'}] : [])]});
 const LIVE_OPTIONS = ['tap', 'shotMissed', 'kickMissed'];
-const isSetPiece = (e: TagEvent) => e.type === 'lineout' || e.type === 'scrum';
-const spKey = (e: TagEvent) => e.type === 'scrum' ? 'feed' : 'throw';
+// A set piece: a type with a put-in (a lineout's throw, a scrum's feed).
+const isSetPiece = (e: TagEvent) => !!roleKey(e.type, 'putIn');
+const spKey = (e: TagEvent) => roleKey(e.type, 'putIn')!;
+/** How the set-piece box names things, from the catalogue: the type, its
+    put-in, and whether it can be not completed (a scrum). */
+export function spWords(type: EventType){
+  const d = def(type), k = roleKey(type, 'putIn');
+  return {title: d.name, putIn: d.attrs.find(a => a.key === k)?.name ?? 'Put-in', notDone: d.outcomes.some(o => o.key === 'notCompleted')};
+}
+const spType = (sp: {id: string}): EventType => state.events.find(x => x.id === sp.id)?.type ?? 'lineout';
 
 /* Ball dead with no reason from Track (D, or an older build): when the
    video plays past the whistle, Tag asks why. The answer is Track's
@@ -185,6 +195,7 @@ const taggedBefore = (m: TrackMark) => state.events.some(e => !isSuggested(e) &&
   && (e.videoTime ?? -1e9) <= m.t + 1 && m.t - (e.videoTime ?? -1e9) <= 30);
 const whyNoEvent = (m: TrackMark) => state.whyTagged ?? taggedBefore(m);
 const whyGuess = (m: TrackMark) => GUESS[inferStoppage(m)];
+const whyReason = (m: TrackMark) => stoppageGuess(m)?.why;
 
 // Asked until answered, Later, or play is well past it (or back before it).
 export function whyNow(): TrackMark | null {
@@ -261,14 +272,16 @@ export function askSuggestion(){
   const w = sp ? null : whyNow();
   if(w){
     const g = whyGuess(w);
-    return {title: 'Ball dead: why?', detail: 'H'+w.half+' '+w.time, noLabel: 'Later', okLabel: g ? STOPPAGES[g].name : 'Other',
+    const r = g && whyReason(w);
+    return {title: 'Ball dead: why?', detail: 'H'+w.half+' '+w.time+(r ? ' · lit: '+r : ''), noLabel: 'Later', okLabel: g ? STOPPAGES[g].name : 'Other',
       choices: [{label: '', options: WHY.map(([k, n, key]) => ({key: 'why:'+k, label: n+' · '+keyFor(key), on: k === g}))}],
       ticks: [{key: 'whyTagged:', label: 'Already tagged (advantage played): don\'t count it again', on: whyNoEvent(w)}]};
   }
-  if(sp) return {
-    title: sp.key === 'feed' ? 'Scrum' : 'Lineout', okLabel: 'Confirm', noLabel: 'Later',
-    choices: [sideChoices(sp.key === 'feed' ? 'Feed' : 'Throw', 'team', sp.team), sideChoices('Won by', 'win', sp.winner, sp.key === 'feed')],
-  };
+  if(sp){
+    const w = spWords(spType(sp));
+    return {title: w.title, detail: sp.why, okLabel: 'Confirm', noLabel: 'Later',
+      choices: [sideChoices(w.putIn, 'team', sp.team), sideChoices('Won by', 'win', sp.winner, w.notDone)]};
+  }
   const e = suggestionNow();
   if(!e) return null;
   // Played on quickly after a penalty or free kick: a tap, or a kick that
@@ -276,14 +289,14 @@ export function askSuggestion(){
   const opt = e.attrs?.option ?? e.auto?.attrs?.option;
   if((e.type === 'penalty' || e.type === 'freeKick') && opt && LIVE_OPTIONS.includes(opt)){
     const opts = LIVE_OPTIONS.filter(k => e.type === 'penalty' || k !== 'shotMissed');
-    return {title: 'Suggested: '+def(e.type).name+' · H'+e.half+' '+e.time, detail: 'Taken as',
+    return {title: 'Suggested: '+def(e.type).name+' · H'+e.half+' '+e.time, detail: 'Taken as ('+suggestionReason(e)+')',
       choices: [{label: '', options: opts.map(k => ({key: 'opt:'+k, label: optionName(e.type, 'option', k), on: k === opt}))}]};
   }
-  if(!isSetPiece(e)) return {title: 'Suggested', detail: suggestedLabel(e)};
+  if(!isSetPiece(e)) return {title: 'Suggested: '+suggestedLabel(e), detail: suggestionReason(e)};
   const team = (e.attrs?.[spKey(e)] ?? e.auto?.attrs?.[spKey(e)]) as Team | undefined;
   const out = e.outcome ?? e.auto?.outcome;
-  return {title: 'Suggested: '+def(e.type).name+' · H'+e.half+' '+e.time,
-    choices: [sideChoices(spKey(e) === 'feed' ? 'Feed' : 'Throw', 'team', team), sideChoices('Won by', 'win', out === 'won' ? 'us' : out === 'lost' ? 'opp' : out === 'notCompleted' ? 'none' : undefined, e.type === 'scrum')]};
+  return {title: 'Suggested: '+def(e.type).name+' · H'+e.half+' '+e.time, detail: suggestionReason(e),
+    choices: [sideChoices(spWords(e.type).putIn, 'team', team), sideChoices('Won by', 'win', out === 'won' ? 'us' : out === 'lost' ? 'opp' : out === 'notCompleted' ? 'none' : undefined, spWords(e.type).notDone)]};
 }
 
 /* A choice in the box. On a suggestion it's the answer itself (set on
@@ -314,62 +327,33 @@ export function answerTag(ok: boolean){
 
 /* ---- Pass 2: one tap per event, the side from possession ---- */
 
-/* [action, label, title, key]. The keys are in KEY (keys.ts). */
-export type PTag = [string, string, string, KeyAction];
-export const PTAGS: PTag[] = [
-  ['tackle', 'Tackle', 'A tackle, by the side without the ball', 'tackle'],
-  ['missed', 'Missed tackle', 'A missed tackle, by the side without the ball', 'missed'],
-  ['pass', 'Pass', 'A pass by the side with the ball', 'pass'],
-  ['carry', 'Carry', 'A carry by the side with the ball: gainline or line break is given in Review', 'carry'],
-  ['error', 'Handling error', 'A knock-on or forward pass by the side with the ball: which, in Review', 'handlingError'],
-  ['turnover', 'Turnover', 'The side without the ball wins it', 'turnover'],
-  ['kick', 'Kick', 'A kick from hand by the side with the ball', 'kick'],
-  ['penalty', 'Penalty', 'Whose is answered in Review', 'penalty'],
-  ['fk', 'Free kick', 'Whose is answered in Review', 'freeKick'],
-  ['maul', 'Maul', 'A maul, the ball with the side that had it', 'maul'],
-  ['advantage', 'Advantage', 'The referee signals advantage: to the side with the ball (change it in Review)', 'advantage'],
-  ['flag', '⚑ Follow up', 'Something to come back to: it stays to review until marked Done (or changed into what it was) in Review', 'followUp'],
-];
+/* The buttons are the catalogue's `ptag` (catalogue.ts): each type says
+   its label, key, row, and how possession gives its side. */
+export interface PTag extends PTagDef { id: string; type: EventType }
+const ALL_PTAGS: PTag[] = EVENT_TYPES
+  .flatMap(t => (def(t).ptag ?? []).map(b => ({...b, type: t, id: t+(b.outcome ? ':'+b.outcome : '')})))
+  .sort((a, b) => a.at - b.at);
+// A misspelt `theirs` would quietly tag ours: say so while developing.
+if(import.meta.env?.DEV) for(const b of ALL_PTAGS) if(b.theirs && !isEventType(b.theirs)) console.error('Live Tag: '+b.id+' theirs '+b.theirs+' is no type');
+export const PTAGS = ALL_PTAGS.filter(b => b.row === 'main');
 /* Set pieces and scores mostly come from Veo's markers and Track, so their
    buttons are the small row at the bottom. */
-export const PTAGS_MINOR: PTag[] = [
-  ['lineout', 'Lineout', 'Won or lost is suggested from Track', 'lineout'],
-  ['scrum', 'Scrum', 'Won or lost is suggested from Track', 'scrum'],
-  ['try', 'Try', 'A try by the side with the ball', 'try'],
-  ['conv', 'Conv ✓', 'A successful conversion, by the side that scored', 'conversion'],
-  ['penGoal', 'Pen goal ✓', 'A successful penalty goal', 'penGoal'],
-  ['dropGoal', 'Drop goal', 'A drop-goal attempt by the side with the ball: made or missed in Review', 'dropGoal'],
-];
+export const PTAGS_MINOR = ALL_PTAGS.filter(b => b.row === 'minor');
 
 /** Who has the ball now, from Track. */
 export const possNow = (): Team | undefined => contextAt(now(), halfNow()).poss;
 /** Possession is tracked in this half: Tag shows its possession grid. */
 export const possTracked = () => state.marks.some(m => m.half === halfNow() && m.kind === 'zone');
 
-export function ptag(key: string){
+export function ptag(b: PTag){
   const p = possNow() ?? 'us';
-  const them = p === 'opp';
-  const ask = (e: TagEvent | null) => { if(e && !e.attrs?.side){ e.needs = ['side']; patchEvent(e.id, {needs: e.needs}); } };
-  switch(key){
-    case 'tackle': log('tackle', 'made', {side: them ? 'us' : 'opp'}); break;
-    case 'missed': log('tackle', 'missed', {side: them ? 'us' : 'opp'}); break;
-    case 'pass': log(them ? 'oppPass' : 'ourPass'); break;
-    case 'carry': log(them ? 'oppCarry' : 'carry'); break;
-    case 'error': log('handlingError', undefined, {side: p}); break;
-    case 'turnover': log('turnover', them ? 'won' : 'lost'); break;
-    case 'kick': log('kick', undefined, {by: p}); break;
-    case 'penalty': ask(log('penalty')); break;
-    case 'fk': ask(log('freeKick')); break;
-    case 'lineout': confirmSetPiece(log('lineout')); break;
-    case 'scrum': confirmSetPiece(log('scrum')); break;
-    case 'try': log(them ? 'oppTry' : 'ourTry'); break;
-    case 'conv': log(them ? 'oppConv' : 'ourConv'); break;
-    case 'penGoal': log(them ? 'oppPen' : 'ourPen'); break;
-    case 'dropGoal': log('dropGoal', undefined, {side: p}); break;
-    case 'maul': log('maul', undefined, {side: p}); break;
-    case 'advantage': log('advantage', undefined, {side: p}); break;
-    case 'flag': log('flag'); break;
-  }
+  const type = p === 'opp' && isEventType(b.theirs) ? b.theirs : b.type;
+  const outcome = b.outcomeOnBall ? b.outcomeOnBall[p] : b.outcome;
+  const sideKey = b.side && roleKey(b.type, 'side');
+  const attrs = sideKey ? {[sideKey]: b.side === 'withBall' ? p : (p === 'opp' ? 'us' : 'opp')} : undefined;
+  const e = log(type, outcome, attrs);
+  if(e && b.ask && !e.attrs?.[b.ask]){ e.needs = [b.ask]; patchEvent(e.id, {needs: e.needs}); }
+  if(b.confirm === 'setPiece') confirmSetPiece(e);
 }
 
 /* A scrum or lineout tagged in pass 2: who fed or threw and who won it
@@ -379,7 +363,7 @@ export function ptag(key: string){
 function confirmSetPiece(e: TagEvent | null){
   if(!e) return;
   const g = setPieceGuess(e);
-  state.sp = {id: e.id, key: e.type === 'scrum' ? 'feed' : 'throw', ...g};
+  state.sp = {id: e.id, key: spKey(e), ...g};
   changed();
 }
 
@@ -417,7 +401,9 @@ export function tagAccept(id: string){ reviewAccept(id); afterAnswer(); }
 /* Tag's list. An event Live Tag made itself is unconfirmed while it
    still wants something: a suggestion not yet taken, a stoppage's side,
    an auto goal kick's result. What the user tagged is confirmed as it is. */
-export const madeByApp = (e: TagEvent) => !!e.auto || state.marks.some(m => m.ev === e.id) || (e.type === 'goalKick' && !!e.link);
+// Made by a rule (a suggestion, a goal kick), by Track (a stoppage's event), or by
+// another event (a goal kick's points: `link`).
+export const madeByApp = (e: TagEvent) => !!e.auto || !!e.link || state.marks.some(m => m.ev === e.id);
 export const unconfirmed = (e: TagEvent) => !!e.auto || (madeByApp(e) && needsInfo(e));
 
 /* ---- Track's ⇆: adjusting a change's time ----
@@ -707,8 +693,8 @@ const PASS_KEYS: Partial<Record<View, Binding[]>> = {
     {keys: DIGITS.slice(1, WHY.length + 1), show: '1–'+WHY.length, label: 'The same, in order', group: 'Ball dead: why?', when: whyUp, run: e => answerWhy(WHY[Number(e.key) - 1][0])},
     bind('accept', {label: 'Accept (a dead ball: the guess, lit)', group: 'Questions', when: asking, run: () => answerTag(true)}),
     bind('reject', {label: 'Reject (a set piece: leave it for Review; a dead ball: later)', group: 'Questions', when: asking, run: () => answerTag(false)}),
-    ...[...PTAGS, ...PTAGS_MINOR].map(([action, label, , key]) =>
-      bind(key, {label: label.replace(/^⚑ /, ''), group: 'Tag', when: possTracked, run: () => ptag(action)})),
+    ...ALL_PTAGS.map(b =>
+      bind(b.key, {label: b.label.replace(/^⚑ /, ''), group: 'Tag', when: possTracked, run: () => ptag(b)})),
     playPause, skip, jumpRow('tag'),
   ],
   // Review's own keys are REVIEW_KEYS, run after these.

@@ -10,22 +10,15 @@
 import { changed } from './store';
 import { state } from './state';
 import type { EventType, TagEvent } from './types';
-import { attrOf, eventLabel, isSuggested } from './catalogue';
+import { def, eventLabel, isSuggested, isTimed, locateSteps, type Step } from './catalogue';
 import { currentSeconds, playVideo, seekVideo } from './clock';
 import { createEvent, log, removeEvent, saveEdit } from './tagging';
 import { patchEvent } from './sync/sync';
-import { contextAt, eventSeconds, isExternal, marksIn } from './track';
+import { contextAt, eventSeconds } from './track';
 
-export type Step = 'pos' | 'end' | 'option' | 'result';
-
-/** What each kind of moment asks for, in order. */
-export function stepsFor(e: TagEvent): Step[] {
-  if(e.type === 'penalty' && attrOf(e, 'side') === 'opp' && !e.needs?.includes('side')) return ['pos', 'option'];
-  if(e.type === 'kick' && attrOf(e, 'by') !== 'opp') return ['pos', 'end'];
-  if(e.type === 'goalKick') return ['pos', 'result'];
-  if(e.type === 'kickOff' || e.type === 'dropOut') return ['end'];
-  return [];
-}
+export type { Step };
+/** What each kind of moment asks for, in order: the catalogue's `locate`. */
+export const stepsFor = locateSteps;
 
 const done = (e: TagEvent, s: Step) =>
   s === 'pos' ? !!e.pos : s === 'end' ? !!e.end : s === 'option' ? !!e.attrs?.option : !!e.outcome;
@@ -34,7 +27,6 @@ export const pendingStep = (e: TagEvent): Step | null => stepsFor(e).find(s => !
 
 /** Every moment to place, in match order (against the video only). */
 export function locateList(): TagEvent[] {
-  ensureGoalKicks();
   return state.events
     .filter(e => e.videoTime != null && stepsFor(e).length)
     .sort((a, b) => a.half - b.half || a.videoTime! - b.videoTime!);
@@ -42,25 +34,8 @@ export function locateList(): TagEvent[] {
 
 export const toLocate = () => locateList().filter(e => pendingStep(e));
 
-/* ---- goal kicks ---- */
-
-/** A conversion attempt for each of our tries, and a penalty attempt for
-    each of our penalties taken as a shot, made once. Timed at Veo's
-    conversion marker when there is one, else a little after. */
-function ensureGoalKicks(){
-  const linked = new Set(state.events.filter(e => e.type === 'goalKick' && e.link).map(e => e.link));
-  for(const e of state.events.slice()){
-    const kind = e.type === 'ourTry' ? 'conversion'
-      : e.type === 'penalty' && attrOf(e, 'side') === 'opp' && ['shot', 'shotMissed'].includes(e.attrs?.option ?? e.auto?.attrs?.option ?? '') ? 'penalty' : '';
-    const t = eventSeconds(e);
-    if(!kind || linked.has(e.id) || t === null || isSuggested(e)) continue;
-    const veo = marksIn(e.half).find(m => isExternal(m) && m.label === 'Conversion' && m.t > t && m.t - t < 240);
-    const at = veo?.t ?? t + (kind === 'conversion' ? 60 : 30);
-    // A shot known to have missed comes already answered.
-    const missed = (e.attrs?.option ?? e.auto?.attrs?.option) === 'shotMissed';
-    createEvent({type: 'goalKick', half: e.half, time: veo?.time ?? e.time, videoTime: missed ? t + 2 : at, attrs: {kind}, link: e.id, ...(missed ? {outcome: 'missed'} : {})});
-  }
-}
+/* ---- goal kicks ----
+   Made by a rule in infer.ts (goalKickEvents), with the suggestions. */
 
 /* A goal kick made scores: our conversion or penalty goal, unless one is
    tagged there already. Missed takes back the one it made. */
@@ -157,7 +132,7 @@ export function cancelMeasure(){ first = null; }
    Older builds tagged ruck events; those are timed the same way. */
 
 export const ruckList = () => state.events
-  .filter(e => (e.type === 'ruck' || (e.type === 'tackle' && e.outcome !== 'missed')) && e.videoTime != null && !isSuggested(e))
+  .filter(e => isTimed(e) && e.videoTime != null && !isSuggested(e))
   .sort((a, b) => a.half - b.half || a.videoTime! - b.videoTime!);
 export const ruckDone = (e: TagEvent) => e.dur != null || e.attrs?.ruck === 'none';
 
@@ -172,7 +147,7 @@ export function selectRuck(id: string | null){
   if(e?.videoTime != null){ seekVideo(e.videoTime - 1); playVideo(); }
 }
 
-const openRuck = () => state.events.find(x => x.id === state.measureId && (x.type === 'ruck' || x.type === 'tackle'));
+const openRuck = () => state.events.find(x => x.id === state.measureId && def(x.type).timed);
 
 /** On to the next tackle still to do. */
 function nextRuck(e: TagEvent): boolean {
@@ -204,7 +179,8 @@ export function timeRuck(reset: boolean): string {
 export function noRuck(): string {
   const e = openRuck();
   if(!e) return 'Pick a tackle from the list.';
-  if(e.type === 'tackle'){
+  // Where the type has the detail (a tackle; older builds' ruck events don't).
+  if(def(e.type).attrs.some(a => a.key === 'ruck')){
     e.attrs = {...e.attrs, ruck: 'none'};
     saveEdit(e);
   }

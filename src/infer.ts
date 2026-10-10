@@ -10,10 +10,11 @@
 
 import { state } from './state';
 import type { EventType, HalfNum, TagEvent, TrackMark } from './types';
-import { attrOf, def, isSuggested } from './catalogue';
+import { attrOf, def, isSuggested, roleKey } from './catalogue';
 import { ZONES, contextAt, eventSeconds, isExternal, marksIn, trackedEntries } from './track';
 import { saveEdit } from './tagging';
-import { deleteEvent, patchEvent, putEvent } from './sync/sync';
+import { deleteEvent, patchEvent, pushDismissed, putEvent } from './sync/sync';
+import { validId } from './ids';
 
 const AFTER = 15;   // seconds: the next click has to come within this
 const NEAR = 3;     // seconds: an event this close to a whistle is that whistle
@@ -53,48 +54,59 @@ function restartAfter(dead: TrackMark): TrackMark | null {
   return marksIn(dead.half).find(m => m.t > dead.t && isLive(m)) ?? null;
 }
 
-/** Why the ball went dead, for its label: what was tagged at the whistle,
-    else a Veo try in the spell, else how play restarted. */
-export function inferStoppage(dead: TrackMark): string {
+/* ---- Guessers ----
+   Pure functions from the evidence (Track, Veo's markers, what's tagged)
+   to a value and the reason for it. The boxes over the video show the
+   guess and its reason; the rules below store it as a suggestion. */
+
+/** A guess and why it was made, worded to follow the value ("ours,
+    awarded the penalty"). */
+export interface Why<T> { value: T; why: string }
+
+/** Why the ball went dead: what was tagged at the whistle, else a Veo try
+    in the spell, else how play restarted. */
+export function stoppageGuess(dead: TrackMark): Why<string> | null {
   const ev = eventAtWhistle(dead);
-  if(ev) return ev.type === 'penalty' ? 'penalty' : ev.type === 'freeKick' ? 'free kick' : 'knock-on';
+  if(ev) return {value: ev.type === 'penalty' ? 'penalty' : ev.type === 'freeKick' ? 'free kick' : 'knock-on', why: 'tagged at the whistle'};
   const restart = restartAfter(dead);
   const end = restart?.t ?? Infinity;
-  if(marksIn(dead.half).some(m => isExternal(m) && m.label === 'Try' && m.t >= dead.t - NEAR && m.t <= end)) return 'try';
-  if(restart?.how === 'throw' || restart?.how === 'quickThrow') return 'touch';
-  if(restart?.how === 'feed') return 'scrum';
-  return '';
+  if(marksIn(dead.half).some(m => isExternal(m) && m.label === 'Try' && m.t >= dead.t - NEAR && m.t <= end)) return {value: 'try', why: 'Veo\'s try'};
+  if(restart?.how === 'throw' || restart?.how === 'quickThrow') return {value: 'touch', why: 'play restarted with a lineout'};
+  if(restart?.how === 'feed') return {value: 'scrum', why: 'play restarted with a scrum'};
+  return null;
 }
+/** The same, for a dead ball's label. */
+export const inferStoppage = (dead: TrackMark): string => stoppageGuess(dead)?.value ?? '';
 
 /** Who restarts after a dead spell: the side awarded the penalty or free
     kick (once known), else the side that didn't have the ball. */
 const ADVANTAGE = 30; // seconds: a knock-on this long before the whistle may be what it came back for
 
-function restartingTeam(dead: TrackMark, setPiece?: 'scrum' | 'lineout'): 'us' | 'opp' | undefined {
+function restartingTeam(dead: TrackMark, setPiece?: 'scrum' | 'lineout'): Why<'us' | 'opp'> | undefined {
   const ev = eventAtWhistle(dead);
   const side = ev?.type === 'handlingError' ? attrOf(ev, 'side') : ev && !ev.needs?.includes('side') ? ev.attrs?.side : undefined;
-  if(ev && side) return other(side as 'us' | 'opp');
+  if(ev && side) return {value: other(side as 'us' | 'opp'),
+    why: ev.type === 'handlingError' ? 'the other side knocked on' : 'awarded the '+(ev.type === 'penalty' ? 'penalty' : 'free kick')};
   // Advantage: play went on after a knock-on, then came back for the
   // scrum. The side with the ball at the whistle may be the other one.
   if(setPiece === 'scrum'){
     const ko = state.events.filter(e => e.type === 'handlingError' && e.half === dead.half
       && (eventSeconds(e) ?? 1e9) <= dead.t + NEAR && dead.t - (eventSeconds(e) ?? -1e9) <= ADVANTAGE).pop();
-    if(ko) return other(attrOf(ko, 'side') as 'us' | 'opp');
+    if(ko) return {value: other(attrOf(ko, 'side') as 'us' | 'opp'), why: 'the other side knocked on before the whistle'};
   }
   const poss = contextAt(dead.t - 0.01, dead.half).poss;
-  return poss ? other(poss) : undefined;
+  return poss ? {value: other(poss), why: 'without the ball at the whistle'} : undefined;
 }
 
-function suggest(e: TagEvent, auto: {outcome?: string; attrs?: Record<string, string>}){
-  // Only what isn't answered already.
-  const d = def(e.type);
-  const out: NonNullable<TagEvent['auto']> = {};
-  if(auto.outcome && !e.outcome && d.outcomes.some(o => o.key === auto.outcome)) out.outcome = auto.outcome;
-  for(const [k, v] of Object.entries(auto.attrs ?? {})) if(!e.attrs?.[k]) (out.attrs ??= {})[k] = v;
-  if(!out.outcome && !out.attrs) return false;
-  e.auto = out;
-  patchEvent(e.id, {auto: out});
-  return true;
+type Guess = {outcome?: string; attrs?: Record<string, string>};
+
+/** A guess cut to what isn't answered already; null if that's nothing. */
+function blanks(e: TagEvent, g: Guess | null): Guess | null {
+  if(!g) return null;
+  const out: Guess = {};
+  if(g.outcome && !e.outcome && def(e.type).outcomes.some(o => o.key === g.outcome)) out.outcome = g.outcome;
+  for(const [k, v] of Object.entries(g.attrs ?? {})) if(!e.attrs?.[k]) (out.attrs ??= {})[k] = v;
+  return out.outcome || out.attrs ? out : null;
 }
 
 /** Set pieces: who threw or fed, and who had the ball after. Won and lost
@@ -103,44 +115,47 @@ function suggest(e: TagEvent, auto: {outcome?: string; attrs?: Record<string, st
     else the side that didn't knock on, else the side without the ball at
     the whistle) and who had the ball at the next click. For confirming as
     it's tagged (pass 2) and for Review's suggestions. */
-export function setPieceGuess(e: TagEvent): {team?: 'us' | 'opp'; winner?: 'us' | 'opp'} {
+export function setPieceGuess(e: TagEvent): {team?: 'us' | 'opp'; winner?: 'us' | 'opp'; why?: string} {
   const t = eventSeconds(e);
   if(t === null) return {};
   const dead = deadMarkAt(e.half, t) ?? marksIn(e.half).filter(m => m.t <= t + NEAR && isDead(m)).pop() ?? null;
   const team = dead ? restartingTeam(dead, e.type === 'scrum' ? 'scrum' : 'lineout') : undefined;
   const winner = nextPosition(e.half, t)?.poss;
-  return {team, winner};
+  const side = (s: 'us' | 'opp') => s === 'us' ? 'ours' : 'theirs';
+  const why = [team && def(e.type).attrs.find(a => a.role === 'putIn')?.name+' '+side(team.value)+', '+team.why,
+    winner && 'won by '+(winner === 'us' ? 'us' : 'them')+', with the ball next'].filter(Boolean).join(' · ');
+  return {team: team?.value, winner, ...(why ? {why} : {})};
 }
 
-function setPiece(e: TagEvent, key: 'throw' | 'feed'): boolean {
+function setPiece(e: TagEvent): Guess | null {
   const {team, winner} = setPieceGuess(e);
-  if(!winner) return false;
-  return suggest(e, {outcome: winner === 'us' ? 'won' : 'lost', attrs: team ? {[key]: team} : {}});
+  const key = roleKey(e.type, 'putIn');
+  if(!winner || !key) return null;
+  return {outcome: winner === 'us' ? 'won' : 'lost', attrs: team ? {[key]: team} : {}};
 }
 
 /** A kick from hand: where the ball was next, and whose. */
-function kick(e: TagEvent): boolean {
+function kick(e: TagEvent): Guess | null {
   const t = eventSeconds(e);
-  if(t === null) return false;
+  if(t === null) return null;
   const before = contextAt(t, e.half);
   const after = nextPosition(e.half, t, 25);
-  if(!after?.poss || !before.zone) return false;
+  if(!after?.poss || !before.zone) return null;
   const gained = up(after.value) < up(before.zone);
   const outcome = after.value === 'opp22' && before.zone !== 'opp22' && after.poss === 'us' ? 'entry22'
     : after.poss === 'us' ? 'ballRetained'
     : gained ? 'territorialGain'
     : 'none';
-  return suggest(e, {outcome});
+  return {outcome};
 }
 
 /** A penalty's option, from how play restarted: a lineout means it went
     to touch, a scrum a scrum, a Veo conversion a shot, a quick click a tap. */
-function penaltyOption(e: TagEvent): boolean {
-  if(e.attrs?.option) return false;
+function penaltyOption(e: TagEvent): Guess | null {
   const t = eventSeconds(e);
-  if(t === null) return false;
+  if(t === null) return null;
   const dead = marksIn(e.half).find(m => isDead(m) && Math.abs(m.t - t) <= NEAR);
-  if(!dead) return false;
+  if(!dead) return null;
   const restart = restartAfter(dead);
   const end = restart?.t ?? Infinity;
   const shot = marksIn(e.half).some(m => isExternal(m) && m.label === 'Conversion' && m.t > dead.t && m.t <= end);
@@ -151,7 +166,7 @@ function penaltyOption(e: TagEvent): boolean {
     : restart?.how === 'missedTouch' ? 'kickMissed'
     : restart?.kind === 'zone' && restart.t - dead.t <= 20 ? 'tap'
     : '';
-  return option ? suggest(e, {attrs: {option}}) : false;
+  return option ? {attrs: {option}} : null;
 }
 
 /* ---- Events the app makes ----
@@ -239,12 +254,12 @@ function veoEvents(out: Made[]){
     for(const m of ext){
       const at = half+'-'+Math.round(m.t);
       if(m.id.startsWith('veo-lo-') || m.id.startsWith('veo-sc-')){
-        const lo = m.id.startsWith('veo-lo-'), type = lo ? 'lineout' : 'scrum';
+        const lo = m.id.startsWith('veo-lo-'), type: EventType = lo ? 'lineout' : 'scrum';
         if(taggedNear([type], half, m.t - 8, m.t + 8)) continue;
         const e = made('auto-'+(lo ? 'lo' : 'sc')+'-'+at, type, m, {from: 'veo'});
         const g = setPieceGuess(e);
         if(g.winner) e.auto.outcome = g.winner === 'us' ? 'won' : 'lost';
-        if(g.team) e.auto.attrs = {[lo ? 'throw' : 'feed']: g.team};
+        if(g.team) e.auto.attrs = {[roleKey(type, 'putIn')!]: g.team};
         out.push(e);
       } else if(m.label === 'Try' || m.label === 'Conversion'){
         const tr = m.label === 'Try' ? m : ext.filter(x => x.label === 'Try' && x.t < m.t && m.t - x.t < 300).pop();
@@ -258,14 +273,126 @@ function veoEvents(out: Made[]){
   }
 }
 
+/* ---- Events made for real ----
+   Not suggestions: events for an answer later, counted once answered.
+   Made once, under an id fixed by their source (so devices on a shared
+   match make the same one, and one removed is dismissed and stays out),
+   and never changed or removed by the rules afterwards. */
+
+/** A conversion attempt for each of our tries, and a penalty attempt for
+    each of our penalties taken as a shot, for Locate. Timed at Veo's
+    conversion marker when there is one, else a little after. */
+function goalKickEvents(out: TagEvent[]){
+  const linked = new Set(state.events.filter(e => e.type === 'goalKick' && e.link).map(e => e.link));
+  for(const e of state.events){
+    const kind = e.type === 'ourTry' ? 'conversion'
+      : e.type === 'penalty' && attrOf(e, 'side') === 'opp' && ['shot', 'shotMissed'].includes(e.attrs?.option ?? e.auto?.attrs?.option ?? '') ? 'penalty' : '';
+    const t = eventSeconds(e);
+    if(!kind || linked.has(e.id) || t === null || isSuggested(e)) continue;
+    const veo = marksIn(e.half).find(m => isExternal(m) && m.label === 'Conversion' && m.t > t && m.t - t < 240);
+    const at = veo?.t ?? t + (kind === 'conversion' ? 60 : 30);
+    // A shot known to have missed comes already answered.
+    const missed = (e.attrs?.option ?? e.auto?.attrs?.option) === 'shotMissed';
+    out.push({id: ('auto-gk-'+e.id).slice(0, 64), type: 'goalKick', half: e.half, time: veo?.time ?? e.time, videoTime: missed ? t + 2 : at,
+      attrs: {kind}, link: e.id, ...(missed ? {outcome: 'missed'} : {})});
+  }
+}
+
+interface RealRule { id: string; why: string; make: (out: TagEvent[]) => void }
+const REAL: RealRule[] = [
+  {id: 'goalKick', why: 'a conversion after our try, or our penalty kicked at goal', make: goalKickEvents},
+];
+
+function realEvents(): number {
+  let n = 0;
+  for(const r of REAL){
+    const out: TagEvent[] = [];
+    r.make(out);
+    for(const w of out){
+      if(state.dismissed.includes(w.id) || state.events.some(e => e.id === w.id)) continue;
+      state.events.push(w);
+      putEvent(w);
+      n++;
+    }
+  }
+  return n;
+}
+
+/* ---- The rules ----
+   Every suggestion comes from one rule here, named on it (`auto.rule`) so
+   Review can say why. A fill rule guesses answers on an event that was
+   tagged (filling only blanks); a make rule makes events. Both are kept in
+   line with Track and Veo on every run: a suggestion follows its evidence
+   while it's still a suggestion, and goes when the evidence does. One
+   that's taken stays; one that's rejected (state.dismissed) isn't made
+   again. A type takes the first fill rule that applies. */
+
+interface FillRule { id: string; why: string; applies: (e: TagEvent) => boolean; guess: (e: TagEvent) => Guess | null }
+interface MakeRule { id: string; why: string; make: (out: Made[]) => void }
+
+const FILL: FillRule[] = [
+  {id: 'setPiece', why: 'the throw or feed from the whistle, won by whoever had the ball next',
+    applies: e => !!roleKey(e.type, 'putIn') && !e.outcome, guess: setPiece},
+  {id: 'kick', why: 'where the ball was next, and whose',
+    applies: e => e.type === 'kick' && !e.outcome && e.attrs?.by !== 'opp', guess: kick},
+  {id: 'penaltyOption', why: 'how play restarted after the whistle',
+    applies: e => e.type === 'penalty' && !e.attrs?.option, guess: penaltyOption},
+];
+
+const MAKE: MakeRule[] = [
+  {id: 'turnover', why: 'possession changed hands in open play', make: turnoverEvents},
+  {id: 'entry', why: 'carried into the 22 (Track)', make: entryEvents},
+  {id: 'knockOn', why: 'a scrum with nothing tagged for it: a knock-on by the side with the ball', make: knockOnEvents},
+  {id: 'veo', why: 'Veo\'s marker', make: veoEvents},
+];
+
+/** Why it was suggested: its rule's reason. */
+export function suggestionReason(e: TagEvent): string {
+  const r = e.auto?.rule && [...FILL, ...MAKE].find(x => x.id === e.auto!.rule);
+  return r ? r.why : 'from Track';
+}
+export const suggestionWhy = (e: TagEvent) => 'Suggested: '+suggestionReason(e);
+
+/* A fill suggestion rejected on an event, so it isn't made again. Kept in
+   state.dismissed with the app-made events taken out. */
+const fillKey = (rule: string, id: string) => 'no-'+rule+'-'+id;
+export function rejectSuggestion(e: TagEvent){
+  if(!e.auto) return;
+  if(e.auto.rule && !e.auto.from){
+    const k = fillKey(e.auto.rule, e.id);
+    if(validId(k) && !state.dismissed.includes(k)){ state.dismissed.push(k); pushDismissed(); }
+  }
+  delete e.auto;
+  patchEvent(e.id, {auto: null});
+}
+
+/** Bring the fill suggestions into line. A suggestion with no rule (the
+    set-piece box's Later, an older build's) is left as it is. */
+function fillEvents(): number {
+  let n = 0;
+  for(const e of state.events){
+    if(isSuggested(e) || (e.auto && !e.auto.rule)) continue;
+    const r = FILL.find(x => x.applies(e));
+    const g = r && !state.dismissed.includes(fillKey(r.id, e.id)) ? blanks(e, r.guess(e)) : null;
+    const want = g && r ? {...g, rule: r.id} : null;
+    if(JSON.stringify(want) === JSON.stringify(e.auto ?? null)) continue;
+    if(want) e.auto = want; else delete e.auto;
+    patchEvent(e.id, {auto: want});
+    n++;
+  }
+  return n;
+}
+
 /** Bring the app-made events into line with Track and Veo. Returns how
     many were made or changed. */
 function makeEvents(): number {
   const want: Made[] = [];
-  turnoverEvents(want);
-  entryEvents(want);
-  knockOnEvents(want);
-  veoEvents(want);
+  for(const r of MAKE){
+    const out: Made[] = [];
+    r.make(out);
+    for(const w of out) w.auto.rule = r.id;
+    want.push(...out);
+  }
   const ids = new Set(want.map(w => w.id));
   let n = 0;
   for(const e of state.events.filter(e => e.id.startsWith('auto-') && isSuggested(e) && !ids.has(e.id))){
@@ -297,15 +424,8 @@ function makeEvents(): number {
 /** Run every rule over the match. Returns how many suggestions were made
     or changed. */
 export function suggestFromTrack(): number {
-  let n = 0;
-  if(state.marks.some(m => m.kind === 'zone')) for(const e of state.events){
-    if(e.auto) continue;
-    if(e.type === 'lineout' && !e.outcome) n += +setPiece(e, 'throw');
-    else if(e.type === 'scrum' && !e.outcome) n += +setPiece(e, 'feed');
-    else if(e.type === 'kick' && !e.outcome && e.attrs?.by !== 'opp') n += +kick(e);
-    else if(e.type === 'penalty') n += +penaltyOption(e);
-  }
-  return n + makeEvents();
+  // Fill rules read possession: none until Track has some.
+  return (state.marks.some(m => m.kind === 'zone') ? fillEvents() : 0) + makeEvents() + realEvents();
 }
 
 export const hasSuggestion = (e: TagEvent) => !!e.auto;

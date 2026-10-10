@@ -6,7 +6,7 @@
 
 import { state } from '../state';
 import type { MapItem, MarkerShape, PitchMap, TagEvent } from '../types';
-import { attrOf, isSuggested } from '../catalogue';
+import { eventSide, isSuggested, locateSteps } from '../catalogue';
 import { registerToolNames } from './tools';
 
 export interface GenTool { key: string; name: string; shape?: MarkerShape; colour: string }
@@ -32,17 +32,19 @@ const marker = (e: TagEvent, key: string, p: {x: number; y: number}): MapItem =>
   ({id: 'g'+e.id, kind: 'marker', tool: key, shape: tool(key).shape ?? 'circle', colour: tool(key).colour, x: p.x, y: p.y});
 
 export function generatedMaps(): PitchMap[] {
-  const evs = state.events.filter(e => !isSuggested(e));
+  // Only what Locate places (the catalogue's `locate`: our kicks, our
+  // penalties, …), so a map and its pass agree on what's in it.
+  const evs = state.events.filter(e => !isSuggested(e) && locateSteps(e).length);
   const PEN: Record<string, string> = {shot: 'penShot', shotMissed: 'penShot', kick: 'penKick', kickMissed: 'penKick', tap: 'penTap', scrum: 'penScrum'};
   const maps: PitchMap[] = [
-    {id: 'gen-kicks', name: 'Kicks from hand', items: evs.filter(e => e.type === 'kick' && attrOf(e, 'by') !== 'opp' && e.pos && e.end).map((e): MapItem =>
+    {id: 'gen-kicks', name: 'Kicks from hand', items: evs.filter(e => e.type === 'kick' && e.pos && e.end).map((e): MapItem =>
       ({id: 'g'+e.id, kind: 'line', tool: 'kick', colour: '#0D1B2A', x1: e.pos!.x, y1: e.pos!.y, x2: e.end!.x, y2: e.end!.y}))},
     {id: 'gen-goals', name: 'Goal kicks', items: evs.filter(e => e.type === 'goalKick' && e.pos && e.outcome)
       .map(e => marker(e, e.outcome === 'made' ? 'goalMade' : 'goalMissed', e.pos!))},
-    {id: 'gen-pens', name: 'Our penalties', items: evs.filter(e => e.type === 'penalty' && attrOf(e, 'side') === 'opp' && e.pos && e.attrs?.option && PEN[e.attrs.option])
+    {id: 'gen-pens', name: 'Our penalties', items: evs.filter(e => e.type === 'penalty' && e.pos && e.attrs?.option && PEN[e.attrs.option])
       .map(e => marker(e, PEN[e.attrs!.option], e.pos!))},
     {id: 'gen-restarts', name: 'Restarts', items: evs.filter(e => (e.type === 'kickOff' || e.type === 'dropOut') && e.end)
-      .map(e => marker(e, attrOf(e, 'by') === 'opp' ? 'restartOpp' : 'restartUs', e.end!))},
+      .map(e => marker(e, eventSide(e) === 'opp' ? 'restartOpp' : 'restartUs', e.end!))},
   ];
   return maps.filter(m => m.items.length).map(m => ({...m, inDeck: state.genInDeck[m.id] !== false}));
 }

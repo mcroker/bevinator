@@ -27,7 +27,7 @@ export interface TagEvent {
   // Worked out from Track (infer.ts), not yet confirmed: stats ignore it
   // until it's accepted in Review. `from`: the Track mark an auto-made
   // turnover came from.
-  auto?: {outcome?: string; attrs?: Record<string, string>; from?: string};
+  auto?: {outcome?: string; attrs?: Record<string, string>; from?: string; rule?: string};  // rule: which one in infer.ts
   link?: string;                    // a goal kick's try or penalty; an auto scoring event's goal kick
   dur?: number;                     // Pass 4: seconds it lasted (a ruck, from going to ground to the ball out)
   videoTime?: number; // seconds into the recording, when tagged against a video

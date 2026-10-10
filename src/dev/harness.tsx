@@ -10,6 +10,7 @@
 import { startApp } from '../app';
 import { state } from '../state';
 import { changed, subscribe } from '../store';
+import { suggestFromTrack } from '../infer';
 import type { TimeSource } from '../types';
 import { broadcastBus } from '../session/bus';
 import { onCommand, postVideo } from '../session/link';
@@ -91,7 +92,9 @@ startApp({timeSource: follower ? remoteTime : fakeTime, storage: {load: async ()
     timeline: () => { window.open('/harness.html?follower&timeline', '_blank', 'popup,width=1400,height=380'); },
     keys: () => { window.open('/harness.html?follower&keys', '_blank', 'popup,width=380,height=620'); },
     control: openControl});
-  subscribe(() => {});
+  // As the Veo tab does: the host keeps the suggestions and app-made events
+  // (goal kicks) in line with every change.
+  subscribe(() => { if(!follower && suggestFromTrack()) changed(); });
 });
 
 document.addEventListener('keydown', e => {

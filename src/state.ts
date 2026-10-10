@@ -1,6 +1,7 @@
 import type { UndoEntry } from './undo';
 import type { EventType, Half, Observations, PitchMap, Player, TagEvent, TagMode, TimedList, TrackMark, Workflow } from './types';
 import { MAP_COLOURS } from './maps/tools';
+import { EVENT_TYPES, def } from './catalogue';
 
 /** The extension's passes (views), in order. */
 export type View = 'setup' | 'track' | 'tag' | 'review' | 'measure' | 'rucks' | 'players' | 'stats';
@@ -8,7 +9,7 @@ export type View = 'setup' | 'track' | 'tag' | 'review' | 'measure' | 'rucks' | 
 export type PlayFilter = 'all' | 'game' | 'live' | 'queue';
 
 /** A scrum or lineout tagged in Tag, being confirmed. winner 'none': a scrum not completed. */
-export interface SetPieceAsk { id: string; key: 'feed' | 'throw'; team?: 'us' | 'opp'; winner?: 'us' | 'opp' | 'none' }
+export interface SetPieceAsk { id: string; /** the put-in detail: throw, feed */ key: string; /** the guess's reasons */ why?: string; team?: 'us' | 'opp'; winner?: 'us' | 'opp' | 'none' }
 
 /** Track's ⇆: a change's time being adjusted, `off` seconds from where it was. */
 export interface Nudge { id: string; t0: number; poss?: 'us' | 'opp'; off: number }
@@ -42,7 +43,8 @@ function initialState(){ return {
   // Veo's markers accepted in Track (ids 'veo-…'; shared). Dismissed ones go in `dismissed`.
   accepted: [] as string[],
   squad: [] as Player[],          // pass 6: numbers and names for this match (shared)
-  playerTypes: ['tackle', 'carry', 'kick', 'lineBreak', 'turnover', 'handlingError'] as string[], // pass 6 asks who, for these
+  // Pass 6 asks who for these; a new match ticks the catalogue's players: 'on'.
+  playerTypes: EVENT_TYPES.filter(t => def(t).players === 'on') as string[],
   observations: {defence:[], attack:[], setpiece:[], kicking:[]} as Observations,
   observationsTouched: false,
 

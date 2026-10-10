@@ -15,6 +15,7 @@ import { getVideo, halvesKnown, videoNow } from '../../session/video';
 import { fmtClock } from '../../clock';
 import { CATALOGUE, EVENT_TYPES, eventLabel, isSuggested } from '../../catalogue';
 import { removeEvent } from '../../tagging';
+import { suggestionReason } from '../../infer';
 import { PLAYER_TYPE_CHOICES, openPlayerEvent, playerList, playerName, playerTag, removePlayer, selectPlayerEvent, setPlayerType, setSquadFromText, squadText, toName } from '../../players';
 import { currentStep, locateList, pendingStep, ruckDone, ruckList, selectMeasure, selectRuck, toLocate } from '../../measure';
 import { contextAt, isExternal, markLabel, markPeriod, marksIn, removeAllMarks, removeMark, toggleMatchClock, markDead, zoneName } from '../../track';
@@ -24,7 +25,7 @@ import { keyFor } from '../../keys';
 import {
   FULL_ONLY, PASSES, PTAGS, PTAGS_MINOR, STEP_NAMES, chooseWorkflow, halfNow, needsWhy, nudgeLabel, nudgePoss, nudgeRange, nudgeTo,
   closeNudge, openNudge, possNow, possTracked, promptFor, ptag, settleSetPiece, setView, spSet, suggestedLabel, tagAccept, toggleHideType, toggleOverlay, toggleTagNames, track,
-  unconfirmed, veoAcceptAll, veoChoice, veoDecide, veoPending, type PTag,
+  spWords, unconfirmed, VEO_WHY, veoAcceptAll, veoChoice, veoDecide, veoPending, type PTag,
 } from '../passes';
 import { PlayBar } from './PlayBar';
 import { LogList, type LogRow } from './LogList';
@@ -133,8 +134,8 @@ export function TrackCard(){
       cls: 'k-'+m.kind+(m.id === state.nudge?.id ? ' nudging' : '')+(p ? ' unconfirmed' : ''),
       badge: p ? 'Veo' : '',
       buttons: veoChoice(m) ? <>
-          {p && <button className="lt-accept" onClick={() => veoDecide([m.id], true)} title={'Accept ('+keyFor('accept')+')'}>✓</button>}
-          <button onClick={() => veoDecide([m.id], false)} title={'Reject: Veo got this wrong ('+keyFor('reject')+')'}>✕</button>
+          {p && <button className="lt-accept" onClick={() => veoDecide([m.id], true)} title={'Accept: suggested by '+VEO_WHY+' ('+keyFor('accept')+')'}>✓</button>}
+          <button onClick={() => veoDecide([m.id], false)} title={'Reject: Veo got this wrong, gone for good ('+keyFor('reject')+')'}>✕</button>
         </> : isExternal(m) ? null : <>
           <button className="lt-nudge-btn" onClick={() => openNudge(m.id)} title="Adjust the time">⇆</button>
           <button onClick={() => removeMark(m.id)} title="Remove">✕</button>
@@ -184,21 +185,20 @@ export function TrackCard(){
 
 /* ---- Tag (pass 2) ---- */
 
-const PtagBtn = ({p}: {p: PTag}) => {
-  const [k, label, title, key] = p;
-  return <button className="tagbtn neutral" title={title+' ('+keyFor(key)+')'} onClick={() => ptag(k)}>{label}<span className="kb">{keyFor(key)}</span></button>;
-};
+const PtagBtn = ({p}: {p: PTag}) =>
+  <button className="tagbtn neutral" title={p.title+' ('+keyFor(p.key)+')'} onClick={() => ptag(p)}>{p.label}<span className="kb">{keyFor(p.key)}</span></button>;
 
 function SetPieceConfirm(){
   const sp = state.sp;
   if(!sp) return <div className="lt-spconfirm"/>;
+  const w = spWords(state.events.find(x => x.id === sp.id)?.type ?? 'lineout');
   const chip = (what: 'team' | 'winner', t: 'us' | 'opp', on: boolean) =>
     <button className={'lt-spchip '+t+(on ? ' on' : '')} onClick={() => spSet(what, t)}>{t === 'us' ? 'Ours' : 'Theirs'}</button>;
-  return <div className="lt-spconfirm">
-    <b>{sp.key === 'feed' ? 'Scrum' : 'Lineout'}</b>
-    <span>{sp.key === 'feed' ? 'Feed' : 'Throw'}{chip('team', 'us', sp.team === 'us')}{chip('team', 'opp', sp.team === 'opp')}</span>
+  return <div className="lt-spconfirm" title={sp.why}>
+    <b>{w.title}</b>
+    <span>{w.putIn}{chip('team', 'us', sp.team === 'us')}{chip('team', 'opp', sp.team === 'opp')}</span>
     <span>Won by{chip('winner', 'us', sp.winner === 'us')}{chip('winner', 'opp', sp.winner === 'opp')}
-      {sp.key === 'feed' && <button className={'lt-spchip'+(sp.winner === 'none' ? ' on' : '')} onClick={() => spSet('winner', 'none')}>Not completed</button>}</span>
+      {w.notDone && <button className={'lt-spchip'+(sp.winner === 'none' ? ' on' : '')} onClick={() => spSet('winner', 'none')}>Not completed</button>}</span>
     <button className="lt-spok" onClick={() => settleSetPiece(true)} title={keyFor('accept')}>✓</button>
     <button className="lt-splater" onClick={() => settleSetPiece(false)} title={keyFor('reject')+': leave it for Review'}>Later</button>
   </div>;
@@ -215,8 +215,8 @@ export function PTagCard(){
     <div className="lt-ptag-head"><span className={'lt-poss'+(p ? ' '+p : '')}>{p === 'opp' ? 'Their ball' : p === 'us' ? 'Our ball' : 'Ball: not known'}</span>
       <button className="lt-ptag-all" onClick={() => { state.allTags = !state.allTags; changed(); }} title="The full set of tag buttons, by tab">All buttons</button></div>
     <SetPieceConfirm/>
-    <div className="lt-ptag-grid">{PTAGS.map(t => <PtagBtn key={t[0]} p={t}/>)}</div>
-    <div className="lt-ptag-minor">{PTAGS_MINOR.map(t => <PtagBtn key={t[0]} p={t}/>)}</div>
+    <div className="lt-ptag-grid">{PTAGS.map(t => <PtagBtn key={t.id} p={t}/>)}</div>
+    <div className="lt-ptag-minor">{PTAGS_MINOR.map(t => <PtagBtn key={t.id} p={t}/>)}</div>
   </div>;
 }
 
@@ -242,7 +242,7 @@ export function TagLogCard(){
         cls: (u ? 'unconfirmed' : 'confirmed')+(e.type === 'flag' && !e.outcome ? ' k-flag' : ''),
         badge: e.auto ? 'suggested' : u ? 'to confirm' : '',
         buttons: <>
-          {e.auto && <button className="lt-accept" onClick={() => tagAccept(e.id)} title="Take the suggestion">✓</button>}
+          {e.auto && <button className="lt-accept" onClick={() => tagAccept(e.id)} title={'Accept: '+suggestionReason(e)+' ('+keyFor('accept')+')'}>✓</button>}
           <button onClick={() => removeEvent(e.id)} title="Remove">✕</button>
         </>,
       };

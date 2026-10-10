@@ -259,7 +259,9 @@ async function mount(slug: string){
     if(!veoSettled) return;
     const sig = markerSig+'#'+state.dismissed.length+'#'+
       state.marks.map(m => m.id+m.t+m.kind+m.value+(m.poss ?? '')+(m.how ?? '')+(m.reason ?? '')+(m.tv ?? '')).join('|')+'#'+
-      state.events.map(e => e.id+e.type+e.half+(e.outcome ?? '')+(e.videoTime ?? '')+(e.auto ? 'a' : '')+(e.attrs?.side ?? '')+(e.attrs?.by ?? '')).join('|');
+      // All of an event's details and suggestion: a rule may read any (a
+      // penalty's option makes its goal kick).
+      state.events.map(e => e.id+e.type+e.half+(e.outcome ?? '')+(e.videoTime ?? '')+JSON.stringify(e.attrs ?? '')+JSON.stringify(e.auto ?? '')).join('|');
     if(sig === suggestSig) return;
     suggestSig = sig;
     if(suggestFromTrack()) changed();

@@ -5,11 +5,13 @@
    shows. The tag buttons, the review editor, labels, the sanitiser and
    the timeline rows are all built from this table, so a new type or
    detail is an edit here and nowhere else — except stats.ts, which picks
-   out the numbers it needs by key. Keep existing keys: match files store
-   them.
+   out the numbers it needs by key. The extension's Tag grid is here too
+   (`ptag`), with its keys named from KEY (keys.ts). Keep existing keys:
+   match files store them.
 ---------------------------------------------------------------- */
 
 import type { KickOutcomeKey, TagEvent } from './types';
+import type { KeyAction } from './keys';
 import { KICK_OUTCOMES } from './constants';
 
 export type Tone = 'positive' | 'negative' | 'neutral';
@@ -26,19 +28,68 @@ export interface AttrDef {
   /** Read as the first option when not set — e.g. a lineout is ours
       unless someone says it was their throw. */
   assumed?: boolean;
+  /** What the detail means, for code that works on any type: `side` whose
+      event it is (tackled, kicked, conceded…), `putIn` whose throw or
+      feed. Values are 'us' / 'opp'. */
+  role?: 'side' | 'putIn';
+  /** An open question in Review until answered (`needsInfo`). */
+  required?: boolean;
 }
 /** A one-tap button in Quick mode: the type with its outcome (and any
     details) already chosen. */
 export interface QuickDef { label: string; outcome?: string; attrs?: Record<string, string>; tone: Tone; action?: string }
+/** A button on the extension's Tag grid (pass 2), where the side comes
+    from who has the ball (Track's possession). */
+export interface PTagDef {
+  label: string; title: string;
+  key: KeyAction;
+  /** The grid, or the small row under it (set pieces and scores, which
+      Veo and Track mostly give), and the place in it. */
+  row: 'main' | 'minor'; at: number;
+  outcome?: string;
+  /** The outcome by whose ball it is (a turnover: lost on ours, won on
+      theirs). */
+  outcomeOnBall?: {us: string; opp: string};
+  /** Its side (the detail with role 'side'): the side with the ball, or
+      without it. */
+  side?: 'withBall' | 'withoutBall';
+  /** On their ball it's this type instead (oppPass for ourPass). */
+  theirs?: string;
+  /** A detail the ball can't tell, left as an open question for Review
+      (whose penalty). */
+  ask?: string;
+  /** Confirmed over the video as soon as it's tagged. */
+  confirm?: 'setPiece';
+}
+
+/** Which events of a type a pass takes: 'outcome' or a detail's key, equal
+    to a value or {not: value}. A detail reads as attrOf does (assumed when
+    unset), and is unknown while it's still asked for (`needs`), even if
+    set. */
+export type When = Record<string, string | {not: string}>;
+/** What Locate (pass 4) asks, in order: where it was (`pos`), where it
+    went (`end`), our choice (`option`), made or missed (`result`). */
+export type Step = 'pos' | 'end' | 'option' | 'result';
 
 interface Def {
   name: string;      // the type on its own: log labels, Detailed buttons
   btn?: string;      // a shorter button label, where the card says the rest
   section: Section;
   tone: Tone;        // when there's no outcome to colour it
+  /** Whose event it is, when no 'side' detail says: always ours or
+      theirs (named in the type), or whoever won it (won: ours). */
+  whose?: 'us' | 'opp' | 'winner';
   outcomes: OutcomeDef[];
   attrs: AttrDef[];
   quick?: QuickDef[];
+  ptag?: PTagDef[];
+  /** Placed in Locate (pass 4). */
+  locate?: {steps: Step[]; when?: When};
+  /** Its ruck timed in Rucks (pass 5). */
+  timed?: {when?: When};
+  /** Offered in Setup for naming players (pass 6); 'on' ticks it for a new
+      match. */
+  players?: 'offered' | 'on';
 }
 
 const WON_LOST: OutcomeDef[] = [{key:'won', name:'Won', tone:'positive'}, {key:'lost', name:'Lost', tone:'negative'}];
@@ -52,104 +103,130 @@ const DEFS = {
     // Ours unless said otherwise; the extension's Tag pane works it out
     // from possession (the side without the ball tackles).
     attrs:[
-      {key:'side', name:'Tackle by', options:[['us','by us'],['opp','by them']], assumed:true, bare:true},
+      {key:'side', role:'side', name:'Tackle by', options:[['us','by us'],['opp','by them']], assumed:true, bare:true},
       {key:'dominant', name:'Dominant', options:[['yes','Yes'],['no','No']]},
       // Rucks (pass 5) are timed on the tackle before them (`dur`); this
       // says none followed.
       {key:'ruck', name:'Ruck', options:[['none','No ruck']]},
     ],
-    quick:[{label:'Tackle Made', outcome:'made', tone:'positive'}, {label:'Tackle Missed', outcome:'missed', tone:'negative'}]},
-  oppCarry: {name:'Opposition Carry', section:'defence', tone:'neutral',
+    quick:[{label:'Tackle Made', outcome:'made', tone:'positive'}, {label:'Tackle Missed', outcome:'missed', tone:'negative'}],
+    ptag:[
+      {label:'Tackle', title:'A tackle, by the side without the ball', key:'tackle', row:'main', at:1, outcome:'made', side:'withoutBall'},
+      {label:'Missed tackle', title:'A missed tackle, by the side without the ball', key:'missed', row:'main', at:2, outcome:'missed', side:'withoutBall'},
+    ],
+    // A ruck may follow any tackle made.
+    timed:{when:{outcome:{not:'missed'}}}, players:'on'},
+  oppCarry: {name:'Opposition Carry', whose:'opp', section:'defence', tone:'neutral',
     outcomes:[{key:'gainline', name:'Gainline Conceded', tone:'negative'}, {key:'noGainline', name:'No Gainline', tone:'positive'}, {key:'lineBreak', name:'Line Break', tone:'negative'}],
     attrs:[],
     quick:[{label:'Gainline Conceded', outcome:'gainline', tone:'negative'}, {label:'No Gainline', outcome:'noGainline', tone:'positive'}]},
-  oppLineBreak: {name:'Opp Line Break', section:'defence', tone:'negative', outcomes:[], attrs:[]},
-  oppEntry22: {name:'Opp 22m Entry', section:'defence', tone:'negative', outcomes:[], attrs:[]},
-  oppPass: {name:'Opposition Pass', section:'defence', tone:'neutral', outcomes:[], attrs:[]},
-  turnover: {name:'Turnover', section:'defence', tone:'neutral',
+  oppLineBreak: {name:'Opp Line Break', whose:'opp', section:'defence', tone:'negative', outcomes:[], attrs:[]},
+  oppEntry22: {name:'Opp 22m Entry', whose:'opp', section:'defence', tone:'negative', outcomes:[], attrs:[]},
+  oppPass: {name:'Opposition Pass', whose:'opp', section:'defence', tone:'neutral', outcomes:[], attrs:[]},
+  turnover: {name:'Turnover', whose:'winner', section:'defence', tone:'neutral',
     outcomes:WON_LOST,
     attrs:[{key:'how', name:'How', options:[['jackal','Jackal'],['ruck','Ruck'],['maul','Maul'],['tackle','In the tackle'],['interception','Interception'],['kick','Kick'],['other','Other']]}],
-    quick:[{label:'Turnover Won', outcome:'won', tone:'positive'}, {label:'Turnover Lost', outcome:'lost', tone:'negative'}]},
+    quick:[{label:'Turnover Won', outcome:'won', tone:'positive'}, {label:'Turnover Lost', outcome:'lost', tone:'negative'}],
+    ptag:[{label:'Turnover', title:'The side without the ball wins it', key:'turnover', row:'main', at:6, outcomeOnBall:{us:'lost', opp:'won'}}],
+    players:'on'},
   // Conceded by us unless said otherwise. Track's stoppages make these for
   // either side, with the option the other side took.
   penalty: {name:'Penalty', btn:'Penalty Conceded', section:'defence', tone:'negative', outcomes:[],
     attrs:[
-      {key:'side', name:'Conceded by', options:CONCEDED, assumed:true, bare:true},
+      {key:'side', role:'side', name:'Conceded by', options:CONCEDED, assumed:true, bare:true},
       {key:'reason', name:'Reason', options:[['offside','Offside'],['handsInRuck','Hands in ruck'],['notReleasing','Not releasing'],
         ['notRolling','Not rolling away'],['highTackle','High tackle'],['scrum','Scrum'],['lineout','Lineout'],['obstruction','Obstruction'],['other','Other']]},
       // Missed: the ball stayed in play after the kick, as after a tap.
       {key:'option', name:'Taken as', options:[['shot','Shot at goal'],['tap','Tap'],['kick','Kick to touch'],['scrum','Scrum'],
         ['shotMissed','Goal (missed)'],['kickMissed','Touch (missed)']]},
-    ]},
+    ],
+    ptag:[{label:'Penalty', title:'Whose is answered in Review', key:'penalty', row:'main', at:8, ask:'side'}],
+    // Ours: conceded by them.
+    locate:{steps:['pos', 'option'], when:{side:'opp'}}, players:'offered'},
   freeKick: {name:'Free Kick', btn:'Free Kick Conceded', section:'defence', tone:'negative', outcomes:[],
     attrs:[
-      {key:'side', name:'Conceded by', options:CONCEDED, assumed:true, bare:true},
+      {key:'side', role:'side', name:'Conceded by', options:CONCEDED, assumed:true, bare:true},
       {key:'option', name:'Taken as', options:[['tap','Tap'],['kick','Kick to touch'],['scrum','Scrum'],['kickMissed','Touch (missed)']]},
-    ]},
+    ],
+    ptag:[{label:'Free kick', title:'Whose is answered in Review', key:'freeKick', row:'main', at:9, ask:'side'}]},
 
   // Attack
-  carry: {name:'Carry', section:'attack', tone:'neutral',
+  carry: {name:'Carry', whose:'us', section:'attack', tone:'neutral',
     outcomes:[{key:'gainline', name:'Gainline', tone:'positive'}, {key:'noGainline', name:'No Gainline', tone:'negative'}, {key:'lineBreak', name:'Line Break', tone:'positive'}],
     attrs:[],
-    quick:[{label:'Gainline Made', outcome:'gainline', tone:'positive'}, {label:'No Gainline', outcome:'noGainline', tone:'negative'}]},
-  lineBreak: {name:'Line Break', section:'attack', tone:'positive', outcomes:[], attrs:[]},
+    quick:[{label:'Gainline Made', outcome:'gainline', tone:'positive'}, {label:'No Gainline', outcome:'noGainline', tone:'negative'}],
+    ptag:[{label:'Carry', title:'A carry by the side with the ball: gainline or line break is given in Review', key:'carry', row:'main', at:4, theirs:'oppCarry'}],
+    players:'on'},
+  lineBreak: {name:'Line Break', whose:'us', section:'attack', tone:'positive', outcomes:[], attrs:[], players:'on'},
   handlingError: {name:'Handling Error', section:'attack', tone:'negative', outcomes:[],
     attrs:[
-      {key:'side', name:'By', options:[['us','by us'],['opp','by them']], assumed:true, bare:true},
+      {key:'side', role:'side', name:'By', options:[['us','by us'],['opp','by them']], assumed:true, bare:true},
       {key:'kind', name:'Kind', options:[['knockOn','Knock-on'],['forwardPass','Forward pass'],['other','Other']]},
-    ]},
-  entry22Carry: {name:'22m Entry — Carry', section:'attack', tone:'neutral', outcomes:[], attrs:[]},
-  ourPass: {name:'Team Pass', section:'attack', tone:'neutral', outcomes:[], attrs:[]},
-  oppTackleAttempt: {name:'Opp Tackle Attempt', section:'attack', tone:'neutral', outcomes:[], attrs:[]},
+    ],
+    ptag:[{label:'Handling error', title:'A knock-on or forward pass by the side with the ball: which, in Review', key:'handlingError', row:'main', at:5, side:'withBall'}],
+    players:'on'},
+  entry22Carry: {name:'22m Entry — Carry', whose:'us', section:'attack', tone:'neutral', outcomes:[], attrs:[]},
+  ourPass: {name:'Team Pass', whose:'us', section:'attack', tone:'neutral', outcomes:[], attrs:[],
+    ptag:[{label:'Pass', title:'A pass by the side with the ball', key:'pass', row:'main', at:3, theirs:'oppPass'}]},
+  oppTackleAttempt: {name:'Opp Tackle Attempt', whose:'opp', section:'attack', tone:'neutral', outcomes:[], attrs:[]},
   // Whose ball: the side with it (Tag works it out from possession).
   maul: {name:'Maul', section:'attack', tone:'neutral', outcomes:[],
-    attrs:[{key:'side', name:'Ball', options:OURS_THEIRS, assumed:true}]},
+    attrs:[{key:'side', role:'side', name:'Ball', options:OURS_THEIRS, assumed:true}],
+    ptag:[{label:'Maul', title:'A maul, the ball with the side that had it', key:'maul', row:'main', at:10, side:'withBall'}]},
   // From older builds, which tagged rucks (R) and timed them in Rucks.
   // Rucks are now timed on the tackle before them.
   ruck: {name:'Ruck', section:'attack', tone:'neutral', outcomes:[],
-    attrs:[{key:'side', name:'Ball', options:OURS_THEIRS, assumed:true}]},
+    attrs:[{key:'side', role:'side', name:'Ball', options:OURS_THEIRS, assumed:true}], timed:{}},
 
   // Set piece & kicking
-  lineout: {name:'Lineout', section:'setpiece', tone:'neutral',
+  lineout: {name:'Lineout', whose:'winner', section:'setpiece', tone:'neutral',
     outcomes:WON_LOST,
     attrs:[
-      {key:'throw', name:'Throw', options:OURS_THEIRS, assumed:true},
+      {key:'throw', role:'putIn', name:'Throw', options:OURS_THEIRS, assumed:true},
       {key:'zone', name:'Zone', options:[['front','Front'],['middle','Middle'],['back','Back']]},
-      {key:'lostHow', name:'Lost to', options:[['notStraight','Not straight'],['stolen','Stolen'],['knockOn','Knock-on'],['penalty','Penalty'],['other','Other']], when:['lost']},
+      {key:'lostHow', name:'Lost to', options:[['notStraight','Not straight'],['stolen','Stolen'],['knockOn','Knock-on'],['penalty','Penalty'],['other','Other']], when:['lost'], required:true},
     ],
     // Won includes steals on their throw, as it always has.
-    quick:[{label:'Lineout Won', outcome:'won', tone:'positive'}, {label:'Lineout Lost', outcome:'lost', tone:'negative'}]},
+    quick:[{label:'Lineout Won', outcome:'won', tone:'positive'}, {label:'Lineout Lost', outcome:'lost', tone:'negative'}],
+    ptag:[{label:'Lineout', title:'Won or lost is suggested from Track', key:'lineout', row:'minor', at:1, confirm:'setPiece'}],
+    players:'offered'},
   // Not completed: reset, collapsed, or a penalty or free kick at the
   // scrum. Left out of scrum %.
-  scrum: {name:'Scrum', section:'setpiece', tone:'neutral',
+  scrum: {name:'Scrum', whose:'winner', section:'setpiece', tone:'neutral',
     outcomes:[...WON_LOST, {key:'notCompleted', name:'Not completed', tone:'neutral'}],
     attrs:[
-      {key:'feed', name:'Feed', options:OURS_THEIRS, assumed:true},
+      {key:'feed', role:'putIn', name:'Feed', options:OURS_THEIRS, assumed:true},
       {key:'penalty', name:'Penalty', options:[['for','For us'],['against','Against us']]},
     ],
     quick:[{label:'Scrum Won', outcome:'won', attrs:{feed:'us'}, tone:'positive'}, {label:'Scrum Lost', outcome:'lost', attrs:{feed:'us'}, tone:'negative'},
-      {label:'Won Against Head', outcome:'won', attrs:{feed:'opp'}, tone:'positive'}]},
+      {label:'Won Against Head', outcome:'won', attrs:{feed:'opp'}, tone:'positive'}],
+    ptag:[{label:'Scrum', title:'Won or lost is suggested from Track', key:'scrum', row:'minor', at:2, confirm:'setPiece'}],
+    players:'offered'},
   kick: {name:'Kick from Hand', section:'setpiece', tone:'neutral',
     outcomes:[...KICK_OUTCOMES.map(o => ({key:o.key as string, name:o.name, tone:'positive' as Tone})), {key:'none', name:'No Advantage', tone:'negative'}],
     attrs:[
-      {key:'by', name:'Kicked by', options:OURS_THEIRS, assumed:true, bare:true},
+      {key:'by', role:'side', name:'Kicked by', options:OURS_THEIRS, assumed:true, bare:true},
       {key:'kind', name:'Kick', options:[['box','Box'],['contestable','Contestable'],['touch','To touch'],['grubber','Grubber'],['chip','Chip'],['long','Long / territorial'],['other','Other']]},
     ],
     // Live, a kick opens the outcome prompt rather than asking up front.
-    quick:[{label:'Kick from Hand', tone:'neutral', action:'startKick'}]},
+    quick:[{label:'Kick from Hand', tone:'neutral', action:'startKick'}],
+    ptag:[{label:'Kick', title:'A kick from hand by the side with the ball', key:'kick', row:'main', at:7, side:'withBall'}],
+    locate:{steps:['pos', 'end'], when:{by:{not:'opp'}}}, players:'on'},
 
   // Puts the ball live (track.ts), so Pass 1 doesn't need an L for it.
   kickOff: {name:'Kick-off', section:'setpiece', tone:'neutral', outcomes:[],
-    attrs:[{key:'by', name:'Kicked by', options:OURS_THEIRS, assumed:true, bare:true}],
-    quick:[{label:'Our Kick-off', attrs:{by:'us'}, tone:'neutral'}, {label:'Their Kick-off', attrs:{by:'opp'}, tone:'neutral'}]},
+    attrs:[{key:'by', role:'side', name:'Kicked by', options:OURS_THEIRS, assumed:true, bare:true}],
+    quick:[{label:'Our Kick-off', attrs:{by:'us'}, tone:'neutral'}, {label:'Their Kick-off', attrs:{by:'opp'}, tone:'neutral'}],
+    locate:{steps:['end']}},
 
   // Restarts that aren't a kick-off: from the 22 or the goal line.
   dropOut: {name:'Drop-out', section:'setpiece', tone:'neutral', outcomes:[],
     attrs:[
-      {key:'by', name:'Kicked by', options:OURS_THEIRS, assumed:true, bare:true},
+      {key:'by', role:'side', name:'Kicked by', options:OURS_THEIRS, assumed:true, bare:true},
       {key:'kind', name:'From', options:[['22','22'],['goalLine','Goal line']]},
     ],
-    quick:[{label:'Our Drop-out', attrs:{by:'us'}, tone:'neutral'}, {label:'Their Drop-out', attrs:{by:'opp'}, tone:'neutral'}]},
+    quick:[{label:'Our Drop-out', attrs:{by:'us'}, tone:'neutral'}, {label:'Their Drop-out', attrs:{by:'opp'}, tone:'neutral'}],
+    locate:{steps:['end']}},
 
   // Scoring
   // An attempt at goal, made or missed: made automatically for each of our
@@ -158,28 +235,36 @@ const DEFS = {
   // An attempt; Made scores 3 for whoever kicked it.
   dropGoal: {name:'Drop goal', section:'scoring', tone:'neutral',
     outcomes:[{key:'made', name:'Made', tone:'positive'}, {key:'missed', name:'Missed', tone:'negative'}],
-    attrs:[{key:'side', name:'Kicked by', options:OURS_THEIRS, assumed:true, bare:true}]},
+    attrs:[{key:'side', role:'side', name:'Kicked by', options:OURS_THEIRS, assumed:true, bare:true}],
+    ptag:[{label:'Drop goal', title:'A drop-goal attempt by the side with the ball: made or missed in Review', key:'dropGoal', row:'minor', at:6, side:'withBall'}]},
   goalKick: {name:'Goal kick', section:'scoring', tone:'neutral',
     outcomes:[{key:'made', name:'Made', tone:'positive'}, {key:'missed', name:'Missed', tone:'negative'}],
     attrs:[
       {key:'kind', name:'Kind', options:[['conversion','Conversion'],['penalty','Penalty']]},
-      {key:'side', name:'Kicked by', options:OURS_THEIRS, assumed:true, bare:true},
-    ]},
-  ourTry: {name:'Try — team (5)', btn:'Try (5)', section:'scoring', tone:'positive', outcomes:[], attrs:[]},
-  ourConv: {name:'Conversion — team (2)', btn:'Conversion (2)', section:'scoring', tone:'positive', outcomes:[], attrs:[]},
-  ourPen: {name:'Penalty goal — team (3)', btn:'Penalty (3)', section:'scoring', tone:'positive', outcomes:[], attrs:[]},
-  oppTry: {name:'Try — opposition (5)', btn:'Try (5)', section:'scoring', tone:'negative', outcomes:[], attrs:[]},
-  oppConv: {name:'Conversion — opposition (2)', btn:'Conversion (2)', section:'scoring', tone:'negative', outcomes:[], attrs:[]},
-  oppPen: {name:'Penalty goal — opposition (3)', btn:'Penalty (3)', section:'scoring', tone:'negative', outcomes:[], attrs:[]},
+      {key:'side', role:'side', name:'Kicked by', options:OURS_THEIRS, assumed:true, bare:true},
+    ],
+    locate:{steps:['pos', 'result']}},
+  ourTry: {name:'Try — team (5)', btn:'Try (5)', whose:'us', section:'scoring', tone:'positive', outcomes:[], attrs:[],
+    ptag:[{label:'Try', title:'A try by the side with the ball', key:'try', row:'minor', at:3, theirs:'oppTry'}],
+    players:'offered'},
+  ourConv: {name:'Conversion — team (2)', btn:'Conversion (2)', whose:'us', section:'scoring', tone:'positive', outcomes:[], attrs:[],
+    ptag:[{label:'Conv ✓', title:'A successful conversion, by the side that scored', key:'conversion', row:'minor', at:4, theirs:'oppConv'}]},
+  ourPen: {name:'Penalty goal — team (3)', btn:'Penalty (3)', whose:'us', section:'scoring', tone:'positive', outcomes:[], attrs:[],
+    ptag:[{label:'Pen goal ✓', title:'A successful penalty goal', key:'penGoal', row:'minor', at:5, theirs:'oppPen'}]},
+  oppTry: {name:'Try — opposition (5)', btn:'Try (5)', whose:'opp', section:'scoring', tone:'negative', outcomes:[], attrs:[]},
+  oppConv: {name:'Conversion — opposition (2)', btn:'Conversion (2)', whose:'opp', section:'scoring', tone:'negative', outcomes:[], attrs:[]},
+  oppPen: {name:'Penalty goal — opposition (3)', btn:'Penalty (3)', whose:'opp', section:'scoring', tone:'negative', outcomes:[], attrs:[]},
 
   // The referee's arm out: advantage to the side not offending, from here
   // until it's over or play comes back. Marks the start only; no stat
   // counts it yet.
   advantage: {name:'Advantage', section:'other', tone:'neutral', outcomes:[],
-    attrs:[{key:'side', name:'To', options:OURS_THEIRS, bare:true}]},
+    attrs:[{key:'side', role:'side', name:'To', options:OURS_THEIRS, bare:true}],
+    ptag:[{label:'Advantage', title:'The referee signals advantage: to the side with the ball (change it in Review)', key:'advantage', row:'main', at:11, side:'withBall'}]},
   // A moment to come back to: to review until it's marked done (or
   // changed into what it was). No stat counts it.
-  flag: {name:'Follow up', section:'other', tone:'neutral', outcomes:[{key:'done', name:'Done', tone:'positive'}], attrs:[]},
+  flag: {name:'Follow up', section:'other', tone:'neutral', outcomes:[{key:'done', name:'Done', tone:'positive'}], attrs:[],
+    ptag:[{label:'⚑ Follow up', title:'Something to come back to: it stays to review until marked Done (or changed into what it was) in Review', key:'followUp', row:'main', at:12}]},
 } satisfies Record<string, Def>;
 
 export type EventType = keyof typeof DEFS;
@@ -189,6 +274,27 @@ export const EVENT_TYPES = Object.keys(DEFS) as EventType[];
 
 export const isEventType = (t: unknown): t is EventType => typeof t === 'string' && Object.hasOwn(DEFS, t);
 export const def = (t: EventType): Def => CATALOGUE[t];
+
+/** Whether an event meets a `when` (none: every event of its type). */
+export function meets(e: TagEvent, when: When | undefined): boolean {
+  for(const [k, want] of Object.entries(when ?? {})){
+    const v = k === 'outcome' ? e.outcome : e.needs?.includes(k) ? undefined : attrOf(e, k);
+    if(typeof want === 'string' ? v !== want : v === want.not) return false;
+  }
+  return true;
+}
+/** What Locate asks of this event; none if it isn't placed. */
+export function locateSteps(e: TagEvent): Step[] {
+  const l = def(e.type).locate;
+  return l && meets(e, l.when) ? l.steps : [];
+}
+/** Rucks (pass 5) times a ruck on this event. */
+export function isTimed(e: TagEvent): boolean {
+  const t = def(e.type).timed;
+  return !!t && meets(e, t.when);
+}
+/** Offered in Setup for naming players, in the catalogue's order. */
+export const PLAYER_TYPES = EVENT_TYPES.filter(t => def(t).players);
 
 export const SECTION_NAMES: Record<Section, string> = {defence:'Defence', attack:'Attack', setpiece:'Set Piece & Kicking', scoring:'Scoring', other:'Other'};
 
@@ -212,9 +318,10 @@ export const hasOutcomes = (t: EventType) => def(t).outcomes.length > 0;
 /** Phase 2 still to do: a type that takes an outcome, without one. */
 export const needsReview = (e: TagEvent) => hasOutcomes(e.type) && !e.outcome;
 
-/** The details an event is still being asked for: ones that come with its
-    outcome (why a lineout was lost) and haven't been answered. */
-export const openQuestions = (e: TagEvent) => liveAttrs(e).filter(a => (a.when || e.needs?.includes(a.key)) && !e.attrs?.[a.key]);
+/** The details an event is still being asked for: required ones that
+    apply with its outcome (why a lineout was lost), and any it `needs`
+    (whose penalty), not yet answered. */
+export const openQuestions = (e: TagEvent) => liveAttrs(e).filter(a => (a.required || e.needs?.includes(a.key)) && !e.attrs?.[a.key]);
 /** Anything Review still wants: the outcome, or a question it raised. */
 export const needsInfo = (e: TagEvent) => needsReview(e) || openQuestions(e).length > 0;
 
@@ -248,12 +355,17 @@ export function shortName(e: TagEvent): string {
     carried, conceded, kicked), won it (a turnover, a set piece), or is
     named in its type. undefined: nobody's in particular. */
 export function eventSide(e: TagEvent): 'us' | 'opp' | undefined {
-  if(/^opp[A-Z]/.test(e.type)) return 'opp';
-  if(/^our[A-Z]/.test(e.type) || e.type === 'carry' || e.type === 'lineBreak' || e.type === 'entry22Carry') return 'us';
-  if(e.type === 'turnover' || e.type === 'lineout' || e.type === 'scrum') return e.outcome === 'won' ? 'us' : e.outcome === 'lost' ? 'opp' : undefined;
-  const v = attrOf(e, 'side') ?? attrOf(e, 'by');
+  const w = def(e.type).whose;
+  if(w === 'winner') return e.outcome === 'won' ? 'us' : e.outcome === 'lost' ? 'opp' : undefined;
+  if(w) return w;
+  const k = roleKey(e.type, 'side');
+  const v = k ? attrOf(e, k) : undefined;
   return v === 'us' || v === 'opp' ? v : undefined;
 }
+
+/** The key of the type's detail with this role (side: 'side' or 'by';
+    putIn: 'throw' or 'feed'), if it has one. */
+export const roleKey = (t: EventType, role: 'side' | 'putIn') => def(t).attrs.find(a => a.role === role)?.key;
 
 /** A detail's display name, e.g. ('lineout', 'zone', 'front') → 'Front'. */
 export const optionName = (t: EventType, key: string, v: string) =>

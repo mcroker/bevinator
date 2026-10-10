@@ -75,6 +75,8 @@ export function cleanEvent(raw: unknown, id?: string): TagEvent | null {
     }
     const from = validId(a.from);
     if(from) auto.from = from;
+    const rule = word(a.rule);
+    if(rule) auto.rule = rule;
     // A `from` alone: the event itself is the suggestion (infer.ts).
     if(auto.outcome || auto.attrs || auto.from) e.auto = auto;
   }

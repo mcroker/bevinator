@@ -21,29 +21,30 @@ import {
 } from '../review';
 import { videoNow } from '../session/video';
 import { changed } from '../store';
+import { suggestionWhy } from '../infer';
 
 /* A suggested answer (worked out from Track) shows dashed until taken. */
-function Chip({label, on, tone = '', sug, onClick}: {label: string; on: boolean; tone?: string; sug?: boolean; onClick: () => void}){
+function Chip({label, on, tone = '', sug, onClick}: {label: string; on: boolean; tone?: string; sug?: string; onClick: () => void}){
   return <button className={'rv-chip '+tone+(on ? ' active' : '')+(sug && !on ? ' suggested' : '')}
-    title={sug && !on ? 'Suggested from Track' : undefined} onClick={e => { e.stopPropagation(); onClick(); }}>{label}</button>;
+    title={sug && !on ? sug : undefined} onClick={e => { e.stopPropagation(); onClick(); }}>{label}</button>;
 }
 
 function OutcomeRow({e, keys, id}: {e: TagEvent; keys: boolean; id?: string}){
   return <div className="rv-row"><div className="gh">Outcome</div><div className="rv-chips">
     {def(e.type).outcomes.map((o, i) => <Chip key={o.key} label={(keys && i < 9 ? (i+1)+' ' : '')+o.name} on={e.outcome === o.key}
-      tone={o.tone} sug={e.auto?.outcome === o.key} onClick={() => reviewOutcome(o.key, id)}/>)}
+      tone={o.tone} sug={e.auto?.outcome === o.key ? suggestionWhy(e) : undefined} onClick={() => reviewOutcome(o.key, id)}/>)}
   </div></div>;
 }
 
 function AttrRows({e, attrs, id}: {e: TagEvent; attrs: ReturnType<typeof liveAttrs>; id?: string}){
   return <>{attrs.map(a => <div key={a.key} className="rv-row"><div className="gh">{a.name}</div><div className="rv-chips">
-    {a.options.map(([k, name]) => <Chip key={k} label={name} on={e.attrs?.[a.key] === k} sug={e.auto?.attrs?.[a.key] === k}
+    {a.options.map(([k, name]) => <Chip key={k} label={name} on={e.attrs?.[a.key] === k} sug={e.auto?.attrs?.[a.key] === k ? suggestionWhy(e) : undefined}
       onClick={() => reviewAttr(a.key+'='+k, id)}/>)}
   </div></div>)}</>;
 }
 
 const AcceptBtn = ({e, id}: {e: TagEvent; id?: string}) => e.auto
-  ? <button className="rv-accept" title={'Take the suggestion ('+keyFor('accept')+')'} onClick={ev => { ev.stopPropagation(); reviewAccept(id); }}>✓ Accept</button> : null;
+  ? <button className="rv-accept" title={suggestionWhy(e)+'. Take it ('+keyFor('accept')+')'} onClick={ev => { ev.stopPropagation(); reviewAccept(id); }}>✓ Accept</button> : null;
 
 /* An event still wanting something stays open on what it needs (its
    outcome, and the questions that raised) until all of it is answered:

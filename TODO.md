@@ -4,7 +4,21 @@
 
 - [x] **Escape event text in the event log.** `e.time`, the label and `e.id` are escaped in `render()`, and loaded events go through `src/sanitize.ts`. Done with shared matches, 4 Oct 2026.
 
-## Multi-window sessions and React (5 Oct 2026)
+## Event config in the catalogue (10 Oct 2026)
+
+- [x] **Tag's grid from the catalogue** (`ptag` on each type): checked in the harness that all 18 buttons give the same events as the old switch, on our ball and theirs. Not yet clicked in Veo.
+- [x] **Which pass takes which type** (catalogue `locate`, `timed`, `players`, with a `when` matched by `meets`): checked in the harness that Locate's steps and Rucks' list agree with the old rules for every type, outcome, side and open question (354 cases). Setup's player choices now come in the catalogue's order. Not yet run through in Veo.
+- [x] **Details' roles** (10 Oct 2026): `role: 'side'` (side / by) and `role: 'putIn'` (throw / feed) on details, `whose` on types (`eventSide`), `required` for Review's open questions. Tag's sides, the set-piece box's words and the suggestions read them. Checked in the harness: `eventSide` and open questions agree with the old code over 708 cases, except a flag carrying a stray side (which the sanitiser never lets through). The set-piece box over the video not yet seen with its new words.
+- [ ] Left as code on purpose: stats and per-player counts (by key), the goal kicks made after tries and penalty shots, `setPieceGuess` and the other guessers, the maps' drawing. A per-detail "ask in Tag" box wasn't built: Tag asks only a set piece's put-in and winner, set by the button's `confirm: 'setPiece'`.
+
+## Suggestions: one set of rules (10 Oct 2026)
+
+- [x] **Rule registry** (`FILL` / `MAKE` in `infer.ts`): every suggestion names its rule (`auto.rule`); fill suggestions now follow Track like app-made events (updated when Track is corrected, removed when their evidence goes); a suggestion rejected on your own event stays rejected (`no-<rule>-<id>` in `state.dismissed`; before, the next run suggested it again); Review's dashed chips and ✓ Accept say why. Checked in Node against the old rules: 300 random matches, 0 differences; following, removal and rejection checked there too. Not yet seen in Veo, nor the tooltips in Review.
+- [x] **Goal kicks made by a rule** (`REAL` in `infer.ts`): real events, not suggestions, under `auto-gk-<source>`, made with the suggestions (no longer inside `locateList()`, nor in undo); one removed stays removed (before, it came back). `madeByApp` is now "has a suggestion, a link, or a Track mark". Checked in Node: the same goal kicks as before over 300 random matches. The harness now runs the rules as the Veo tab does. Goal kicks made before this build keep their random ids (found by `link`, so not made twice).
+- [x] **Guessers with reasons** (`Why<T>`: `stoppageGuess`, `restartingTeam`, `setPieceGuess().why`): same values as before (77,667 cases in Node). The boxes over the video show them: the why box's lit guess, the set-piece box (its detail, and the panel's confirm row as a tooltip), a suggestion's rule.
+- [x] **One wording for suggestions:** Veo's markers ask "Suggested: Lineout · H1 12:34", Veo's marker; ✓ says what it accepts and why in Track's and Tag's lists. Not yet seen over the video in Veo.
+
+ and React (5 Oct 2026)
 
 Built: state in match / session / window tiers, `changed()` as the one change signal, ops between windows (`src/session/`), the UI in React (web app and extension panel), and the extension's panel detachable into its own window.
 

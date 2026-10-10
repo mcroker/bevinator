@@ -8,7 +8,7 @@
 import { changed } from './store';
 import { state } from './state';
 import type { Half, TagEvent } from './types';
-import { CATALOGUE, attrOf, isEventType, isSuggested } from './catalogue';
+import { CATALOGUE, PLAYER_TYPES, attrOf, isEventType, isSuggested } from './catalogue';
 import { playVideo, seekVideo } from './clock';
 import { patchEvent, pushSettings, pushSquad } from './sync/sync';
 import { cleanSquad } from './sanitize';
@@ -117,5 +117,4 @@ export function playerStats(half: Half): PlayerLine[] {
 }
 
 /** The types offered in Setup for pass 6: ours, in the catalogue's order. */
-export const PLAYER_TYPE_CHOICES = ['tackle', 'carry', 'kick', 'lineBreak', 'turnover', 'handlingError', 'lineout', 'scrum', 'penalty', 'ourTry']
-  .filter(isEventType).map(t => ({type: t, name: CATALOGUE[t].name}));
+export const PLAYER_TYPE_CHOICES = PLAYER_TYPES.map(t => ({type: t, name: CATALOGUE[t].name}));
