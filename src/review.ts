@@ -174,10 +174,21 @@ export function reviewStep(dir: 1 | -1){
 
 /** On to the next still to review. With none left, the card stays on
     this one rather than going blank. */
-export function reviewNext(){
+function reviewNext(){
   const e = neighbour(1, true);
   if(e) open(e, true);
 }
+
+/** Accept and move to next: take the open event's suggestion, if it has
+    one, then on to the next still to review. */
+export function reviewAcceptNext(){
+  const e = openEvent();
+  if(e?.auto) acceptSuggestion(e);
+  reviewNext();
+  changed();
+}
+/** Whether Accept and move to next has anything to do. */
+export const canAcceptNext = () => !!openEvent()?.auto || ordered().filter(listed).some(e => e.id !== state.reviewId && needsInfo(e));
 
 export function reviewDelete(){
   const id = state.reviewId;
@@ -244,7 +255,7 @@ export const REVIEW_KEYS: Binding[] = [
   {keys: DIGITS.slice(1), show: '1–9', label: 'The open event\'s outcome, in its order', group: 'Review',
     when: e => !!nthOutcome(e.key), run: e => reviewOutcome(nthOutcome(e.key)!.key),
     rows: () => { const e = openEvent(); return e ? def(e.type).outcomes.slice(0, 9).map((o, i) => [String(i + 1), o.name]) : []; }},
-  bind('accept', {label: 'Accept a suggestion', group: 'Review', when: () => !!openEvent()?.auto, run: () => reviewAccept()}),
+  bind('accept', {label: 'Accept and move to next', group: 'Review', when: canAcceptNext, run: reviewAcceptNext}),
 ];
 
 /** Returns true when taken. */

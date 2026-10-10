@@ -153,7 +153,7 @@ const DEFS = {
   oppPass: {name:'Opposition Pass', whose:'opp', section:'defence', tone:'neutral', outcomes:[], attrs:[]},
   turnover: {name:'Turnover', winner:BALL_WON, section:'defence', tone:'neutral',
     outcomes:WON_LOST,
-    attrs:[{key:'how', name:'How', options:[['jackal','Jackal'],['ruck','Ruck'],['maul','Maul'],['tackle','In the tackle'],['interception','Interception'],['kick','Kick'],['other','Other']]}],
+    attrs:[{key:'how', name:'How', options:[['jackal','Jackal'],['ruck','Ruck'],['maul','Maul'],['tackle','In the tackle'],['interception','Interception'],['kick','Kick'],['handlingError','Handling error'],['other','Other']]}],
     quick:[{label:'Turnover Won', outcome:'won', tone:'positive'}, {label:'Turnover Lost', outcome:'lost', tone:'negative'}],
     ptag:[{label:'Turnover', title:'The side without the ball wins it', key:'turnover', row:'main', at:6, outcomeOnBall:{us:'lost', opp:'won'}}],
     players:'on'},
@@ -473,13 +473,18 @@ export function eventLabel(e: TagEvent): string {
   const d = def(e.type);
   const o = outcomeDef(e);
   let label = d.name;
-  if(o) label += ' · '+o.name;
-  else if(hasOutcomes(e.type)) label += ' · to review';
-  for(const a of liveAttrs(e)){
+  const detail = (a: AttrDef) => {
     const v = e.attrs?.[a.key];
     const opt = v ? a.options.find(x => x[0] === v) : undefined;
     if(opt) label += ' · '+(a.bare ? opt[1].toLowerCase() : a.options === OURS_THEIRS ? a.name+' '+opt[1].toLowerCase() : opt[1]);
-  }
+  };
+  // A set piece's throw or feed first, as Review asks it: who came away
+  // with it reads against it.
+  const attrs = liveAttrs(e), putIn = attrs.find(a => a.key === d.putIn);
+  if(putIn) detail(putIn);
+  if(o) label += ' · '+o.name;
+  else if(hasOutcomes(e.type)) label += ' · to review';
+  for(const a of attrs) if(a !== putIn) detail(a);
   const m = measureLabel(e);
   if(m) label += ' · '+m;
   // Pass 6: shirt numbers (names are added where the squad is to hand).

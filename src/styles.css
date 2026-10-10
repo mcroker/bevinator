@@ -404,6 +404,8 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 }
 .rv-nav button:disabled{color:var(--muted); cursor:default; opacity:.5;}
 .rv-nav .rv-next-todo{margin-left:auto; border-color:var(--amber); color:var(--amber);}
+/* With a suggestion to take, it's the thing to press. */
+.rv-nav .rv-next-todo.sug{background:var(--amber); color:var(--ink); font-weight:700;}
 .rv-pos{font-family:'Barlow Condensed'; font-size:13px; color:var(--muted); min-width:56px; text-align:center;}
 .rv-line{display:flex; align-items:center; gap:10px; padding:10px 0 2px; font-size:15px; font-weight:600;}
 .rv-t{font-family:'Barlow Condensed'; color:var(--muted); font-size:14px; flex:none; font-weight:400;}
@@ -434,10 +436,6 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 .rv-chip.positive{color:var(--positive); border-color:rgba(76,175,109,0.4);}
 .rv-chip.negative{color:var(--negative); border-color:rgba(232,69,44,0.45);}
 .rv-chip.suggested{border-style:dashed; border-color:var(--amber); color:var(--amber);}
-.rv-accept{
-  background:var(--amber); color:var(--ink); border:none; border-radius:7px; cursor:pointer;
-  font-family:'Barlow'; font-weight:700; font-size:12.5px; padding:6px 10px; margin-top:6px;
-}
 .rv-suggest{display:flex; gap:8px; align-items:center; margin-bottom:8px; font-size:12px; color:var(--muted);}
 .rv-suggest button{
   background:var(--surface-alt); border:1px solid var(--line); color:var(--text);

@@ -18,8 +18,8 @@ import {
 import { canSeek, fmtClock, videoPlaying } from '../clock';
 import { deadSpans, eventContext, eventSeconds, isExternal, markLabel, marksIn, removeMark, zoneName } from '../track';
 import {
-  changeType, followVideo, listed, openEvent, ordered, reviewAccept, reviewAcceptAll, reviewAttr, reviewDelete,
-  reviewKey, reviewNext, reviewOpenEvent, reviewOutcome, reviewPlayClip, reviewRetime, reviewStep, reviewSuggest,
+  changeType, followVideo, listed, openEvent, ordered, reviewAcceptAll, reviewAttr, reviewDelete,
+  reviewKey, reviewAcceptNext, canAcceptNext, reviewOpenEvent, reviewOutcome, reviewPlayClip, reviewRetime, reviewStep, reviewSuggest,
 } from '../review';
 import { videoNow } from '../session/video';
 import { changed } from '../store';
@@ -45,9 +45,9 @@ function OutcomeRow({e}: {e: TagEvent}){
   </div></div>;
 }
 
-function AttrRows({e}: {e: TagEvent}){
+function AttrRows({e, only}: {e: TagEvent; only: (key: string) => boolean}){
   const open = new Set(openQuestions(e).map(a => a.key));
-  return <>{liveAttrs(e).map(a => <div key={a.key} className={rowCls(open.has(a.key))}><div className="gh">{a.name}</div><div className="rv-chips">
+  return <>{liveAttrs(e).filter(a => only(a.key)).map(a => <div key={a.key} className={rowCls(open.has(a.key))}><div className="gh">{a.name}</div><div className="rv-chips">
     {a.options.map(([k, name]) => <Chip key={k} label={name} on={e.attrs?.[a.key] === k} sug={e.auto?.attrs?.[a.key] === k ? suggestionWhy(e) : undefined}
       onClick={() => reviewAttr(a.key+'='+k)}/>)}
   </div></div>)}</>;
@@ -58,9 +58,10 @@ function Editor({e}: {e: TagEvent}){
   // For a mis-tap: another type from the same tab. A follow-up flag can become anything.
   const same = d.section === 'other' ? EVENT_TYPES : EVENT_TYPES.filter(t => CATALOGUE[t].section === d.section);
   return <div className="rv-edit">
-    {e.auto && <button className="rv-accept" title={suggestionWhy(e)+'. Take it ('+keyFor('accept')+')'} onClick={() => reviewAccept()}>✓ Accept</button>}
+    {/* A set piece's throw or feed first: who came away with it reads against it. */}
+    <AttrRows e={e} only={k => k === d.putIn}/>
     {d.outcomes.length > 0 && <OutcomeRow e={e}/>}
-    <AttrRows e={e}/>
+    <AttrRows e={e} only={k => k !== d.putIn}/>
     <div className="rv-row rv-tools">
       <select title="Change the type" value={e.type} onChange={ev => changeType(ev.target.value)}>
         {same.map(t => <option key={t} value={t}>{CATALOGUE[t].name}</option>)}
@@ -87,7 +88,8 @@ function Current(){
       <button onClick={() => reviewStep(-1)} disabled={!list.length || at === 0} title={keyFor('prevItem')+' · the event before'}>‹ Prev</button>
       <span className="rv-pos">{at >= 0 ? (at + 1)+' of '+list.length : list.length+' event'+(list.length === 1 ? '' : 's')}</span>
       <button onClick={() => reviewStep(1)} disabled={!list.length || at === list.length - 1} title={keyFor('nextItem')+' · the event after'}>Next ›</button>
-      <button className="rv-next-todo" onClick={reviewNext} disabled={!list.some(needsInfo)} title="The next event still to review">Next to review ››</button>
+      <button className={'rv-next-todo'+(e?.auto ? ' sug' : '')} onClick={reviewAcceptNext} disabled={!canAcceptNext()}
+        title={(e?.auto ? 'Take the suggestion ('+suggestionWhy(e)+'), then go' : 'Go')+' on to the next event still to review · '+keyFor('accept')}>Accept and move to next ››</button>
     </div>
     {e ? <>
       <div className="rv-line">
