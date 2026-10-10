@@ -1,23 +1,46 @@
 rules_version = '2';
 
-// Shared Live Tag matches (src/sync/sync.ts). Anyone signed in (the app
-// signs in anonymously) can open a match whose code they have, but nobody
-// can list matches, so a code is the key. Deploy with the Firebase console
-// (Firestore → Rules) or `firebase deploy --only firestore:rules`.
+// The club's Live Tag matches (src/sync/sync.ts). Only people on the club's
+// list may open them: a Google account with a verified email that has a
+// members/{email} doc (src/sync/account.ts). Admins keep the list. Any
+// member may open, list and tag every match. Deploy with
+// `firebase deploy --only firestore:rules` (see CLAUDE.md for the Node).
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
+    // Anonymous sign-ins have no email: they're never members.
+    function email() { return request.auth.token.email.lower(); }
+    function memberDoc() { return /databases/$(database)/documents/members/$(email()); }
+    function isMember() {
+      return signedIn() && request.auth.token.email_verified == true && exists(memberDoc());
+    }
+    function isAdmin() { return isMember() && get(memberDoc()).data.role == 'admin'; }
     function data() { return request.resource.data; }
     function shortString(v, n) { return v is string && v.size() <= n; }
 
+    // members/{lower-case email}: role 'admin' | 'coach', name. Each person
+    // may check their own entry; admins see and keep the whole list.
+    match /members/{memberEmail} {
+      allow get: if (signedIn() && request.auth.token.email_verified == true && email() == memberEmail) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && memberEmail == memberEmail.lower()
+        && data().keys().hasOnly(['role', 'name', 'addedBy', 'addedAt'])
+        && data().role in ['admin', 'coach']
+        && (!('name' in data()) || shortString(data().name, 80));
+      // Not yourself, so the club can't lose its last admin by a slip.
+      allow delete: if isAdmin() && memberEmail != email();
+    }
+
     match /matches/{matchId} {
-      // get, never list: a match is reachable only through its code.
-      allow get: if signedIn();
-      allow create, update: if signedIn()
+      allow get, list: if isMember();
+      allow create, update: if isMember()
         && matchId.size() >= 8 && matchId.size() <= 64
         && data().keys().hasOnly(['format', 'version', 'createdAt', 'team', 'opp',
-                                  'observations', 'observationsTouched', 'clock', 'squad', 'dismissed', 'accepted'])
+                                  'observations', 'observationsTouched', 'clock', 'squad', 'dismissed', 'accepted',
+                                  'createdBy', 'updatedAt', 'veoSlug', 'camera'])
+        && (!('camera' in data()) || data().camera is map)
         && (!('squad' in data()) || (data().squad is list && data().squad.size() <= 60))
         && (!('dismissed' in data()) || (data().dismissed is list && data().dismissed.size() <= 2000))
         && (!('accepted' in data()) || (data().accepted is list && data().accepted.size() <= 2000))
@@ -26,8 +49,8 @@ service cloud.firestore {
       // Matches are never deleted from the app.
 
       match /events/{eventId} {
-        allow read, delete: if signedIn();
-        allow create, update: if signedIn()
+        allow read, delete: if isMember();
+        allow create, update: if isMember()
           // detail: a kick's outcome from devices older than v14.
           && data().keys().hasOnly(['id', 'type', 'half', 'time', 'detail', 'outcome', 'attrs',
                                     'players', 'pos', 'end', 'dur', 'needs', 'auto', 'link', 'videoTime', 'at'])
@@ -44,8 +67,8 @@ service cloud.firestore {
 
       // Pass 1 (track.ts): zone and possession, ball live/dead, clock on/off, half start/end.
       match /marks/{markId} {
-        allow read, delete: if signedIn();
-        allow create, update: if signedIn()
+        allow read, delete: if isMember();
+        allow create, update: if isMember()
           && data().keys().hasOnly(['id', 'kind', 'value', 'poss', 'x', 'y', 'half', 'time', 't',
                                     'reason', 'to', 'option', 'ev', 'how', 'tv'])
           && data().kind in ['zone', 'ball', 'clock', 'period', 'kick']
@@ -56,15 +79,15 @@ service cloud.firestore {
       }
 
       match /maps/{mapId} {
-        allow read, delete: if signedIn();
-        allow create, update: if signedIn()
+        allow read, delete: if isMember();
+        allow create, update: if isMember()
           && data().keys().hasOnly(['name', 'inDeck', 'order'])
           && shortString(data().name, 80);
       }
 
       match /mapItems/{itemId} {
-        allow read, delete: if signedIn();
-        allow create, update: if signedIn()
+        allow read, delete: if isMember();
+        allow create, update: if isMember()
           && data().keys().hasOnly(['id', 'kind', 'tool', 'shape', 'colour', 'x', 'y',
                                     'x1', 'y1', 'x2', 'y2', 'text', 'mapId', 'at'])
           && data().kind in ['marker', 'line', 'text']

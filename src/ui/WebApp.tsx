@@ -4,13 +4,14 @@
 
 import { state } from '../state';
 import { useStore } from './hooks';
-import { Header, ResumeNote, Scorebar, ShareBar, Tabs, TimeBar, UndoBar } from './Top';
+import { Header, Scorebar, Tabs, TimeBar, UndoBar } from './Top';
 import { AttackPanel, DefencePanel, ScoringPanel, SetPiecePanel } from './TagPanels';
 import { ReviewPanel } from './Review';
 import { MapsPanel } from './Maps';
 import { StatsPanel } from './Stats';
 import { openReview } from '../review';
 import { setTab } from '../tagging';
+import { MatchBar } from './Matches';
 
 /** The mode classes the stylesheet keys off. */
 export const modeClasses = () =>
@@ -22,8 +23,7 @@ export function WebApp(){
   return <>
     <div className={'app'+modeClasses()}>
       <Header/>
-      <ResumeNote/>
-      <ShareBar/>
+      <MatchBar/>
       <div className="topstrip"><Scorebar/><TimeBar/></div>
       <div className="viewnote">Match view — showing H1 and H2 combined. Tagging is disabled here because every event has to belong to a half; switch back to H1 or H2 to carry on tagging.</div>
       <Tabs/>

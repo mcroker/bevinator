@@ -21,25 +21,28 @@
    and whatever Firestore changes goes back to them as a whole-match sync. */
 
 import {
-  collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, setDoc, updateDoc, writeBatch,
+  collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, writeBatch,
   type DocumentData, type Firestore, type QuerySnapshot, type SnapshotMetadata,
   type Unsubscribe, type WriteBatch,
 } from 'firebase/firestore';
 import { firestore } from './firebase';
+import { currentAccount } from './account';
 import { state, type ShareStatus } from '../state';
 import { changed } from '../store';
-import { cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad } from '../sanitize';
+import { cleanCamera, cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad } from '../sanitize';
 import { snapshot } from '../persistence';
 import { refreshObservationsIfUntouched } from '../observations';
 import { applySharedClock, sharedClock, type SharedClock } from '../clock';
 import { flash, isEditing } from '../flash';
 import { publish, syncAll } from '../session/link';
 import type { MatchFields, Op as LocalOp } from '../session/ops';
-import type { MapItem, Observations, PitchMap, TagEvent, TrackMark } from '../types';
+import type { CameraSetup, MapItem, Observations, PitchMap, TagEvent, TrackMark } from '../types';
 
 let db: Firestore | null = null;
 let matchId: string | null = null;
 let unsubs: Unsubscribe[] = [];
+// The recording a new match is for (the extension), kept on its doc.
+let seedVeoSlug = '';
 
 /* In a window that isn't the host, the shared match is the host's. */
 export const isSharing = () => !!(matchId ?? state.share.code);
@@ -54,8 +57,9 @@ const sub = (name: string) => collection(db!, 'matches', matchId!, name);
 /** Share what is on this device under `id`. If that match is already
     shared (another analyst got there first on the same Veo recording),
     join it and add this device's tags to it. */
-export async function startSharing(id: string){
+export async function startSharing(id: string, veoSlug = ''){
   if(matchId) return;
+  seedVeoSlug = veoSlug;
   setStatus('connecting');
   try{
     db = await firestore();
@@ -64,7 +68,7 @@ export async function startSharing(id: string){
     // Queued before listening, so the first snapshot already holds them.
     commitAll(seedOps());
     listen();
-    flashShareMsg('Shared. Others can join with the code.');
+    flashShareMsg('Saved to the club');
   }catch(e){ fail(e); }
 }
 
@@ -104,16 +108,12 @@ export async function joinSharing(id: string, bringEvents = false): Promise<'joi
   }catch(e){ fail(e); return 'failed'; }
 }
 
-/** For the Veo extension: is this recording already being tagged together? */
-export async function sharedMatchExists(id: string): Promise<boolean> {
-  try{
-    const d = await firestore();
-    return (await getDoc(doc(d, 'matches', id))).exists();
-  }catch(e){ return false; } // offline or blocked: carry on unshared
-}
-
 /** Stop following the match. What is on screen stays as a local copy. */
 export function stopSharing(){
+  // A "last tagged" still waiting goes now, while the match is known.
+  if(touchTimer && matchId && db) write(updateDoc(matchRef(), {updatedAt: Date.now()}));
+  clearTimeout(touchTimer);
+  touchTimer = undefined;
   unsubs.forEach(u => u());
   unsubs = [];
   matchId = null;
@@ -184,6 +184,7 @@ function snapChanged(name: string, s: QuerySnapshot<DocumentData>){
 
 function applyMatch(d: DocumentData){
   if(Array.isArray(d.squad)) state.squad = cleanSquad(d.squad);
+  if(d.camera && typeof d.camera === 'object') state.camera = cleanCamera(d.camera);
   if(Array.isArray(d.dismissed)) state.dismissed = cleanIds(d.dismissed);
   if(Array.isArray(d.accepted)) state.accepted = cleanIds(d.accepted);
   // A name being typed here wins over the echo of an older one.
@@ -297,7 +298,9 @@ function seedOps(): Op[] {
     format: st.format, version: st.version, createdAt: Date.now(),
     team: st.team, opp: st.opp,
     observations: st.observations, observationsTouched: st.observationsTouched, squad: st.squad ?? [], dismissed: st.dismissed ?? [], accepted: st.accepted ?? [],
-    clock: sharedClock(),
+    clock: sharedClock(), camera: st.camera ?? {},
+    createdBy: currentAccount().email ?? '', updatedAt: Date.now(),
+    ...(seedVeoSlug ? {veoSlug: seedVeoSlug} : {}),
   })];
   state.events.forEach((e, i) => ops.push(b => b.set(doc(sub('events'), e.id), {...e, at: base + i})));
   state.marks.forEach(m => ops.push(b => b.set(doc(sub('marks'), m.id), m)));
@@ -351,6 +354,9 @@ export function pushSquad(){ pushMatch({squad: state.squad}); }
     markers accepted in Track. */
 export function pushDismissed(){ pushMatch({dismissed: state.dismissed, accepted: state.accepted}); }
 
+/** The extension's calibration and H1 attack, for everyone on the recording. */
+export function pushCamera(){ pushMatch({camera: state.camera}); }
+
 export function pushTeams(){ pushMatch({team: state.team, opp: state.opp}); }
 
 export function pushObservations(){ pushMatch({observations: state.observations, observationsTouched: state.observationsTouched}); }
@@ -371,6 +377,7 @@ const OBS_KEYS = ['defence', 'attack', 'setpiece', 'kicking'] as const;
 /** A change made in this session, on its way to the shared match. */
 export function forwardOp(op: LocalOp){
   if(!matchId) return;
+  if(op.k !== 'match' || Object.keys(op.f).some(k => k !== 'workflow' && k !== 'genInDeck' && k !== 'playerTypes')) touch();
   switch(op.k){
     case 'event':
       write(setDoc(doc(sub('events'), op.e.id), {...op.e, at: Date.now()}));
@@ -406,6 +413,7 @@ export function forwardOp(op: LocalOp){
       const f = op.f;
       const now: Record<string, unknown> = {};
       if(f.squad) now.squad = state.squad;
+      if(f.camera) now.camera = state.camera;
       if(f.dismissed || f.accepted){ now.dismissed = state.dismissed; now.accepted = state.accepted; }
       if(f.clock) now.clock = sharedClock();
       if(Object.keys(now).length) write(updateDoc(matchRef(), now));
@@ -433,6 +441,99 @@ export function forwardOp(op: LocalOp){
   }
 }
 
+/* The match list's "last tagged": at most one write a minute, not one
+   per tag. */
+let touchTimer: ReturnType<typeof setTimeout> | undefined;
+function touch(){
+  if(touchTimer) return;
+  const id = matchId;
+  touchTimer = setTimeout(() => {
+    touchTimer = undefined;
+    if(matchId === id && db) write(updateDoc(matchRef(), {updatedAt: Date.now()}));
+  }, 60_000);
+}
+
+/* ---------------------------------------------------------------
+   UPLOADING A SAVED MATCH
+   The extension's saves in this browser, one per recording, put on the
+   club (ext/content.ts uploadSaves), so nothing is left behind only here.
+   Separate from the match being followed: written once, not listened to.
+---------------------------------------------------------------- */
+
+/** A saved match (an autosave, untrusted like a file) to the club as `id`.
+    A new match is created from it. One there already gets its camera if
+    it has none, and, unless the save was a copy of it (`copy`), whatever
+    events, marks and maps it lacks: added by id, never overwriting. */
+export async function uploadSaved(id: string, raw: Record<string, unknown>, veoSlug: string, camera: CameraSetup, copy: boolean): Promise<'created' | 'merged' | 'same'> {
+  const d = await firestore();
+  const ref = doc(d, 'matches', id);
+  const list = <T>(v: unknown, clean: (x: unknown) => T | null) => Array.isArray(v) ? v.map(x => clean(x)).filter((x): x is T => !!x) : [];
+  const events = list(raw.events, x => cleanEvent(x)), marks = list(raw.marks, x => cleanMark(x)), maps = list(raw.maps, x => cleanMap(x));
+  const ops: Op[] = [];
+  const base = Date.now() - events.length;
+  const putAll = (have: Set<string>) => {
+    events.forEach((e, i) => { if(!have.has(e.id)) ops.push(b => b.set(doc(ref, 'events', e.id), {...e, at: base + i})); });
+    marks.forEach(m => { if(!have.has(m.id)) ops.push(b => b.set(doc(ref, 'marks', m.id), m)); });
+    maps.forEach((m, i) => {
+      if(have.has(m.id)) return;
+      ops.push(b => b.set(doc(ref, 'maps', m.id), {name: m.name, inDeck: m.inDeck !== false, order: i}));
+      m.items.forEach((it, j) => ops.push(b => b.set(doc(ref, 'mapItems', it.id), {...it, mapId: m.id, at: base + j})));
+    });
+  };
+  const existing = await getDoc(ref);
+  let result: 'created' | 'merged' | 'same' = 'same';
+  if(!existing.exists()){
+    const saved = Date.parse(String(raw.savedAt ?? '')) || Date.now();
+    const str = (v: unknown) => typeof v === 'string' ? v.slice(0, 80) : '';
+    ops.push(b => b.set(ref, {
+      format: str(raw.format), version: Number(raw.version) || 0, createdAt: saved, updatedAt: saved,
+      team: str(raw.team), opp: str(raw.opp), squad: cleanSquad(raw.squad), dismissed: cleanIds(raw.dismissed), accepted: cleanIds(raw.accepted),
+      createdBy: currentAccount().email ?? '', veoSlug, camera,
+    }));
+    putAll(new Set());
+    result = 'created';
+  } else {
+    if(!existing.get('camera') && (camera.cal || camera.attack)){ ops.push(b => b.update(ref, {camera})); result = 'merged'; }
+    if(!copy){
+      const have = new Set<string>();
+      for(const name of ['events', 'marks', 'maps']) (await getDocs(collection(ref, name))).docs.forEach(x => have.add(x.id));
+      const before = ops.length;
+      putAll(have);
+      if(ops.length > before) result = 'merged';
+    }
+  }
+  for(let i = 0; i < ops.length; i += 450){
+    const b = writeBatch(d);
+    ops.slice(i, i + 450).forEach(op => op(b));
+    await b.commit();
+  }
+  return result;
+}
+
+/* ---------------------------------------------------------------
+   THE CLUB'S MATCHES
+---------------------------------------------------------------- */
+
+export interface MatchSummary { id: string; team: string; opp: string; createdAt: number; updatedAt: number; createdBy: string; veoSlug: string }
+
+/** The club's matches, newest first, as they change. By createdAt, which
+    every match has (updatedAt came later). */
+export function watchMatches(onList: (list: MatchSummary[]) => void, onError: (code: string) => void): () => void {
+  let off: Unsubscribe | null = null, done = false;
+  firestore().then(d => {
+    if(done) return;
+    off = onSnapshot(query(collection(d, 'matches'), orderBy('createdAt', 'desc'), limit(200)), s => {
+      const str = (v: unknown, n: number) => typeof v === 'string' ? v.slice(0, n) : '';
+      onList(s.docs.map(x => {
+        const createdAt = Number(x.get('createdAt')) || 0;
+        return {id: x.id, team: str(x.get('team'), 80), opp: str(x.get('opp'), 80), createdAt,
+          updatedAt: Number(x.get('updatedAt')) || createdAt, createdBy: str(x.get('createdBy'), 120), veoSlug: str(x.get('veoSlug'), 120)};
+      }));
+    }, e => onError((e as {code?: string}).code || 'error'));
+  }).catch(e => onError((e as {code?: string})?.code || 'error'));
+  return () => { done = true; off?.(); };
+}
+
 /* ---------------------------------------------------------------
    STATUS
 ---------------------------------------------------------------- */
@@ -442,9 +543,21 @@ let status: Status = 'off';
 const meta = new Map<string, SnapshotMetadata>();
 let reachedServer = false;
 
+/* Which parts of the match the server has answered for since joining. */
+const fromServer = new Set<string>();
+const PARTS = ['match', 'events', 'marks', 'maps', 'mapItems'];
+
+/** The whole match is here: every part has come from the server at least
+    once. Until then `state` holds what's cached, which (with the
+    extension's memory cache, on joining) can be only this device's own
+    pending writes. Rules that write from the match (the suggestions, the
+    halves) must wait, or they rewrite it from a fraction of it. Always
+    true when not sharing. */
+export const matchLoaded = () => !matchId || PARTS.every(p => fromServer.has(p));
+
 function track(name: string, m: SnapshotMetadata){
   meta.set(name, m);
-  if(!m.fromCache) reachedServer = true;
+  if(!m.fromCache){ reachedServer = true; fromServer.add(name); }
   if(status === 'error') return;
   const all = [...meta.values()];
   setStatus(all.some(x => x.fromCache) ? (reachedServer ? 'offline' : 'connecting')
@@ -455,7 +568,7 @@ function onListenError(e: Error){ setStatus('error', (e as {code?: string}).code
 
 /* In the session's state, so every window of it shows the share bar. */
 function setStatus(s: Status, code?: string){
-  if(s === 'off' || s === 'connecting'){ meta.clear(); reachedServer = false; }
+  if(s === 'off' || s === 'connecting'){ meta.clear(); reachedServer = false; fromServer.clear(); }
   status = s;
   const next = {code: matchId, status: s, error: code || ''};
   if(JSON.stringify(next) === JSON.stringify(state.share)) return;
@@ -466,10 +579,10 @@ function setStatus(s: Status, code?: string){
 export const SHARE_LABELS: Record<Status, [string, string]> = {
   off: ['', ''],
   connecting: ['Connecting…', 'wait'],
-  live: ['Shared · live', 'ok'],
-  saving: ['Shared · sending…', 'wait'],
-  offline: ['Offline · tags will send when the signal is back', 'wait'],
-  error: ['Sharing problem', 'bad'],
+  live: ['Saved · live', 'ok'],
+  saving: ['Saving…', 'wait'],
+  offline: ['Offline · tags will save when the signal is back', 'wait'],
+  error: ['Saving problem', 'bad'],
 };
 
 export function flashShareMsg(text: string, isError?: boolean){

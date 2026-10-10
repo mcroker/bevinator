@@ -2,7 +2,7 @@
    people's devices (shared matches). They end up in innerHTML and SVG, so
    each field is checked and anything odd is dropped or defaulted. */
 
-import type { MapItem, MarkerShape, PitchMap, TagEvent, TrackMark } from './types';
+import type { CameraSetup, MapItem, MarkerShape, PitchMap, TagEvent, TrackMark } from './types';
 import { LEGACY, def, isEventType, kickOutcomeKey } from './catalogue';
 import { validId } from './ids';
 
@@ -159,6 +159,18 @@ export function cleanMap(raw: unknown, id?: string): PitchMap | null {
     inDeck: raw.inDeck !== false,
     items,
   };
+}
+
+export function cleanCamera(v: unknown): CameraSetup {
+  if(!isObj(v)) return {};
+  const out: CameraSetup = {};
+  const c = v.cal;
+  if(isObj(c)){
+    const halfX = num(c.halfX, -1e4, 1e4), halfZ = num(c.halfZ, -1e4, 1e4), angle = num(c.angle, -1, 1), perMetre = num(c.perMetre, 0, 1e4);
+    if(halfX !== null && halfZ !== null && angle !== null && perMetre) out.cal = {halfX, halfZ, angle, perMetre};
+  }
+  if(v.attack === 'left' || v.attack === 'right') out.attack = v.attack;
+  return out;
 }
 
 export function cleanSquad(v: unknown): {num: number; name: string}[] {

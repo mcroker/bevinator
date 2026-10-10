@@ -14,11 +14,15 @@ import { fmtClock } from '../clock';
 import { say } from '../flash';
 import { setTeams, setHalf, fixTagMode } from '../tagging';
 import { reviewPlayback } from '../review';
-import { suggestFromTrack } from '../infer';
+import { suggestFromTrack, suggestLog } from '../infer';
 import { markZone, setExternalMarks } from '../track';
 import { measureClick } from '../measure';
-import { isSharing, joinSharing, patchEvent, putMark, sharedMatchExists, stopSharing } from '../sync/sync';
-import type { StorageAdapter } from '../persistence';
+import { flashShareMsg, isSharing, joinSharing, matchLoaded, patchEvent, putMark, startSharing, stopSharing, uploadSaved } from '../sync/sync';
+import { cleanCamera } from '../sanitize';
+import { savedMatchId, type StorageAdapter } from '../persistence';
+import { auth, memoryAuth } from '../sync/firebase';
+import { currentAccount, setSignIn, signIn, signInWithIdToken, signOut, subscribeAccount, watchAccount } from '../sync/account';
+import { signOut as firebaseSignOut } from 'firebase/auth';
 import type { TimeSource, TrackMark } from '../types';
 import { disconnect, onCommand, postVideo } from '../session/link';
 import { hubBus } from '../session/bus';
@@ -32,6 +36,85 @@ import {
   answerTag, askSuggestion, askVeo, chooseInAsk, skipAsk, decideVeoNow, halfNow, measureControls, passKey,
   pressMeasure, videoOverlay, watchWhistles,
 } from './passes';
+
+/* ---- the club: Google sign-in, and every recording saved ----
+   The login is in memory only (memoryAuth), so on each load the
+   background worker gets a fresh Google token silently; the panel's
+   Sign in asks interactively (background.ts). */
+
+memoryAuth();
+// Earlier builds cached shared matches in Veo's storage: take it away.
+// The name is our project's, so nothing of Veo's is touched.
+try{ indexedDB.deleteDatabase('firestore/[DEFAULT]/livetag-4fe27/main'); }catch(e){}
+const askToken = async (interactive: boolean) => {
+  const r = await chrome.runtime.sendMessage({signIn: true, interactive});
+  if(!r?.idToken) throw new Error(r?.error || 'no token');
+  await signInWithIdToken(r.idToken);
+};
+setSignIn(() => askToken(true), async () => {
+  stopSharing();
+  await chrome.runtime.sendMessage({signOut: true}).catch(() => {});
+  await firebaseSignOut(auth());
+});
+watchAccount();
+// Silent: no Google session in this browser, or another account, leaves the button.
+askToken(false).catch(e => console.info('Live Tag: no silent sign-in:', (e as Error)?.message ?? e));
+
+/* Who is signed in, for the panel in any window (state.account), and on
+   signing in, the recording on show goes to the club. */
+function mirrorAccount(){
+  const a = currentAccount();
+  const next = {status: a.status, email: a.email ?? '', error: a.error ?? ''};
+  if(JSON.stringify(next) === JSON.stringify(state.account)) return;
+  state.account = next;
+  changed();
+}
+subscribeAccount(() => { mirrorAccount(); saveToClub(); uploadSaves(); });
+
+/* Every recording saved in this browser, to the club, once each: the
+   extension's storage belongs to its id, and a new id (a fixed one for
+   every coach) starts empty. With each, its calibration and H1 attack
+   (stored beside it by older builds). Marked done per recording
+   (livetag-uploaded:<slug>). */
+let uploading = false;
+async function uploadSaves(){
+  if(uploading || currentAccount().status !== 'in') return;
+  uploading = true;
+  try{
+    const all = await chrome.storage.local.get(null);
+    let n = 0;
+    for(const [key, json] of Object.entries(all)){
+      if(!key.startsWith('livetag:') || typeof json !== 'string') continue;
+      const slug = key.slice('livetag:'.length);
+      if(all['livetag-uploaded:'+slug]) continue;
+      let raw: Record<string, unknown>;
+      try{ raw = JSON.parse(json); }catch(e){ continue; }
+      if(!raw || typeof raw !== 'object') continue;
+      const id = sharedIdFor(slug);
+      const camera = cleanCamera({cal: all['livetag-cal:'+slug], attack: all['livetag-attack:'+slug]});
+      // The recording on show is saveToClub's, racing it here would make
+      // two matches of one; it's done on a later page.
+      if(current?.slug === slug) continue;
+      const r = await uploadSaved(id, raw, slug, camera, raw.matchId === id);
+      if(r !== 'same') n++;
+      await chrome.storage.local.set({['livetag-uploaded:'+slug]: Date.now()});
+    }
+    if(n) flashShareMsg(n === 1 ? 'A recording saved here is now on the club' : n+' recordings saved here are now on the club');
+  }catch(e){ console.warn('Live Tag: uploading saved recordings stopped:', (e as {code?: string})?.code ?? e); }
+  finally{ uploading = false; }
+}
+
+/* One club match per recording (veo-<slug>), so everyone tagging it lands
+   on the same one. This device's save goes up with it, unless it's only a
+   copy of that match (savedMatchId): a copy's tags are there already, and
+   sending them again would bring back any removed since. */
+function saveToClub(){
+  const entry = current;
+  if(!entry || isSharing() || currentAccount().status !== 'in') return;
+  const id = sharedIdFor(entry.slug);
+  if(savedMatchId() === id) joinSharing(id);
+  else startSharing(id, entry.slug);
+}
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap';
 
@@ -150,7 +233,6 @@ async function mount(slug: string){
   await startApp({
     timeSource: veoTime,
     storage: storageFor(slug),
-    shareId: () => sharedIdFor(slug),
     session: {bus: hub, role: 'host'},
   });
   if(current !== entry) return; // navigated away while it was loading
@@ -168,10 +250,9 @@ async function mount(slug: string){
     control: () => { chrome.runtime.sendMessage({open: slug, kind: 'control'}).catch(() => {}); },
   });
 
-  // Someone already shares this recording: follow it.
-  sharedMatchExists(sharedIdFor(slug)).then(yes => {
-    if(yes && current === entry) joinSharing(sharedIdFor(slug));
-  });
+  // startApp reset the session: who's signed in, then this recording to the club.
+  mirrorAccount();
+  saveToClub();
 
   if(!state.team && !state.opp){
     const teams = matchTeams();
@@ -207,6 +288,8 @@ async function mount(slug: string){
   };
 
   /* What the windows ask of the video. */
+  onCommand('signIn', () => signIn());
+  onCommand('signOut', () => signOut());
   onCommand('seek', (s: number) => veoTime.seek(Number(s) || 0));
   onCommand('play', () => veoTime.play!());
   onCommand('pause', () => veoTime.pause!());
@@ -252,8 +335,12 @@ async function mount(slug: string){
 
   /* Suggestions (infer.ts) are made as Track and Veo's markers come in,
      not only from Review's button: re-run whenever what they read from
-     changes. Not before Veo's markers have had time to appear, or the
-     suggestions from them would be taken out and made again. */
+     changes. Not before Veo's markers have been read (or a minute has
+     gone by, for a recording without any): until then every rule that
+     reads them (Veo's set pieces and scores, turnovers, a penalty's
+     option, the goal kicks' time) would work from too little, and on a
+     club match that reaches everyone. Veo can take a while to draw them,
+     longer in a background tab. */
   let suggestSig = '', veoSettled = false, markerSig = '';
   const autoSuggest = () => {
     if(!veoSettled) return;
@@ -264,9 +351,20 @@ async function mount(slug: string){
       state.events.map(e => e.id+e.type+e.half+(e.outcome ?? '')+(e.videoTime ?? '')+JSON.stringify(e.attrs ?? '')+JSON.stringify(e.auto ?? '')).join('|');
     if(sig === suggestSig) return;
     suggestSig = sig;
-    if(suggestFromTrack()) changed();
+    // Not on a club match still loading: they'd remake it from a fraction.
+    if(!matchLoaded()){ suggestSig = ''; return; }
+    // A rule and the synced match disagreeing would rewrite without end
+    // (once, over key order, freezing the tab): give up for the second.
+    const now = Date.now();
+    if(now - burstAt > 1000){ burstAt = now; burst = 0; }
+    if(burst > 20){ suggestSig = ''; return; } // the next change runs them again
+    const n = suggestFromTrack();
+    if(!n) return;
+    if(++burst === 21) console.warn('Live Tag: suggestions keep changing; paused for a second. Last run:\n'+suggestLog.slice(0, 12).join('\n'));
+    changed();
   };
-  const settleTimer = setTimeout(() => { veoSettled = true; autoSuggest(); }, 6000);
+  let burstAt = 0, burst = 0;
+  const settleTimer = setTimeout(() => { veoSettled = true; autoSuggest(); }, 60_000);
 
   /* Veo's set pieces and scores count straight away, provisionally; in
      Track each is accepted (✓, Enter) or dismissed (✕, gone for good). */
@@ -297,7 +395,8 @@ async function mount(slug: string){
     if(state.view === 'review') reviewPlayback(v.currentTime, !v.paused);
     const starts = halfStarts();
     if(!halvesKnown(starts)) return;
-    let dirty = rehalveEvents(starts);
+    // As the suggestions: not from a club match that's still loading.
+    let dirty = matchLoaded() && rehalveEvents(starts);
     // On Stats the half buttons pick what to show, so playback leaves them be.
     const h = halfOf(v.currentTime, starts);
     if(state.currentHalf !== 'all' && state.view !== 'stats' && h !== state.currentHalf){ setHalf(h, true); dirty = true; }

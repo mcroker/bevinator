@@ -16,6 +16,11 @@ import { findVideo, isStandardView, type CameraData } from './veo';
 import { say as sayIn } from '../flash';
 import type { CamState } from '../session/video';
 import { KEY, keyFor } from '../keys';
+import { state } from '../state';
+import { changed, subscribe } from '../store';
+import { pushCamera } from '../sync/sync';
+import { cleanCamera } from '../sanitize';
+import type { CameraSetup } from '../types';
 
 type Mode = 'off' | 'place' | 'calHalf' | 'calHalf2' | 'cal22' | 'track';
 
@@ -234,9 +239,11 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     if(overlay || controls || ask){ const loop = () => { raf = requestAnimationFrame(loop); layout(); }; raf = requestAnimationFrame(loop); }
     else layout();
   }
+  /* The calibration and which end we attack depend on the camera, so they
+     go with the recording: on the match (state.camera), shared with
+     everyone tagging it. Older builds kept them in this browser's
+     extension storage, under these keys: moved onto the match below. */
   const calKey = 'livetag-cal:' + slug;
-  // Which end we attack depends on the camera, like the calibration, so it
-  // is kept beside it rather than in the match file.
   const attackKey = 'livetag-attack:' + slug;
   let cal: Calibration | null = null;
   let firstHalfLeft: boolean | null = null;
@@ -265,15 +272,33 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   const calibration = () => cal || defaultCalibration(data);
   const calibrating = () => mode === 'calHalf' || mode === 'calHalf2' || mode === 'cal22';
 
-  chrome.storage.local.get(calKey).then(r => {
-    const c = r[calKey] as Partial<Calibration> | undefined;
-    const n = (k: keyof Calibration) => isFinite(Number(c?.[k])) ? Number(c?.[k]) : 0;
-    if(c && isFinite(Number(c.halfX)) && Number(c.perMetre) > 0) cal = {halfX: n('halfX'), halfZ: n('halfZ'), angle: n('angle'), perMetre: Number(c.perMetre)};
+  const fromMatch = () => {
+    cal = state.camera.cal ? {...state.camera.cal} : null;
+    firstHalfLeft = state.camera.attack ? state.camera.attack === 'left' : null;
+  };
+  const setCamera = (patch: CameraSetup) => {
+    state.camera = {...state.camera, ...patch};
+    pushCamera();
+    changed();
+  };
+  fromMatch();
+  // From an older build's storage, where the match has none of its own.
+  chrome.storage.local.get([calKey, attackKey]).then(r => {
+    const old = cleanCamera({cal: r[calKey], attack: r[attackKey]});
+    const patch: CameraSetup = {};
+    if(old.cal && !state.camera.cal) patch.cal = old.cal;
+    if(old.attack && !state.camera.attack) patch.attack = old.attack;
+    if(patch.cal || patch.attack) setCamera(patch);
+    fromMatch();
     paint();
-  });
-  chrome.storage.local.get(attackKey).then(r => {
-    const a = r[attackKey];
-    if(a === 'left' || a === 'right') firstHalfLeft = a === 'left';
+  }).catch(() => {});
+  // Someone else calibrated, or the club's match arrived.
+  let cameraSig = JSON.stringify(state.camera);
+  const offCamera = subscribe(() => {
+    const sig = JSON.stringify(state.camera);
+    if(sig === cameraSig) return;
+    cameraSig = sig;
+    fromMatch();
     paint();
   });
 
@@ -490,7 +515,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
       if(!c){ say('That is too close to halfway. Click on a 22.'); return; }
       cal = c;
       calPts.push(g1);
-      chrome.storage.local.set({[calKey]: c});
+      setCamera({cal: c});
       mode = resumeMode;
       lines = true;
       say('Calibrated. Check the drawn lines sit on the painted ones.');
@@ -606,13 +631,14 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     },
     toggleAttack(){
       firstHalfLeft = !firstHalfLeft;
-      chrome.storage.local.set({[attackKey]: firstHalfLeft ? 'left' : 'right'});
+      setCamera({attack: firstHalfLeft ? 'left' : 'right'});
       say('In the first half we attack towards the camera\'s '+(firstHalfLeft ? 'left' : 'right')+'; the second half swaps.');
       paint();
     },
     status: () => ({calibrated: !!cal, attack: firstHalfLeft === null ? null : firstHalfLeft ? 'left' : 'right',
       place: mode === 'place', lines, calibrating: calibrating()}),
     destroy(){
+      offCamera();
       cancelAnimationFrame(raf);
       clearInterval(timer);
       window.removeEventListener('resize', layout);

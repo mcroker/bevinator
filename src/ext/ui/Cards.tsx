@@ -9,7 +9,8 @@ import type { TagEvent } from '../../types';
 import { changed } from '../../store';
 import { useStore, useVideo } from '../../ui/hooks';
 import { Info, Msg, Toggle } from '../../ui/common';
-import { NameInputs, Scorebar, ShareBar } from '../../ui/Top';
+import { NameInputs, Scorebar } from '../../ui/Top';
+import { ClubBar } from './Club';
 import { command } from '../../session/link';
 import { getVideo, halvesKnown, videoNow } from '../../session/video';
 import { fmtClock } from '../../clock';
@@ -86,7 +87,7 @@ export function SetupCard(){
         <input type="checkbox" checked={state.playerTypes.includes(c.type)} onChange={e => setPlayerType(c.type, e.target.checked)}/> {c.name}</label>)}</div>
     </div>
     <Scorebar/>
-    <ShareBar><Info left tip="Sharing lets others tag this recording at the same time. Anyone who opens it with Live Tag joins automatically."/></ShareBar>
+    <ClubBar/>
   </div>;
 }
 

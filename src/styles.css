@@ -121,6 +121,18 @@ header{
   font-family:'Barlow'; font-size:13px; padding:6px 9px; border-radius:6px; width:190px; max-width:100%;
 }
 .sharebar b{color:var(--text); font-family:'Barlow Condensed'; font-size:14px; letter-spacing:.03em; user-select:all;}
+.account-chip{display:flex; align-items:center; gap:8px; margin-left:auto;}
+
+/* Signed out, or not on the club's list (ui/SignIn.tsx) */
+.signin{max-width:420px; margin:12vh auto 0; padding:22px; color:var(--muted); font-size:14px;}
+.signin h1{margin:0 0 12px; font-family:'Barlow Condensed'; color:var(--text); letter-spacing:.04em;}
+.signin b{color:var(--text);}
+.signin button{
+  background:var(--amber); color:var(--ink); border:none; font-family:'Barlow'; font-weight:700;
+  font-size:14px; padding:9px 16px; border-radius:6px; cursor:pointer; margin:4px 8px 0 0;
+}
+.signin button.ghost{background:transparent; border:1px solid var(--amber); color:var(--amber);}
+.signin-error{color:var(--negative);}
 .share-dot::before{content:'●'; margin-right:6px;}
 .share-dot.ok{color:var(--positive);}
 .share-dot.wait{color:var(--amber);}
@@ -560,3 +572,23 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 /* The video's time, in a timed list: kept in the middle with Follow video. */
 .time-now{position:absolute; left:0; right:0; height:0; border-top:2px solid var(--amber); pointer-events:none; z-index:2;}
 .time-now::before{content:''; position:absolute; left:0; top:-5px; border:4px solid transparent; border-left:6px solid var(--amber);}
+
+/* The club's matches (ui/Matches.tsx) */
+.matches{max-width:720px; margin:0 auto;}
+.matches-head{display:flex; align-items:center; gap:12px; margin:8px 0 14px;}
+.matches-head h1{margin:0; font-family:'Barlow Condensed'; color:var(--text); letter-spacing:.04em;}
+.matches-actions{display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; font-size:12.5px;}
+.matches button, .matches .ghost-btn{
+  background:var(--amber); color:var(--ink); border:none; font-family:'Barlow'; font-weight:700;
+  font-size:12.5px; padding:7px 14px; border-radius:6px; cursor:pointer;
+}
+.matches button.ghost, .matches .ghost-btn{background:transparent; border:1px solid var(--amber); color:var(--amber);}
+.match-list{list-style:none; margin:0; padding:0;}
+.match-list li + li{border-top:1px solid var(--line);}
+.matches .match-list button{
+  display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; width:100%; text-align:left;
+  background:transparent; color:var(--text); font-weight:400; padding:10px 4px; border-radius:0;
+}
+.matches .match-list button:hover{background:var(--ink);}
+.match-veo{font-size:11px; color:var(--amber); border:1px solid var(--amber); border-radius:4px; padding:0 5px;}
+.match-when{color:var(--muted); font-size:12px; margin-left:auto;}

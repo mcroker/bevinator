@@ -140,6 +140,16 @@ export interface Snapshot {
   dismissed?: string[];
   accepted?: string[];
   playerTypes?: string[];
+  camera?: CameraSetup;
+}
+
+/** The recording's camera, set in the extension: the calibration that
+    places clicks on the pitch (projection.ts) and which end we attack in
+    the first half, camera-relative. On the match, so everyone tagging the
+    recording shares it. */
+export interface CameraSetup {
+  cal?: {halfX: number; halfZ: number; angle: number; perMetre: number};
+  attack?: 'left' | 'right';
 }
 
 /** Pass 6: a shirt number on the day, and the name to show for it. */

@@ -1,16 +1,13 @@
-/* The top of the app: names and half, the resume prompt, sharing, the
+/* The top of the app: names and half, the resume prompt, the
    score, the time bar; the tabs; and the undo bar at the bottom. */
 
 import { useState } from 'react';
 import { state, TABS, type Tab } from '../state';
 import type { Half, HalfNum } from '../types';
 import { useEnv, useStore, useTick, useVideo } from './hooks';
-import { Info, Msg, SharedInput, Toggle } from './common';
+import { Info, SharedInput, Toggle } from './common';
 import { setHalf, setTab, setTagMode, setTeams, undoLast, undoState } from '../tagging';
 import { discardSaved, resumeSaved } from '../persistence';
-import { SHARE_LABELS, flashShareMsg } from '../sync/sync';
-import { command } from '../session/link';
-import { validId } from '../ids';
 import { computeStats } from '../stats';
 import { clockLabel, currentSeconds, resetClock, setClockFrom, toggleClock } from '../clock';
 import { contextAt, toggleBall } from '../track';
@@ -71,44 +68,6 @@ export function ResumeNote(){
       <button onClick={resumeSaved}>Resume</button>
       <button className="ghost" onClick={discardSaved}>Start fresh</button>
     </span>
-  </div>;
-}
-
-/* Firestore is the host window's: the buttons in any window run there. */
-export function ShareBar({children}: {children?: React.ReactNode}){
-  useStore();
-  const [code, setCode] = useState('');
-  const sh = state.share;
-  const [label, cls] = SHARE_LABELS[sh.status];
-  const join = () => {
-    const c = validId(code.trim());
-    if(!c){ flashShareMsg('Type the match code you were given', true); return; }
-    if(state.events.length && !confirm('Joining replaces what is tagged on this device with the shared match. Carry on?')) return;
-    setCode('');
-    command('joinShared', c);
-  };
-  const stop = () => {
-    if(!confirm('Stop following the shared match? What is tagged stays on this device, but new tags won\'t be shared.')) return;
-    command('stopSharing');
-  };
-  const copy = () => {
-    if(!sh.code) return;
-    navigator.clipboard.writeText(sh.code).then(() => flashShareMsg('Code copied')).catch(() => flashShareMsg('Code: '+sh.code));
-  };
-  return <div className={'sharebar'+(sh.code || sh.status === 'connecting' ? ' on' : '')} id="shareBar">
-    <span className="share-off">
-      <button onClick={() => command('shareLive')} title="Let other people tag this match at the same time, each on their own device">Share live</button>
-      <input className="share-join" placeholder="Match code" autoComplete="off" spellCheck={false} value={code} onChange={e => setCode(e.target.value)}/>
-      <button className="ghost share-join" onClick={join}>Join</button>
-    </span>
-    <span className="share-on">
-      <span className={'share-dot '+cls}>{label + (sh.status === 'error' && sh.error ? ' ('+sh.error+')' : '')}</span>
-      <span className="share-code">Code <b>{sh.code ?? ''}</b></span>
-      <button className="ghost share-code" onClick={copy}>Copy</button>
-      <button className="ghost" onClick={stop} title="Stop following the shared match. What is tagged stays on this device.">Stop</button>
-    </span>
-    <Msg k="share"/>
-    {children}
   </div>;
 }
 

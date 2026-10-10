@@ -1,5 +1,5 @@
 import type { UndoEntry } from './undo';
-import type { EventType, Half, Observations, PitchMap, Player, TagEvent, TagMode, TimedList, TrackMark, Workflow } from './types';
+import type { CameraSetup, EventType, Half, Observations, PitchMap, Player, TagEvent, TagMode, TimedList, TrackMark, Workflow } from './types';
 import { MAP_COLOURS } from './maps/tools';
 import { EVENT_TYPES, def } from './catalogue';
 
@@ -42,6 +42,7 @@ function initialState(){ return {
   dismissed: [] as string[],
   // Veo's markers accepted in Track (ids 'veo-…'; shared). Dismissed ones go in `dismissed`.
   accepted: [] as string[],
+  camera: {} as CameraSetup,     // the extension's calibration and H1 attack (shared)
   squad: [] as Player[],          // pass 6: numbers and names for this match (shared)
   // Pass 6 asks who for these; a new match ticks the catalogue's players: 'on'.
   playerTypes: EVENT_TYPES.filter(t => def(t).players === 'on') as string[],
@@ -84,6 +85,9 @@ function initialState(){ return {
   allTags: false,
   // A shared match, as this person's Veo tab or main window follows it.
   share: {code: null as string | null, status: 'off' as ShareStatus, error: ''},
+  // Who the host window is signed in as (the extension's Veo tab), for its
+  // other windows: sync/account.ts is per window.
+  account: {status: 'loading', email: '', error: ''} as {status: AccountStatus; email: string; error: string},
   msg: {} as Partial<Record<MsgKey, Msg>>,
 
   /* ---- window ---- */
@@ -109,6 +113,7 @@ export const TABS: [Tab, string][] = [
   ['review', 'Review'], ['maps', 'Maps'], ['stats', 'Stats & Export'],
 ];
 
+export type AccountStatus = 'loading' | 'out' | 'checking' | 'in' | 'notMember' | 'error';
 export type ShareStatus = 'off' | 'connecting' | 'live' | 'saving' | 'offline' | 'error';
 
 export const state = initialState();

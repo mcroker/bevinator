@@ -6,7 +6,8 @@ import { resetState, state } from './state';
 import { changed } from './store';
 import type { TimeSource } from './types';
 import { setTimeSource } from './clock';
-import { localStorageAdapter, offerResume, setStorage, type StorageAdapter } from './persistence';
+import { applySnapshot, localStorageAdapter, offerResume, resumeSaved, setStorage, type StorageAdapter } from './persistence';
+import { toggleClock } from './clock';
 import { keepTagMode } from './tagging';
 import { defaultMaps } from './maps/tools';
 import { refreshObservationsIfUntouched } from './observations';
@@ -18,8 +19,6 @@ import type { Bus } from './session/bus';
 export interface StartOptions {
   timeSource?: TimeSource;
   storage?: StorageAdapter;
-  /** The id a newly shared match gets (the Veo extension uses the recording). */
-  shareId?: () => string;
   /** Told when this device starts or stops following a shared match. */
   onShareChange?: (id: string | null) => void;
   /** This person's other windows on the match, and this one's part. A
@@ -34,9 +33,23 @@ export interface StartOptions {
    there (ui/Top.tsx ShareBar). */
 function shareCommands(opts: StartOptions){
   const told = () => opts.onShareChange?.(sharedCode());
-  onCommand('shareLive', () => { startSharing((opts.shareId ?? newId)()).then(told); });
   onCommand('joinShared', (code: string) => { joinSharing(code).then(r => { if(r === 'joined') told(); }); });
   onCommand('stopSharing', () => { stopSharing(); told(); changed(); });
+  /* The web build's club matches (ui/Matches.tsx). */
+  onCommand('newMatch', () => {
+    if(state.clockRunning) toggleClock();
+    applySnapshot({events: []});
+    state.resumeText = null;
+    state.storageArmed = true;
+    startSharing(newId()).then(told);
+  });
+  // The match this device had before club saving, now one of the club's.
+  onCommand('uploadLocal', () => { resumeSaved(); startSharing(newId()).then(told); });
+  // What this window holds (a match file just opened), as a new club match.
+  onCommand('uploadCurrent', () => { state.resumeText = null; state.storageArmed = true; startSharing(newId()).then(told); });
+  // Back to the list. The autosave keeps the match as it was left (with
+  // its id), rather than following whatever is shown next.
+  onCommand('leaveMatch', () => { stopSharing(); state.storageArmed = false; told(); changed(); });
 }
 
 /** Start from a blank match: then the host's (a window joining the

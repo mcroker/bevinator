@@ -2,12 +2,12 @@ import { oppName, state, teamName } from './state';
 import { changed, subscribe } from './store';
 import { FILE_FORMAT, FILE_FORMATS_ACCEPTED, FILE_VERSION, STORAGE_KEY } from './constants';
 import type { PitchMap, Snapshot, TagEvent, TrackMark } from './types';
-import { cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanSquad, cleanTypes } from './sanitize';
+import { cleanCamera, cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanSquad, cleanTypes } from './sanitize';
 import { validId } from './ids';
 import { toggleClock } from './clock';
 import { keepTagMode, setHalf } from './tagging';
 import { defaultMaps } from './maps/tools';
-import { isSharing } from './sync/sync';
+import { isSharing, sharedCode } from './sync/sync';
 import { isHost, publish, syncAll } from './session/link';
 import { flash } from './flash';
 
@@ -37,7 +37,8 @@ export function snapshot(): Snapshot {
     squad: state.squad,
     dismissed: state.dismissed,
     accepted: state.accepted,
-    playerTypes: state.playerTypes
+    playerTypes: state.playerTypes,
+    camera: state.camera,
   };
 }
 
@@ -77,6 +78,7 @@ export function applySnapshot(st: Partial<Snapshot>){
     : {defence:[], attack:[], setpiece:[], kicking:[]};
   state.observationsTouched = !!st.observationsTouched;
   state.squad = cleanSquad(st.squad);
+  state.camera = cleanCamera(st.camera);
   state.dismissed = cleanIds(st.dismissed);
   state.accepted = cleanIds(st.accepted);
   const types = cleanTypes(st.playerTypes);
@@ -107,11 +109,12 @@ export function setStorage(s: StorageAdapter){ storage = s; }
 export function saveState(){
   if(!state.storageArmed || !isHost()) return;
   try{
-    storage.save(JSON.stringify(snapshot()));
+    // matchId: the club match it's a copy of, so it isn't offered for upload.
+    storage.save(JSON.stringify({...snapshot(), matchId: sharedCode()}));
   }catch(e){ /* private browsing or storage full — the tool still works, it just won't remember */ }
 }
 
-type SavedSnapshot = Partial<Snapshot> & { events: Snapshot['events'] };
+type SavedSnapshot = Partial<Snapshot> & { events: Snapshot['events']; matchId?: string | null };
 
 async function readSaved(): Promise<SavedSnapshot | null> {
   try{
@@ -138,12 +141,18 @@ export async function offerResume(){
     state.storageArmed = true;
     return;
   }
+  // A copy of a club match: it's in the club already, so nothing to ask.
+  // The save stays unarmed until a match is opened.
+  if(savedState.matchId) return;
   const when = new Date(savedState.savedAt || '');
   const stamp = isNaN(when.getTime()) ? 'earlier' : when.toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
   const who = (savedState.team || 'Team')+' v '+(savedState.opp || 'Opposition');
   state.resumeText = 'A tagged match is still here — '+who+', '+savedState.events.length+' event'+(savedState.events.length===1?'':'s')+', last saved '+stamp+'.';
   changed();
 }
+
+/** The club match the autosave was a copy of, if it was one. */
+export const savedMatchId = () => savedState?.matchId ?? null;
 
 export function resumeSaved(){
   if(savedState) applySnapshot(savedState);
@@ -192,7 +201,8 @@ export function openMatchFile(ev: Event){
   if(file) openMatchFileFrom(file, () => { input.value = ''; });
 }
 
-export function openMatchFileFrom(file: File, done: () => void = () => {}){
+/** `loaded`: after a good file has replaced the match (not on a bad one). */
+export function openMatchFileFrom(file: File, done: () => void = () => {}, loaded?: () => void){
   const input = {set value(_: string){ done(); }};
   const reader = new FileReader();
   reader.onload = () => {
@@ -215,6 +225,7 @@ export function openMatchFileFrom(file: File, done: () => void = () => {}){
     changed();
     flashFileMsg('Loaded '+st.events.length+' events ✓');
     input.value='';
+    loaded?.();
   };
   reader.readAsText(file);
 }

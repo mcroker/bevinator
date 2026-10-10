@@ -5,9 +5,9 @@
    receives through the sanitiser, as it would a file. */
 
 import { state } from '../state';
-import type { MapItem, Observations, Player, Snapshot, TagEvent, TrackMark, Workflow } from '../types';
+import type { CameraSetup, MapItem, Observations, Player, Snapshot, TagEvent, TrackMark, Workflow } from '../types';
 import {
-  cleanEvent, cleanGenInDeck, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanName, cleanSquad, cleanTypes,
+  cleanCamera, cleanEvent, cleanGenInDeck, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanName, cleanSquad, cleanTypes,
 } from '../sanitize';
 import { applySharedClock, type SharedClock } from '../clock';
 import { validId } from '../ids';
@@ -23,6 +23,7 @@ export interface MatchFields {
   workflow?: Workflow;
   genInDeck?: Record<string, boolean>;
   playerTypes?: string[];
+  camera?: CameraSetup;
 }
 
 export type Op =
@@ -120,6 +121,7 @@ export function applyMatchFields(f: MatchFields){
   if('team' in f) state.team = cleanName(f.team);
   if('opp' in f) state.opp = cleanName(f.opp);
   if('squad' in f) state.squad = cleanSquad(f.squad);
+  if('camera' in f) state.camera = cleanCamera(f.camera);
   if('dismissed' in f) state.dismissed = cleanIds(f.dismissed);
   if('accepted' in f) state.accepted = cleanIds(f.accepted);
   if('observationsTouched' in f) state.observationsTouched = !!f.observationsTouched;

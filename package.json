@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "deploy": "npm run build && ASDF_NODEJS_VERSION=22.22.0 firebase deploy --only hosting",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "build:ext": "tsc --noEmit && rm -rf dist-ext && vite build -c vite.ext.config.ts && vite build -c vite.ext-pages.config.ts",

@@ -310,6 +310,7 @@ function realEvents(): number {
     r.make(out);
     for(const w of out){
       if(state.dismissed.includes(w.id) || state.events.some(e => e.id === w.id)) continue;
+      logChange('real', w.id, null, w);
       state.events.push(w);
       putEvent(w);
       n++;
@@ -366,6 +367,21 @@ export function rejectSuggestion(e: TagEvent){
   patchEvent(e.id, {auto: null});
 }
 
+/* Whether two suggestions say the same, whatever order their keys are in:
+   one back from Firestore (or a file) has been through the sanitiser, which
+   builds its keys in its own order. Comparing the text as it stands made a
+   synced suggestion look changed on every snapshot, so it was written again
+   without end. */
+const canon = (v: unknown): unknown => Array.isArray(v) ? v.map(canon)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon((v as Record<string, unknown>)[k])])) : v;
+const same = (a: unknown, b: unknown) => JSON.stringify(canon(a ?? null)) === JSON.stringify(canon(b ?? null));
+
+/** What the last run of the rules changed, and from what: logged if they
+    keep changing things (ext/content.ts), to find the rule at fault. */
+export const suggestLog: string[] = [];
+const logChange = (what: string, id: string, from: unknown, to: unknown) =>
+  suggestLog.push(what+' '+id+': '+JSON.stringify(canon(from ?? null))+' → '+JSON.stringify(canon(to ?? null)));
+
 /** Bring the fill suggestions into line. A suggestion with no rule (the
     set-piece box's Later, an older build's) is left as it is. */
 function fillEvents(): number {
@@ -375,7 +391,8 @@ function fillEvents(): number {
     const r = FILL.find(x => x.applies(e));
     const g = r && !state.dismissed.includes(fillKey(r.id, e.id)) ? blanks(e, r.guess(e)) : null;
     const want = g && r ? {...g, rule: r.id} : null;
-    if(JSON.stringify(want) === JSON.stringify(e.auto ?? null)) continue;
+    if(same(want, e.auto)) continue;
+    logChange('fill', e.id, e.auto, want);
     if(want) e.auto = want; else delete e.auto;
     patchEvent(e.id, {auto: want});
     n++;
@@ -394,9 +411,16 @@ function makeEvents(): number {
     want.push(...out);
   }
   const ids = new Set(want.map(w => w.id));
+  /* With none of Veo's markers read (not drawn yet, or the tab hidden), a
+     suggestion made from them is unknown, not gone: removing it would take
+     it from everyone on the club's match. */
+  const veoKnown = state.external.some(isExternal);
+  const VEO_RULES = ['veo', 'knockOn'];
   let n = 0;
-  for(const e of state.events.filter(e => e.id.startsWith('auto-') && isSuggested(e) && !ids.has(e.id))){
+  for(const e of state.events.filter(e => e.id.startsWith('auto-') && isSuggested(e) && !ids.has(e.id)
+    && (veoKnown || !VEO_RULES.includes(e.auto?.rule ?? '')))){
     state.events = state.events.filter(x => x !== e);
+    logChange('remove', e.id, e.auto, null);
     deleteEvent(e.id);
     n++;
   }
@@ -405,7 +429,8 @@ function makeEvents(): number {
     const have = state.events.find(e => e.id === w.id);
     if(have){
       // Still a suggestion: it follows Track as it's corrected.
-      if(isSuggested(have) && (JSON.stringify(have.auto) !== JSON.stringify(w.auto) || have.videoTime !== w.videoTime || have.time !== w.time)){
+      if(isSuggested(have) && (!same(have.auto, w.auto) || have.videoTime !== w.videoTime || have.time !== w.time)){
+        logChange('follow', have.id, {auto: have.auto, videoTime: have.videoTime, time: have.time}, {auto: w.auto, videoTime: w.videoTime, time: w.time});
         Object.assign(have, {auto: w.auto, videoTime: w.videoTime, time: w.time, half: w.half});
         patchEvent(have.id, {auto: w.auto, videoTime: w.videoTime, time: w.time, half: w.half});
         n++;
@@ -414,6 +439,7 @@ function makeEvents(): number {
     }
     // A turnover suggested by an earlier build, under a random id.
     if(w.auto.from !== 'veo' && state.events.some(e => e.type === w.type && e.auto?.from === w.auto.from)) continue;
+    logChange('make', w.id, null, w.auto);
     state.events.push(w);
     putEvent(w);
     n++;
@@ -424,6 +450,7 @@ function makeEvents(): number {
 /** Run every rule over the match. Returns how many suggestions were made
     or changed. */
 export function suggestFromTrack(): number {
+  suggestLog.length = 0;
   // Fill rules read possession: none until Track has some.
   return (state.marks.some(m => m.kind === 'zone') ? fillEvents() : 0) + makeEvents() + realEvents();
 }

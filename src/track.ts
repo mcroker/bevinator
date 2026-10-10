@@ -612,7 +612,9 @@ export function markLabel(m: TrackMark): string {
       : m.reason === 'try' ? ' · '+side(other(m.to))
       : ' · '+side(m.to);
     const opt = m.option ? ' · '+(m.option === 'tap' ? 'tap' : (st.options?.find(o => o[0] === m.option)?.[1] ?? m.option).toLowerCase()) : '';
-    return st.name+who+opt;
+    // "Ball dead · penalty": the whistle, so it doesn't read as a second
+    // penalty next to the event it made.
+    return 'Ball dead · '+st.name.toLowerCase()+who+opt;
   }
   if(m.kind === 'ball' && m.how){
     return 'Ball live · '+(RESTARTS[m.how] ?? m.how)+(isExternal(m) ? ' (from Veo)' : '');

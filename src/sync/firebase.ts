@@ -1,17 +1,14 @@
-/* Firebase for shared matches. Nothing here runs until someone shares or
-   joins a match, so a device that never shares makes no network calls.
-   The SDK is bundled (static imports), keeping the build one offline file.
-   No Analytics: it would load gtag from Google's CDN. */
+/* Firebase: the club's matches, behind Google sign-in. Who may open them
+   is the `members` list (account.ts, firestore.rules). The SDK is bundled
+   (static imports). No Analytics: it would load gtag from Google's CDN. */
 
 import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, signInAnonymously } from 'firebase/auth';
+import { getAuth, inMemoryPersistence, initializeAuth, type Auth } from 'firebase/auth';
 import {
-  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, type Firestore,
+  initializeFirestore, memoryLocalCache, persistentLocalCache, persistentMultipleTabManager, type Firestore,
 } from 'firebase/firestore';
 
-/* Web config, not a secret: what protects the data is firestore.rules.
-   The key has no HTTP-referrer restriction because the offline file is
-   opened from file://, which sends no referrer. */
+/* Web config, not a secret: what protects the data is firestore.rules. */
 const CONFIG = {
   apiKey: 'AIzaSyC-w12VABG94-gV2s7LSD4MKt5JpP6JHEE',
   authDomain: 'livetag-4fe27.firebaseapp.com',
@@ -23,26 +20,34 @@ const CONFIG = {
 
 let app: FirebaseApp | null = null;
 let db: Firestore | null = null;
-let ready: Promise<Firestore> | null = null;
 
-/** Signed in (anonymously) and ready. The persistent cache keeps a shared
-    match readable, and queues tags, while the signal drops pitch-side. */
-export function firestore(): Promise<Firestore> {
-  if(!ready){
-    ready = (async () => {
-      app = app || initializeApp(CONFIG);
-      db = db || initializeFirestore(app, {
-        localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()}),
-        // An event tagged live has no videoTime key at all, but be safe.
-        ignoreUndefinedProperties: true,
-      });
-      const auth = getAuth(app);
-      await auth.authStateReady();
-      if(!auth.currentUser) await signInAnonymously(auth);
-      return db;
-    })();
-    // A failed sign-in (offline on first use) can be retried later.
-    ready.catch(() => { ready = null; });
-  }
-  return ready;
+const firebaseApp = () => app = app || initializeApp(CONFIG);
+
+let authInst: Auth | null = null;
+export const auth = (): Auth => authInst = authInst || getAuth(firebaseApp());
+
+/* The extension's Veo tab keeps the login and Firestore's cache in memory,
+   never in Veo's storage, where Veo's own scripts could read them. A
+   shared cache there would also tie Veo tabs together: only one of them
+   talks to the server, and an old or signed-out one strands the others'
+   writes. The extension's own autosave (chrome.storage) is the local copy. */
+let inMemory = false;
+/** Before anything else touches auth or Firestore. */
+export function memoryAuth(){
+  inMemory = true;
+  authInst = authInst || initializeAuth(firebaseApp(), {persistence: inMemoryPersistence});
+}
+
+/** Firestore, once someone is signed in. The persistent cache keeps a
+    match readable, and queues tags, while the signal drops pitch-side.
+    Signed out, it fails ('unauthenticated'): the match stays local. */
+export async function firestore(): Promise<Firestore> {
+  const a = auth();
+  await a.authStateReady();
+  if(!a.currentUser) throw Object.assign(new Error('Not signed in'), {code: 'unauthenticated'});
+  return db = db || initializeFirestore(firebaseApp(), {
+    localCache: inMemory ? memoryLocalCache() : persistentLocalCache({tabManager: persistentMultipleTabManager()}),
+    // An event tagged live has no videoTime key at all, but be safe.
+    ignoreUndefinedProperties: true,
+  });
 }
