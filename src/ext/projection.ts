@@ -69,42 +69,75 @@ export function contentRect(v: HTMLVideoElement){
 
 /* ---- Veo's ground → the pitch map ----
 
-   Across the pitch, Veo's touchlines sit on the painted ones, so a spot
-   keeps its fraction of the way between them. Along it, Veo's field length
-   doesn't match any rugby line, so a calibration says where halfway is and
-   how many Veo units make a metre of the map (halfway to a 22 is 28m on
-   the map, whatever the real pitch). Until calibrated, halfway is taken as
-   Veo's centre and the pitch as 70m wide.
+   Veo's field needn't sit square on the painted pitch: turned by a degree
+   or two, lines drawn along its axes cross the picture askew. So the
+   calibration finds halfway itself, from two clicks on it far apart (near
+   and far side), which gives its direction as well as where it is, and a
+   click on a 22 for the scale along the pitch (halfway to a 22 is 28m on
+   the map, whatever the real pitch). Across it, Veo's touchlines sit on
+   the painted ones, so a spot keeps its fraction of Veo's width, measured
+   along halfway from where it crosses Veo's centre line. Until calibrated,
+   halfway is Veo's centre, square to its axes, and the pitch 70m wide.
 
    Map units are portrait: x = 0 at the near touchline, y = 0 at the
    dead-ball line on the camera's left (Veo's −x end). */
 
-export interface Calibration { halfX: number; perMetre: number; }
+/** halfX, halfZ: a point on halfway (on Veo's centre line, z = 0). angle:
+    halfway's turn from Veo's z axis. Saves from before angles had neither
+    halfZ nor angle, which read as 0: Veo's axes. */
+export interface Calibration { halfX: number; halfZ: number; angle: number; perMetre: number; }
 
 export const HALF_TO_22 = 28;          // metres on the map
 const MAP_WIDTH_M = PITCH_W / 10;      // 70m
 const MAP_HALF_Y = PITCH_H / 2;
+// Halfway's two clicks closer than this give too rough a direction.
+const MIN_HALF_SPAN = 15;
+// A turn bigger than this means the clicks weren't both on halfway.
+const MAX_ANGLE = 0.25;
 
 export function defaultCalibration(d: CameraData): Calibration {
-  return {halfX: 0, perMetre: d.fieldWidth / MAP_WIDTH_M};
+  return {halfX: 0, halfZ: 0, angle: 0, perMetre: d.fieldWidth / MAP_WIDTH_M};
 }
 
-/** From a click on halfway and a click on either 22. */
-export function calibrationFrom(halfX: number, x22: number): Calibration | null {
-  const per = Math.abs(x22 - halfX) / HALF_TO_22;
-  return per > 0.2 ? {halfX, perMetre: per} : null;
+/** Halfway's line from two clicks on it, or why not. */
+export function halfwayFrom(a: Ground, b: Ground): Pick<Calibration, 'halfX' | 'halfZ' | 'angle'> | string {
+  let dx = b.x - a.x, dz = b.z - a.z;
+  const len = Math.hypot(dx, dz);
+  if(len < MIN_HALF_SPAN) return 'Too close to the first click. Click halfway on the other side of the pitch.';
+  if(dz < 0){ dx = -dx; dz = -dz; }
+  const angle = Math.atan2(dx, dz);
+  if(Math.abs(angle) > MAX_ANGLE) return 'That doesn\'t line up with the first click. Click on halfway again.';
+  // Where it crosses z = 0, so across keeps Veo's centre.
+  return {halfX: a.x - a.z * dx / dz, halfZ: 0, angle};
+}
+
+/** Halfway's line and a click on either 22. */
+export function calibrationFrom(half: Pick<Calibration, 'halfX' | 'halfZ' | 'angle'>, g22: Ground): Calibration | null {
+  const per = Math.abs(along(half, g22)) / HALF_TO_22;
+  return per > 0.2 ? {...half, perMetre: per} : null;
+}
+
+// Halfway's direction (t, near → far) and the pitch's length (n), in Veo's x, z.
+const axes = (c: Pick<Calibration, 'angle'>) => {
+  const s = Math.sin(c.angle), k = Math.cos(c.angle);
+  return {tx: s, tz: k, nx: k, nz: -s};
+};
+function along(c: Pick<Calibration, 'halfX' | 'halfZ' | 'angle'>, g: Ground){
+  const {nx, nz} = axes(c);
+  return (g.x - c.halfX) * nx + (g.z - c.halfZ) * nz;
 }
 
 export function groundToPitch(d: CameraData, cal: Calibration, g: Ground){
+  const {tx, tz} = axes(cal);
+  const across = (g.x - cal.halfX) * tx + (g.z - cal.halfZ) * tz;
   return {
-    x: (g.z / d.fieldWidth + .5) * PITCH_W,
-    y: MAP_HALF_Y + (g.x - cal.halfX) / cal.perMetre * 10,
+    x: (across / d.fieldWidth + .5) * PITCH_W,
+    y: MAP_HALF_Y + along(cal, g) / cal.perMetre * 10,
   };
 }
 
 export function pitchToGround(d: CameraData, cal: Calibration, p: {x: number; y: number}): Ground {
-  return {
-    x: cal.halfX + (p.y - MAP_HALF_Y) / 10 * cal.perMetre,
-    z: (p.x / PITCH_W - .5) * d.fieldWidth,
-  };
+  const {tx, tz, nx, nz} = axes(cal);
+  const a = (p.x / PITCH_W - .5) * d.fieldWidth, b = (p.y - MAP_HALF_Y) / 10 * cal.perMetre;
+  return {x: cal.halfX + a * tx + b * nx, z: cal.halfZ + a * tz + b * nz};
 }

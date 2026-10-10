@@ -18,9 +18,10 @@ import { CATALOGUE, def, liveAttrs, needsInfo, openQuestions } from './catalogue
 import { canSeek, currentTime, currentVideoSeconds, pauseVideo, playVideo, seekVideo } from './clock';
 import { patchEvent } from './sync/sync';
 import { acceptAll, acceptSuggestion, suggestFromTrack } from './infer';
-import { deadSpans } from './track';
+import { playFilter } from './play-filter';
 import { removeEvent, saveEdit } from './tagging';
 import { flash } from './flash';
+import { DIGITS, bind, runKey, type Binding } from './keys';
 
 export const LEAD = 3; // seconds of lead-in played before an event
 
@@ -56,7 +57,7 @@ function open(e: TagEvent | null, play: boolean){
   state.reviewId = e?.id ?? null;
   if(e) state.reviewNowId = e.id;
   scrollWanted = true;
-  if(e && play){ replay(e); if(state.reviewQueue) playVideo(); }
+  if(e && play){ replay(e); if(queueOn()) playVideo(); }
   changed();
 }
 
@@ -72,38 +73,26 @@ function neighbour(dir: 1 | -1, toReview = false): TagEvent | null {
 
 /* ---- following the video ---- */
 
-/** Pass 3: play the queue. Only events still wanting something are
-    listed; each plays from just before it and pauses just after, and
-    answering it plays the next. */
-export function setReviewQueue(on: boolean){
-  state.reviewQueue = on;
-  if(on){
-    state.reviewTodoOnly = true;
-    const first = openEvent() && needsInfo(openEvent()!) ? openEvent() : neighbour(1, true);
-    open(first, true);
-    if(first) playVideo();
-  }
-  changed();
+/* Pass 3 playing its queue (the video control's Queue): only events still
+   wanting something; each plays from just before it and pauses just after,
+   and answering it plays the next. */
+const queueOn = () => playFilter('review') === 'queue';
+
+/** Queue chosen: list only those to review, and play the first. */
+export function startReviewQueue(){
+  state.reviewTodoOnly = true;
+  const first = openEvent() && needsInfo(openEvent()!) ? openEvent() : neighbour(1, true);
+  open(first, true);
+  if(first) playVideo();
 }
 
 /** The Veo tab, on each time update while Review is the pass: the
-    queue's hold just after the open event, and the jump over dead ball.
-    Ball-in-play only: playing on into a dead-ball span jumps to the
-    restart. Seeking into the middle of one (an event at a stoppage)
-    doesn't, so it can still be watched. */
-let lastSeconds = -1;
+    queue's hold just after the open event. Live time and game time are
+    the playlist's (ext/play.ts). */
 export function reviewPlayback(seconds: number, playing: boolean){
-  const prev = lastSeconds;
-  lastSeconds = seconds;
-  if(!playing) return;
-  if(state.reviewQueue){
-    const e = openEvent();
-    if(e?.videoTime != null && seconds > e.videoTime + 2.5 && seconds - e.videoTime < 30){ pauseVideo(); return; }
-  }
-  if(state.reviewSkipDead && canSeek()){
-    const span = deadSpans('all').find(d => d.end !== null && prev < d.start && seconds >= d.start && seconds < d.end && seconds - prev < 2);
-    if(span) seekVideo(span.end!);
-  }
+  if(!playing || !queueOn()) return;
+  const e = openEvent();
+  if(e?.videoTime != null && seconds > e.videoTime + 2.5 && seconds - e.videoTime < 30) pauseVideo();
 }
 
 /* Scrolling the list by hand holds off the follow for a moment. */
@@ -113,9 +102,9 @@ export const followHeld = () => Date.now() < userScrollUntil;
 
 /** Each window showing Review, as the video moves. The event it has
     reached (allowing for the lead-in we seek to) is marked ▶. While it
-    plays, and with Follow video on, that event opens and is kept in the
-    middle of the list. Paused, nothing moves, so an event can be edited
-    in peace. */
+    plays, and with Follow video on, it is kept in the middle of the list,
+    and opens if it still wants something; a complete one stays closed.
+    Paused, nothing moves, so an event can be edited in peace. */
 export function followVideo(seconds: number, playing: boolean){
   let now: TagEvent | null = null;
   for(const e of ordered()) if(listed(e) && e.videoTime != null && e.videoTime <= seconds + LEAD + 0.2) now = e;
@@ -127,8 +116,8 @@ export function followVideo(seconds: number, playing: boolean){
     return;
   }
   state.reviewNowId = id;
-  if(follow && now && now.id !== state.reviewId){
-    state.reviewId = now.id;
+  if(follow && now){
+    state.reviewId = needsInfo(now) ? now.id : null;
     scrollWanted = true;
   }
   changed();
@@ -158,7 +147,7 @@ export function reviewOutcome(key: string, id?: string){
   // On the open event, move on to the next one needing review, unless the
   // outcome brought up a question of its own (why a lineout was lost). A
   // closed row is answered where it is, and the list stays put.
-  if(e.id === state.reviewId && !openQuestions(e).length) open(neighbour(1, true) ?? e, true);
+  if(e.id === state.reviewId && !openQuestions(e).length) open(neighbour(1, true), true);
   changed();
 }
 
@@ -166,12 +155,15 @@ export function reviewAttr(arg: string, id?: string){
   const e = byId(id);
   const [k, v] = arg.split('=');
   if(!e || !k || !v) return;
+  const wasAsking = needsInfo(e);
   const attrs = {...e.attrs};
   if(attrs[k] === v) delete attrs[k]; else attrs[k] = v;
   if(Object.keys(attrs).length) e.attrs = attrs; else delete e.attrs;
   saveEdit(e);
-  // Playing the queue: once the open event has nothing left to ask, on to the next.
-  if(state.reviewQueue && e.id === state.reviewId && !needsInfo(e)) open(neighbour(1, true), true);
+  // Once the open event has nothing left to ask, it closes and the next
+  // to review opens, as after an outcome. Only on answering: a detail
+  // changed on a complete event leaves it where it is.
+  if(e.id === state.reviewId && wasAsking && !needsInfo(e)) open(neighbour(1, true), true);
   changed();
 }
 
@@ -232,7 +224,7 @@ export function reviewAccept(id?: string){
   const e = id ? state.events.find(x => x.id === id) : openEvent();
   if(!e?.auto) return;
   acceptSuggestion(e);
-  if(state.reviewQueue && e.id === state.reviewId && !needsInfo(e)) open(neighbour(1, true), true);
+  if(e.id === state.reviewId && !needsInfo(e)) open(neighbour(1, true), true);
   changed();
 }
 
@@ -256,18 +248,20 @@ export function openReview(id: string){
   open(state.events.find(e => e.id === id) ?? null, true);
 }
 
-/** Review's keys, while it's on screen: ← → / ↑ ↓ step, N the next to
-    review, Enter accepts, 1–9 the outcome. Returns true when taken. */
-export function reviewKey(key: string): boolean {
-  if(key === 'ArrowRight' || key === 'ArrowDown') reviewStep(1);
-  else if(key === 'ArrowLeft' || key === 'ArrowUp') reviewStep(-1);
-  else if(key === 'n' || key === 'N') reviewNext();
-  else if(key === 'Enter' && openEvent()?.auto) reviewAccept();
-  else if(/^[1-9]$/.test(key)){
-    const e = openEvent();
-    const o = e ? def(e.type).outcomes[Number(key) - 1] : undefined;
-    if(!o) return false;
-    reviewOutcome(o.key);
-  } else return false;
-  return true;
-}
+/** The open event's nth outcome (from 1), for the number keys. */
+const nthOutcome = (key: string) => { const e = openEvent(); return e ? def(e.type).outcomes[Number(key) - 1] : undefined; };
+
+/** Review's keys, while it's on screen. */
+export const REVIEW_KEYS: Binding[] = [
+  // Space and ← → are the video's, as on every pass (PASS_KEYS.review).
+  // The list's steps follow "Only to review".
+  bind(['prevItem', 'up'], {label: 'Previous event (with Only to review: to review)', group: 'Review', run: () => reviewStep(-1)}),
+  bind(['nextItem', 'down'], {label: 'Next event (with Only to review: to review)', group: 'Review', run: () => reviewStep(1)}),
+  {keys: DIGITS.slice(1), show: '1–9', label: 'The open event\'s outcome, in its order', group: 'Review',
+    when: e => !!nthOutcome(e.key), run: e => reviewOutcome(nthOutcome(e.key)!.key),
+    rows: () => { const e = openEvent(); return e ? def(e.type).outcomes.slice(0, 9).map((o, i) => [String(i + 1), o.name]) : []; }},
+  bind('accept', {label: 'Accept a suggestion', group: 'Review', when: () => !!openEvent()?.auto, run: () => reviewAccept()}),
+];
+
+/** Returns true when taken. */
+export const reviewKey = (key: string, shift = false) => runKey(REVIEW_KEYS, {key, shift, repeat: false, down: true, inField: false, onNudge: false});

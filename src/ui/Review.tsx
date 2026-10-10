@@ -8,8 +8,10 @@ import { state } from '../state';
 import type { EventType, TagEvent, TrackMark } from '../types';
 import { useStore, useVideo } from './hooks';
 import { Info, Msg } from './common';
+import { TimeLayoutSelect, useTimeLayout } from './timeLayout';
+import { keyFor } from '../keys';
 import {
-  CATALOGUE, EVENT_TYPES, SECTION_NAMES, def, eventLabel, liveAttrs, needsInfo, needsReview, openQuestions, toneOf, type Section,
+  CATALOGUE, EVENT_TYPES, SECTION_NAMES, def, eventLabel, liveAttrs, needsInfo, openQuestions, toneOf, type Section,
 } from '../catalogue';
 import { canSeek, fmtClock, seekVideo, videoPlaying } from '../clock';
 import { deadSpans, eventContext, eventSeconds, isExternal, markLabel, marksIn, removeMark, zoneName } from '../track';
@@ -41,13 +43,15 @@ function AttrRows({e, attrs, id}: {e: TagEvent; attrs: ReturnType<typeof liveAtt
 }
 
 const AcceptBtn = ({e, id}: {e: TagEvent; id?: string}) => e.auto
-  ? <button className="rv-accept" title="Take the suggestion (Enter)" onClick={ev => { ev.stopPropagation(); reviewAccept(id); }}>✓ Accept</button> : null;
+  ? <button className="rv-accept" title={'Take the suggestion ('+keyFor('accept')+')'} onClick={ev => { ev.stopPropagation(); reviewAccept(id); }}>✓ Accept</button> : null;
 
-/* An event still wanting something shows just the buttons that answer it,
-   without being opened. */
+/* An event still wanting something stays open on what it needs (its
+   outcome, and the questions that raised) until all of it is answered:
+   answered from the list, without opening it. */
 function Ask({e}: {e: TagEvent}){
   return <div className="rv-ask">
-    {needsReview(e) ? <OutcomeRow e={e} keys={false} id={e.id}/> : <AttrRows e={e} attrs={openQuestions(e)} id={e.id}/>}
+    {def(e.type).outcomes.length > 0 && <OutcomeRow e={e} keys={false} id={e.id}/>}
+    <AttrRows e={e} attrs={openQuestions(e)} id={e.id}/>
     <AcceptBtn e={e} id={e.id}/>
   </div>;
 }
@@ -79,14 +83,14 @@ function EventRow({r, open}: {r: TagEvent; open: boolean}){
   const ctx = eventContext(r);
   const cls = 'rv-item tone-'+toneOf(r)+(ask ? ' todo' : '')+(open ? ' open' : '')+(r.id === state.reviewNowId ? ' now' : '')+(ctx?.ball === 'dead' ? ' in-dead' : '');
   const where = ctx?.zone ? zoneName(ctx.zone)+(ctx.poss === 'opp' ? ' · theirs' : ctx.poss === 'us' ? ' · ours' : '') : '';
-  return <div className={cls} data-id={r.id}>
+  return <div className={cls} data-id={r.id} data-t={eventSeconds(r) ?? undefined}>
     <div className="rv-line" onClick={() => reviewOpenEvent(r.id)}>
       <When half={r.half} time={r.time}/>
       <span className="rv-l">{eventLabel(r)}</span>
       {where && <span className="rv-ctx">{where}</span>}
       {ask && <span className="rv-badge">Review</span>}
     </div>
-    {open ? <Editor e={r}/> : ask && state.reviewExpand ? <Ask e={r}/> : null}
+    {open ? <Editor e={r}/> : ask ? <Ask e={r}/> : null}
   </div>;
 }
 
@@ -97,7 +101,7 @@ const When = ({half, time}: {half: number; time: string}) =>
    dead-ball spans with how long they lasted. */
 function MarkRow({m, span}: {m: TrackMark; span?: {end: number | null; start: number}}){
   const label = markLabel(m)+(span && span.end !== null ? ' · '+fmtClock(span.end - span.start) : '');
-  return <div className={'rv-mark k-'+m.kind+(m.kind === 'ball' && m.value === 'dead' ? ' dead' : '')}>
+  return <div className={'rv-mark k-'+m.kind+(m.kind === 'ball' && m.value === 'dead' ? ' dead' : '')} data-t={m.t}>
     <When half={m.half} time={m.time}/>
     <span className="rv-ml" onClick={canSeek() ? () => seekVideo(m.t - 1) : undefined}>{label}</span>
     {!isExternal(m) && <button title="Remove" onClick={() => removeMark(m.id)}>✕</button>}
@@ -106,17 +110,20 @@ function MarkRow({m, span}: {m: TrackMark; span?: {end: number | null; start: nu
 
 function ReviewList(){
   const listRef = useRef<HTMLDivElement>(null);
+  useTimeLayout(listRef, state.listTime.review, () => state.reviewFollow && !followHeld());
   const all = ordered();
   const rows = all.filter(listed);
   const e = openEvent();
 
-  // Bring the open event to the middle of the list (not the page: that
-  // would also scroll Veo's). Instant: a repaint mid-animation would
-  // leave a smooth scroll short.
+  // Bring the open event (else the one the video has reached) to the
+  // middle of the list (not the page: that would also scroll Veo's).
+  // Instant: a repaint mid-animation would leave a smooth scroll short.
   useLayoutEffect(() => {
-    if(!takeScroll() || followHeld()) return;
+    // Timed against a video and following, the time line is kept in the
+    // middle instead (an opened event seeks, which moves the line).
+    if(!takeScroll() || followHeld() || (state.listTime.review && state.reviewFollow && canSeek())) return;
     const list = listRef.current;
-    const el = list?.querySelector<HTMLElement>('.rv-item.open');
+    const el = list?.querySelector<HTMLElement>('.rv-item.open') ?? list?.querySelector<HTMLElement>('.rv-item.now');
     if(list && el) list.scrollTop = Math.max(0, el.offsetTop - (list.clientHeight - el.offsetHeight) / 2);
   });
 
@@ -145,7 +152,7 @@ function useFollow(){
   useEffect(() => { if(canSeek()) followVideo(videoNow(), videoPlaying()); }, [v]);
 }
 
-/* ← → to step, N for the next to review, 1–9 for the outcome, while
+/* ⇧← ⇧→ or ↑ ↓ to step, 1–9 for the outcome, while
    Review is on screen. */
 function useReviewKeys(root: React.RefObject<HTMLElement | null>){
   useEffect(() => {
@@ -155,7 +162,7 @@ function useReviewKeys(root: React.RefObject<HTMLElement | null>){
       const k = ev as KeyboardEvent;
       if(k.metaKey || k.ctrlKey || k.altKey) return;
       if((k.composedPath()[0] as Element)?.closest?.('input, textarea, select')) return;
-      if(reviewKey(k.key)) k.preventDefault();
+      if(reviewKey(k.key, k.shiftKey)) k.preventDefault();
     };
     node.addEventListener('keydown', onKey);
     return () => node.removeEventListener('keydown', onKey);
@@ -177,7 +184,7 @@ function ReviewCard({root}: {root: React.RefObject<HTMLElement | null>}){
   const sections = Object.keys(SECTION_NAMES) as Section[];
   const set = (f: () => void) => () => { f(); changed(); };
   return <div className="card review">
-    <h3>Review — <span>{todo ? todo+' to review' : 'all reviewed'}</span> <Info tip="Every event in match order; the ones marked Review still need an outcome. With Expand to review on, each one shows the buttons it needs, so you can answer straight from the list. Tap an event to open it for all its details: picking the outcome there saves it and moves on to the next to review. ↑ ↓ step through, N jumps to the next to review, 1–9 pick the outcome. Against a video, opening an event plays it from just before, and while the video plays the list keeps pace with it, jumping over the dead-ball spans marked in Track."/></h3>
+    <h3>Review — <span>{todo ? todo+' to review' : 'all reviewed'}</span> <Info tip={`Every event in match order. The ones marked Review still need something, and stay open on the buttons they need until it's all answered, so you can answer straight from the list; complete ones close. Tap an event to open it for all its details: answering it there saves it and moves on to the next to review. ${keyFor('prevItem')} ${keyFor('nextItem')} (or ${keyFor('up')} ${keyFor('down')}) step through (with Only to review, just those), 1–9 pick the outcome. Against a video, opening an event plays it from just before, and while the video plays the list keeps pace with it, jumping over the dead-ball spans marked in Track.`}/></h3>
     <div className="rv-filters">
       <select value={state.reviewType} onChange={ev => { const v = ev.target.value; state.reviewType = Object.hasOwn(CATALOGUE, v) ? v as EventType : ''; changed(); }}>
         <option value="">All types</option>
@@ -186,9 +193,8 @@ function ReviewCard({root}: {root: React.RefObject<HTMLElement | null>}){
         </optgroup>)}
       </select>
       <label><input type="checkbox" checked={state.reviewTodoOnly} onChange={set(() => { state.reviewTodoOnly = !state.reviewTodoOnly; })}/> Only to review</label>
-      <label title="Show the buttons that answer each event still to review, without opening it"><input type="checkbox" checked={state.reviewExpand} onChange={set(() => { state.reviewExpand = !state.reviewExpand; })}/> Expand to review</label>
       <label className="rv-follow"><input type="checkbox" checked={state.reviewFollow} onChange={set(() => { state.reviewFollow = !state.reviewFollow; })}/> Follow video</label>
-      <label className="rv-follow" title="Playing on into a dead-ball span (marked in Track) jumps to the restart"><input type="checkbox" checked={state.reviewSkipDead} onChange={set(() => { state.reviewSkipDead = !state.reviewSkipDead; })}/> Skip dead ball</label>
+      <TimeLayoutSelect list="review"/>
     </div>
     <div className="rv-suggest rv-follow">
       <button onClick={reviewSuggest} title="Work out lineout, scrum and kick outcomes, penalty options and turnovers from Track's possession">Suggest from Track</button>

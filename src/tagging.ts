@@ -221,6 +221,7 @@ function undoLabel(entry: UndoEntry): string {
     case 'mark+': { const m = state.marks.find(x => x.id === entry.id); return m ? markLabel(m) : 'a tracked change'; }
     case 'mark-': return 'removing '+markLabel(entry.m);
     case 'mark=': return 'moving '+markLabel(entry.m);
+    case 'event=': { const e = state.events.find(x => x.id === entry.e.id); return 'moving '+(e ? eventLabel(e) : 'a tag'); }
     case 'group': return entry.label;
   }
 }

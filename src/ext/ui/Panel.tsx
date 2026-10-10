@@ -14,8 +14,10 @@ import { MapsPanel } from '../../ui/Maps';
 import { StatsPanel } from '../../ui/Stats';
 import { openReview } from '../../review';
 import { getVideo, halvesKnown } from '../../session/video';
-import { setView, possTracked } from '../passes';
-import { MeasureCard, PassBar, PassPlayback, PlayersCard, PTagCard, RucksCard, SetupCard, TagLogCard, TrackCard, VeoEvents, VideoMapBar } from './Cards';
+import { setView, possTracked, toggleKeys } from '../passes';
+import { KeysPane } from './Keys';
+import { ControlDetach } from './PlayBar';
+import { MeasureCard, PassBar, PassPlayback, PlayersCard, PTagCard, RucksCard, SetupCard, TagLogCard, TrackCard, VeoEvents, VideoMapBar, VideoOverlay } from './Cards';
 import appCss from '../../styles.css?inline';
 import extCss from '../ext.css?inline';
 
@@ -38,6 +40,10 @@ export interface PanelControls {
   show?(): void;
   /** Open the timeline in a window of its own. */
   timeline?(): void;
+  /** Open the keys pane in a window of its own. */
+  keys?(): void;
+  /** Open the video control in a window of its own. */
+  control?(): void;
 }
 
 function Head({controls}: {controls: PanelControls}){
@@ -45,6 +51,7 @@ function Head({controls}: {controls: PanelControls}){
   return <div className="lt-head">
     <span>Live Tag<span className="ver">V12</span></span>
     <span className="lt-head-btns">
+      <button className={'lt-hide'+(state.keysOpen ? ' on' : '')} onClick={toggleKeys} title="The keyboard shortcuts for this view (?)">Keys ⌨</button>
       {controls.timeline && <button className="lt-hide" onClick={controls.timeline} title="Open a timeline of the match in its own window: Track's play and every tag against the video, following it. Put it on a second screen.">Timeline ⧉</button>}
       {controls.detach && <button className="lt-hide" onClick={controls.detach} title="Move Live Tag to its own window, with Veo full width here. It stays in step with this tab, which keeps the video.">Detach ⧉</button>}
       <button className="lt-hide" onClick={controls.hide} title={env.detached ? 'Put Live Tag back beside the video' : 'Hide Live Tag and show Veo full width'}>{env.detached ? 'Dock ‹' : 'Hide ›'}</button>
@@ -67,6 +74,7 @@ function Panel({controls}: {controls: PanelControls}){
       <header><div className="meta-inputs"><HalfToggle/></div></header>
       <ResumeNote/>
       <div className="topstrip"><TimeBar/></div>
+      <VideoOverlay/>
       <PassPlayback/>
       {v === 'players' && <PlayersCard/>}
       {v === 'rucks' && <RucksCard/>}
@@ -89,6 +97,7 @@ function Panel({controls}: {controls: PanelControls}){
     </div>
     <UndoBar/>
   </div>
+  {state.keysOpen && <KeysPane detach={controls.keys}/>}
   </div>
   {controls.show && <button className="lt-tab" onClick={controls.show} title="Show Live Tag">Live Tag</button>}
   </>;
@@ -104,6 +113,6 @@ export function mountPanel(host: HTMLElement, env: Env, controls: PanelControls)
   box.style.display = 'contents';
   root.appendChild(box);
   const react = createRoot(box);
-  react.render(<EnvContext.Provider value={env}><Panel controls={controls}/></EnvContext.Provider>);
+  react.render(<EnvContext.Provider value={env}><ControlDetach value={controls.control ?? null}><Panel controls={controls}/></ControlDetach></EnvContext.Provider>);
   return {root, react};
 }

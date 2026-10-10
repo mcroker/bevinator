@@ -14,7 +14,7 @@ import { createRoot } from 'react-dom/client';
 import { state } from '../../state';
 import { fmtClock, seekVideo } from '../../clock';
 import { CATALOGUE, EVENT_TYPES, eventLabel, isSuggested, needsReview, toneOf, type Tone } from '../../catalogue';
-import { contextAt, deadSpans, marksIn, zoneName, ZONES } from '../../track';
+import { contextAt, deadSpans, gameSpans, marksIn, zoneName, ZONES } from '../../track';
 import { LEAD, openReview } from '../../review';
 import { getVideo, halfOf, videoLabelAt, videoNow } from '../../session/video';
 import { useStore, useVideo } from '../../ui/hooks';
@@ -57,6 +57,48 @@ function stepFor(pps: number){
   return STEPS.find(s => s * pps >= 70) ?? 1800;
 }
 
+/** Where each half kicks off: Veo's "Half start" markers, else Track's.
+    null while the second half's start isn't known. */
+function halfStartsOf(starts: number[]): [number, number] | null {
+  const periodStart = (h: 1 | 2) => marksIn(h).find(m => m.kind === 'period' && m.value === 'start')?.t;
+  const h2 = starts[1] ?? periodStart(2);
+  if(h2 == null) return null;
+  const h1 = starts[0] ?? periodStart(1) ?? 0;
+  return [h1 < h2 ? h1 : 0, h2];
+}
+
+/* A strip of the timeline: the whole video, or (stacked) one half. It
+   shows one or more stretches of the video (`lo` to `hi`), each with its
+   time measured from `origin`: stacked, so both halves line up at
+   kick-off; game time only, so the halves sit end to end, half-time
+   left out. */
+type Seg = {origin: number; lo: number; hi: number};
+type Band = {segs: Seg[]; half?: 1 | 2};
+
+const STACK_KEY = 'livetag-tl-stacked', GAME_KEY = 'livetag-tl-game';
+function readFlag(key: string, dflt: boolean){
+  try { const v = localStorage.getItem(key); return v == null ? dflt : v === '1'; } catch { return dflt; }
+}
+function writeFlag(key: string, on: boolean){
+  try { localStorage.setItem(key, on ? '1' : '0'); } catch { /* per window, not needed */ }
+}
+
+/** The strips to draw. `game`: the halves' game time, to show only that. */
+function bandsFor(duration: number, hs: [number, number] | null, game: {start: number; end: number}[] | null): Band[] {
+  if(hs){
+    return ([[0, hs[1]], [hs[1], duration]] as const).map(([lo, hi], i) => {
+      // The half's own game time (by its middle: the padding overlaps).
+      const g = game?.filter(x => (x.start + x.end) / 2 >= lo && (x.start + x.end) / 2 < hi) ?? [];
+      return {half: (i + 1) as 1 | 2, segs: [{origin: hs[i],
+        lo: g.length ? Math.max(lo, g[0].start) : lo, hi: g.length ? Math.min(hi, g[g.length - 1].end) : hi}]};
+    });
+  }
+  if(!game) return [{segs: [{origin: 0, lo: 0, hi: duration}]}];
+  // End to end: each half starts where the last left off.
+  let at = game[0].start;
+  return [{segs: game.map(x => { const seg = {origin: x.start - at, lo: x.start, hi: x.end}; at += x.end - x.start; return seg; })}];
+}
+
 function Timeline(){
   const version = useStore();
   useVideo();
@@ -65,6 +107,23 @@ function Timeline(){
   const evs = state.events.filter(e => e.videoTime != null);
   const lastSeen = Math.max(0, ...evs.map(e => e.videoTime!), ...state.marks.map(m => m.t));
   const duration = Math.max(v?.duration || 0, lastSeen + 60, 60);
+
+  // Stacked: the halves one above the other, both from their kick-off.
+  const [stackedOn, setStackedRaw] = useState(() => readFlag(STACK_KEY, false));
+  const setStacked = (on: boolean) => { setStackedRaw(on); writeFlag(STACK_KEY, on); };
+  // Game time only: before kick-off, half-time and after full-time left out.
+  const [gameOn, setGameRaw] = useState(() => readFlag(GAME_KEY, true));
+  const setGame = (on: boolean) => { setGameRaw(on); writeFlag(GAME_KEY, on); };
+  const hs = halfStartsOf(starts);
+  const stacked = stackedOn && !!hs;
+  const game = gameSpans(duration);
+  const gameOnly = gameOn && !!game;
+  const bands = bandsFor(duration, stacked ? hs : null, gameOnly ? game : null);
+  const segs = bands.flatMap(b => b.segs);
+  // The span of time a band can pan over, measured from its origin.
+  const lo = Math.min(...segs.map(g => g.lo - g.origin));
+  const hi = Math.max(...segs.map(g => g.hi - g.origin));
+  const range = hi - lo;
 
   const bodyRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
@@ -75,43 +134,72 @@ function Timeline(){
     return () => ro.disconnect();
   }, []);
 
-  // How many seconds fit across (the zoom). null: the whole match.
+  // How many seconds fit across (the zoom). null: the whole match (or half).
   const [span, setSpanRaw] = useState<number | null>(null);
-  const shown = Math.min(duration, span ?? duration);
+  const shown = Math.min(range, span ?? range);
   const pps = width / shown;
   const [follow, setFollowRaw] = useState(true);
   const followRef = useRef(true);
   const setFollow = (on: boolean) => { followRef.current = on; setFollowRaw(on); };
 
-  // The left edge, in seconds: changed every frame, so kept out of React.
+  // The left edge, in seconds from each band's origin: changed every
+  // frame, so kept out of React.
   const x0 = useRef(0);
   const ppsRef = useRef(pps);
   ppsRef.current = pps;
   const shownRef = useRef(shown);
   shownRef.current = shown;
-  const durRef = useRef(duration);
-  durRef.current = duration;
-  const pans = useRef<(SVGGElement | null)[]>([]);
-  const headRef = useRef<HTMLDivElement>(null);
+  const rangeRef = useRef({lo, hi});
+  rangeRef.current = {lo, hi};
+  const bandsRef = useRef(bands);
+  bandsRef.current = bands;
+  const pans = useRef(new Map<string, SVGGElement>());
+  const heads = useRef<(HTMLDivElement | null)[]>([]);
   const timeRef = useRef<HTMLSpanElement>(null);
 
-  const clampX = (x: number) => Math.min(Math.max(0, durRef.current - shownRef.current), Math.max(0, x));
+  const clampX = (x: number) => {
+    const r = rangeRef.current;
+    return Math.min(Math.max(r.lo, r.hi - shownRef.current), Math.max(r.lo, x));
+  };
+  const segIn = (b: Band, t: number) => b.segs.find(g => t >= g.lo && t < g.hi);
+  // Where video time t is drawn, in its band's time; outside every
+  // stretch shown, where the next one starts (or the last one ends).
+  const localAt = (t: number) => {
+    const all = bandsRef.current.flatMap(b => b.segs);
+    const g = all.find(x => t >= x.lo && t < x.hi);
+    if(g) return t - g.origin;
+    const next = all.filter(x => x.lo > t).sort((a, b) => a.lo - b.lo)[0];
+    if(next) return next.lo - next.origin;
+    const last = all[all.length - 1];
+    return last.hi - last.origin;
+  };
+  const localNow = () => localAt(videoNow());
   const place = () => {
-    const tf = 'translate('+(-x0.current * ppsRef.current).toFixed(1)+',0)';
-    for(const g of pans.current) g?.setAttribute('transform', tf);
+    for(const g of pans.current.values()){
+      const o = Number(g.dataset.origin) || 0;
+      g.setAttribute('transform', 'translate('+(-(x0.current + o) * ppsRef.current).toFixed(1)+',0)');
+    }
   };
 
   /* Zoom about a point on screen (px from the chart's left edge),
      keeping the time under it where it is. */
   const zoomTo = (next: number | null, aboutPx?: number) => {
-    const s = Math.min(durRef.current, Math.max(20, next ?? durRef.current));
-    const px = aboutPx ?? (videoNow() - x0.current) * ppsRef.current;
+    const r = rangeRef.current;
+    const s = Math.min(r.hi - r.lo, Math.max(20, next ?? r.hi - r.lo));
+    const px = aboutPx ?? (localNow() - x0.current) * ppsRef.current;
     const at = x0.current + px / ppsRef.current;
     shownRef.current = s;
     ppsRef.current = width / s;
     x0.current = clampX(at - px / ppsRef.current);
-    setSpanRaw(s >= durRef.current ? null : s);
+    setSpanRaw(s >= r.hi - r.lo ? null : s);
   };
+
+  // Changing between one strip and two, or what's left out: bring the
+  // video back into view.
+  useLayoutEffect(() => {
+    x0.current = clampX(localNow() - shownRef.current / 3);
+    place();
+  }, [stacked, gameOnly]);
 
   // Follow the video: playing, the playhead sits a third of the way in;
   // paused, the view only moves to bring it back into sight.
@@ -120,19 +208,22 @@ function Timeline(){
     const frame = () => {
       raf = requestAnimationFrame(frame);
       const now = videoNow();
+      const local = localAt(now);
       const vs = getVideo();
       if(followRef.current){
         const s = shownRef.current;
-        if(vs && !vs.paused) x0.current = clampX(now - s / 3);
-        else if(now < x0.current || now > x0.current + s) x0.current = clampX(now - s / 3);
+        if(vs && !vs.paused) x0.current = clampX(local - s / 3);
+        else if(local < x0.current || local > x0.current + s) x0.current = clampX(local - s / 3);
       }
       place();
-      const px = (now - x0.current) * ppsRef.current;
-      const head = headRef.current;
-      if(head){
+      bandsRef.current.forEach((b, i) => {
+        const head = heads.current[i];
+        if(!head) return;
+        const g = segIn(b, now);
+        const px = g ? (now - g.origin - x0.current) * ppsRef.current : -1;
         head.style.transform = 'translateX('+px.toFixed(1)+'px)';
         head.hidden = px < 0 || px > width;
-      }
+      });
       const st = vs?.halfStarts ?? [];
       if(timeRef.current) timeRef.current.textContent = (st.length > 1 ? 'H'+halfOf(now, st)+' ' : '')+videoLabelAt(now, st);
     };
@@ -170,7 +261,13 @@ function Timeline(){
     const ev = d.id ? state.events.find(x => x.id === d.id) : null;
     if(ev?.videoTime != null){ seekVideo(Math.max(0, ev.videoTime - LEAD)); return; }
     const box = e.currentTarget.getBoundingClientRect();
-    seekVideo(Math.max(0, x0.current + (e.clientX - box.left) / ppsRef.current));
+    const b = bandsRef.current[Number(e.currentTarget.dataset.band) || 0];
+    if(!b) return;
+    // The stretch clicked, else the nearest.
+    const local = x0.current + (e.clientX - box.left) / ppsRef.current;
+    const dist = (g: Seg) => Math.max(0, g.lo - g.origin - local, local - (g.hi - g.origin));
+    const g = b.segs.reduce((best, x) => dist(x) < dist(best) ? x : best);
+    seekVideo(Math.max(0, Math.min(g.hi, Math.max(g.lo, g.origin + local))));
   };
   const onDouble = () => {
     const id = pressed.current;
@@ -206,12 +303,14 @@ function Timeline(){
   const rowsH = Math.max(rows.length * ROW_H, 1);
   const W = duration * pps;
 
-  /* Drawn once per zoom or change, in seconds × pps. */
+  /* Drawn once per zoom or change, in seconds × pps from the video's
+     start; each band shifts it by its origin and clips it to its half. */
   const drawn = useMemo(() => {
     const x = (t: number) => t * pps;
     // The axis: match time from each half's kick-off, else video time.
     const step = stepFor(pps);
-    const origins = starts.length ? starts : [0];
+    const halved = stacked || starts.length > 0;
+    const origins = stacked ? hs : starts.length ? starts : [0];
     const axis: React.ReactNode[] = [];
     const grid: React.ReactNode[] = [];
     origins.forEach((o, i) => {
@@ -219,11 +318,11 @@ function Timeline(){
       for(let t = o; t < end; t += step){
         const k = 'a'+i+'-'+t;
         axis.push(<g key={k}><line className="tl-tick-major" x1={x(t)} x2={x(t)} y1={AXIS_H - 6} y2={AXIS_H}/>
-          <text className={t === o && starts.length ? 'tl-half-label' : 'tl-axis-label'} x={x(t) + 3} y={AXIS_H - 9}>{t === o && starts.length ? 'H'+(i + 1) : fmtClock(t - o)}</text></g>);
+          <text className={t === o && halved ? 'tl-half-label' : 'tl-axis-label'} x={x(t) + 3} y={AXIS_H - 9}>{t === o && halved ? 'H'+(i + 1) : fmtClock(t - o)}</text></g>);
         grid.push(<line key={k} className="tl-grid-v" x1={x(t)} x2={x(t)} y1={0} y2="100%"/>);
       }
     });
-    const halves = starts.map((s, i) => <line key={'h'+i} className="tl-half" x1={x(s)} x2={x(s)} y1={0} y2="100%"/>);
+    const halves = halved ? origins.map((s, i) => <line key={'h'+i} className="tl-half" x1={x(s)} x2={x(s)} y1={0} y2="100%"/>) : [];
     const dead = deadSpans('all').map(d => <rect key={d.id} className="tl-dead" x={x(d.start)} width={Math.max(0, x(d.end ?? duration) - x(d.start))} y={0} height="100%"/>);
     const play = playSpans(duration).map((p, i) => p.lane == null
       ? <rect key={i} x={x(p.start)} width={x(p.end) - x(p.start)} y={AXIS_H + PLAY_H / 2 - 1} height={2} fill={p.colour}/>
@@ -246,33 +345,33 @@ function Timeline(){
     const lines = rows.map((_, r) => <line key={r} className="tl-grid-h" x1={0} x2={W} y1={(r + 1) * ROW_H - 0.5} y2={(r + 1) * ROW_H - 0.5}/>);
     return {axis, grid, halves, dead, play, veo, ticks, lines};
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version, pps, duration, starts.join(), (v?.markers ?? []).length]);
+  }, [version, pps, duration, starts.join(), (v?.markers ?? []).length, stacked, hs?.join()]);
 
   const lanes = ZONES.map(z => zoneName(z.key));
-  return <div className="tl">
-    <div className="tl-bar">
-      <span className="tl-title">Live Tag · Timeline</span>
-      <span className="tl-time" ref={timeRef}/>
-      <PlayBar/>
-      <span className="tl-zoom">
-        {ZOOMS.map(([name, s]) => <button key={name} className={s === span ? 'active' : ''} onClick={() => zoomTo(s)}>{name}</button>)}
-      </span>
-      <button className={'tl-follow'+(follow ? ' active' : '')} onClick={() => setFollow(!follow)}
-        title="Keep the playhead in view as the video plays">Follow video</button>
-      <Info left tip="Click to seek; a tick plays from just before its event; double-click a tick to open it in Review. Drag, Shift + wheel or a sideways swipe pans; Ctrl / ⌘ + wheel or a pinch zooms. Play: where the ball is (Opp 22 at the top) and whose, blue ours, red theirs, yellow nobody's; shaded spans are dead ball. Grey dashed ticks still want an outcome; faint ones are suggestions."/>
-    </div>
-    <div className="tl-body" ref={bodyRef}>
+
+  /* One strip: its labels, and the drawing shifted to its origin and
+     clipped to its stretch of video. k: 0 the top, 1 the rows. */
+  const band = (b: Band, i: number) => {
+    const pan = (k: number, kids: React.ReactNode) => b.segs.map((s, j) => {
+      const key = i+'-'+j+'-'+k, clip = 'tl-clip-'+key;
+      return <g key={key} ref={g => { if(g) pans.current.set(key, g); else pans.current.delete(key); }} data-origin={s.origin}>
+        <clipPath id={clip}><rect x={s.lo * pps} width={Math.max(0, (s.hi - s.lo) * pps)} y={0} height={100000}/></clipPath>
+        <g clipPath={'url(#'+clip+')'}>{kids}</g>
+      </g>;
+    });
+    const inBand = (e: typeof evs[number]) => !!segIn(b, e.videoTime!);
+    return <div key={i} className="tl-band">
       <div className="tl-top">
         <div className="tl-labels" style={{width: LABEL_W}}>
-          <div style={{height: AXIS_H}}/>
+          <div className="tl-lab" style={{height: AXIS_H}}>{b.half && <span className="tl-band-name">{'H'+b.half}</span>}</div>
           <div className="tl-lab tl-lab-play" style={{height: PLAY_H}}>{lanes.map(n => <span key={n}>{n}</span>)}</div>
           <div className="tl-lab" style={{height: VEO_H}}><span className="tl-name">Veo</span></div>
         </div>
-        <svg width={width} height={TOP_H} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}>
-          <g ref={g => { pans.current[0] = g; }}>
+        <svg width={width} height={TOP_H} data-band={i} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}>
+          {pan(0, <>
             <rect className="tl-play-bg" x={0} width={W} y={AXIS_H} height={PLAY_H}/>
             {drawn.dead}{drawn.grid}{drawn.halves}{drawn.axis}{drawn.play}{drawn.veo}
-          </g>
+          </>)}
         </svg>
       </div>
       <div className="tl-rows">
@@ -280,17 +379,36 @@ function Timeline(){
           {rows.map(t => <div key={t} className="tl-lab" style={{height: ROW_H}}>
             <span className={'tl-bar-tone tl-'+SHORT[CATALOGUE[t].tone]}/>
             <span className="tl-name">{CATALOGUE[t].name}</span>
-            <span className="tl-n">{evs.filter(e => e.type === t && !isSuggested(e)).length}</span>
+            <span className="tl-n">{evs.filter(e => e.type === t && !isSuggested(e) && inBand(e)).length}</span>
           </div>)}
           {!rows.length && <div className="tl-empty">Nothing tagged against the video yet.</div>}
         </div>
-        <svg width={width} height={rowsH} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onDoubleClick={onDouble}>
-          <g ref={g => { pans.current[1] = g; }}>
-            {drawn.dead}{drawn.grid}{drawn.halves}{drawn.lines}{drawn.ticks}
-          </g>
+        <svg width={width} height={rowsH} data-band={i} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onDoubleClick={onDouble}>
+          {pan(1, <>{drawn.dead}{drawn.grid}{drawn.halves}{drawn.lines}{drawn.ticks}</>)}
         </svg>
       </div>
-      <div className="tl-head" ref={headRef} style={{left: LABEL_W}}/>
+      <div className="tl-head" ref={h => { heads.current[i] = h; }} style={{left: LABEL_W}}/>
+    </div>;
+  };
+
+  return <div className="tl">
+    <div className="tl-bar">
+      <span className="tl-title">Live Tag · Timeline</span>
+      <span className="tl-time" ref={timeRef}/>
+      <PlayBar/>
+      <span className="tl-zoom">
+        {ZOOMS.map(([name, s]) => <button key={name} className={(s == null ? span == null || span >= range : s === span && s < range) ? 'active' : ''} onClick={() => zoomTo(s)}>{name}</button>)}
+      </span>
+      <button className={'tl-follow'+(stacked ? ' active' : '')} disabled={!hs} onClick={() => setStacked(!stackedOn)}
+        title={hs ? 'Show the halves one above the other, each from its kick-off' : 'Needs the second half\'s start: Veo\'s Half start marker or Track\'s'}>Stack halves</button>
+      <button className={'tl-follow'+(gameOnly ? ' active' : '')} disabled={!game} onClick={() => setGame(!gameOn)}
+        title={game ? 'Leave out the time before kick-off, at half-time and after full-time' : 'Needs a half\'s start: Veo\'s Half start marker or Track\'s'}>Game time only</button>
+      <button className={'tl-follow'+(follow ? ' active' : '')} onClick={() => setFollow(!follow)}
+        title="Keep the playhead in view as the video plays">Follow video</button>
+      <Info left tip="Click to seek; a tick plays from just before its event; double-click a tick to open it in Review. Drag, Shift + wheel or a sideways swipe pans; Ctrl / ⌘ + wheel or a pinch zooms. Stack halves puts the second half under the first, lined up at kick-off, panning and zooming together. Game time only leaves out the time before kick-off, at half-time and after full-time. Play: where the ball is (Opp 22 at the top) and whose, blue ours, red theirs, yellow nobody's; shaded spans are dead ball. Grey dashed ticks still want an outcome; faint ones are suggestions."/>
+    </div>
+    <div className="tl-body" ref={bodyRef}>
+      {bands.map(band)}
     </div>
   </div>;
 }

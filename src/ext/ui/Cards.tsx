@@ -13,21 +13,22 @@ import { NameInputs, Scorebar, ShareBar } from '../../ui/Top';
 import { command } from '../../session/link';
 import { getVideo, halvesKnown, videoNow } from '../../session/video';
 import { fmtClock } from '../../clock';
-import { eventLabel } from '../../catalogue';
+import { CATALOGUE, EVENT_TYPES, eventLabel, isSuggested } from '../../catalogue';
 import { removeEvent } from '../../tagging';
-import { setReviewQueue } from '../../review';
 import { PLAYER_TYPE_CHOICES, openPlayerEvent, playerList, playerName, playerTag, removePlayer, selectPlayerEvent, setPlayerType, setSquadFromText, squadText, toName } from '../../players';
 import { currentStep, locateList, pendingStep, ruckDone, ruckList, selectMeasure, selectRuck, toLocate } from '../../measure';
-import { contextAt, isExternal, liveSpans, markLabel, markPeriod, marksIn, removeAllMarks, removeMark, toggleMatchClock, markDead, zoneName } from '../../track';
+import { contextAt, isExternal, markLabel, markPeriod, marksIn, removeAllMarks, removeMark, toggleMatchClock, markDead, zoneName } from '../../track';
 import { isSharing } from '../../sync/sync';
 import { say } from '../../flash';
+import { keyFor } from '../../keys';
 import {
-  FULL_ONLY, PASSES, PTAGS, PTAGS_MINOR, STEP_NAMES, chooseWorkflow, halfNow, keyName, needsWhy, nudgeLabel, nudgePoss, nudgeRange, nudgeTo,
-  closeNudge, openNudge, possNow, possTracked, promptFor, ptag, settleSetPiece, setView, spSet, suggestedLabel, tagAccept, track,
+  FULL_ONLY, PASSES, PTAGS, PTAGS_MINOR, STEP_NAMES, chooseWorkflow, halfNow, needsWhy, nudgeLabel, nudgePoss, nudgeRange, nudgeTo,
+  closeNudge, openNudge, possNow, possTracked, promptFor, ptag, settleSetPiece, setView, spSet, suggestedLabel, tagAccept, toggleHideType, toggleOverlay, toggleTagNames, track,
   unconfirmed, veoAcceptAll, veoChoice, veoDecide, veoPending, type PTag,
 } from '../passes';
 import { PlayBar } from './PlayBar';
 import { LogList, type LogRow } from './LogList';
+import { TimeLayoutSelect } from '../../ui/timeLayout';
 
 /* ---- the pass stepper ---- */
 
@@ -91,16 +92,8 @@ export function SetupCard(){
 
 export function PassPlayback(){
   useStore();
-  useVideo();
-  const dur = getVideo()?.duration ?? 0;
-  const mins = isFinite(dur) && dur > 0 ? Math.round(liveSpans(dur).reduce((n, x) => n + x.end - x.start, 0) / 60) : null;
-  const tick = (k: 'liveOnly' | 'tagOverlay' | 'pauseAsk' | 'tagNames') => () => { state[k] = !state[k]; changed(); };
-  return <div className="card lt-passbar"><PlayBar/>
-    <label className="lt-only-tag" title="Plays ball-in-play time only, from Track, jumping the stoppages"><input type="checkbox" checked={state.liveOnly} onChange={tick('liveOnly')}/> Live time only {mins !== null && <span>({mins} min)</span>}</label>
-    <label className="lt-only-tag" title="Shades the ball's zone on the video, from Track: blue our ball, red theirs, grey dead, yellow clock stopped"><input type="checkbox" checked={state.tagOverlay} onChange={tick('tagOverlay')}/> Show overlay</label>
-    <label className="lt-only-tag" title="Questions on the video (a suggestion, why the ball went dead) show while it plays; with Live time only, playback stops at the end of the live spell until they're answered rather than skipping on"><input type="checkbox" checked={state.pauseAsk} onChange={tick('pauseAsk')}/> Pause for questions</label>
-    <label className="lt-only-tag" title="Puts each event's name over the picture as the video reaches it, where BALL DEAD shows"><input type="checkbox" checked={state.tagNames} onChange={tick('tagNames')}/> Show event names</label>
-    <label className="lt-only-review" title="Plays each event still needing an outcome or detail, pausing after it until you answer"><input type="checkbox" checked={state.reviewQueue} onChange={e => setReviewQueue(e.target.checked)}/> Play the queue</label>
+  return <div className="card lt-passbar"><PlayBar filters/>
+    <label className="lt-only-tag" title="Questions on the video (a suggestion, why the ball went dead) show while it plays; when playback would skip on (Live, Game or Queue), it stops at the end of the spell until they're answered"><input type="checkbox" checked={state.pauseAsk} onChange={() => { state.pauseAsk = !state.pauseAsk; changed(); }}/> Pause for questions</label>
   </div>;
 }
 
@@ -108,20 +101,21 @@ export function PassPlayback(){
 
 /* Clicks go on the video itself, which keeps playing; the panel shows
    what holds now and the latest changes, to undo a slip. */
-const TRACK_TIP = "Pass 1, at speed. Click where the ball is: a plain click for our ball, Shift+click for theirs, Ctrl+click for nobody's (a loose ball, a contest). That is the ball live: it starts the half if needed and restarts the clock. When the ball goes dead press D (or Ball dead on the video, top right); while it's dead, K (or Kick) marks a penalty kicked to touch or a shot at goal, so Pass 2 plays it; R (or Restart) is the restart kick after a conversion or penalty goal. C stops and starts the clock; Half-time is beside them. Space jumps to Veo's next event (the scrum, lineout, try…); P plays and pauses. Veo's lineouts and scrums restart play by themselves; otherwise your next click does. The zone shades on the video: blue our ball, red theirs, yellow nobody's or clock stopped, grey dead. ← → skip 5 s, M mutes.";
+const TRACK_TIP = `Pass 1, at speed. Click where the ball is: a plain click for our ball, Shift+click for theirs, Ctrl+click for nobody's (a loose ball, a contest). That is the ball live: it starts the half if needed and restarts the clock. When the ball goes dead press ${keyFor('dead')} (or Ball dead on the video, top right); while it's dead, ${keyFor('kick')} (or Kick) marks a penalty kicked to touch or a shot at goal, so Pass 2 plays it; ${keyFor('restart')} (or Restart) is the restart kick after a conversion or penalty goal. ${keyFor('clock')} stops and starts the clock (the whistle); Half-time is beside them. ${keyFor('playPause')} plays and pauses; ${keyFor('nextItem')} jumps to Veo's next event (the scrum, lineout, try…), ${keyFor('prevItem')} back to the one before. Veo's lineouts and scrums restart play by themselves; otherwise your next click does. The zone shades on the video: blue our ball, red theirs, yellow nobody's or clock stopped, grey dead. ${keyFor('back5')} ${keyFor('on5')} skip 5 s.`;
 
 function Nudge(){
   const n = state.nudge;
   const m = n && state.marks.find(x => x.id === n.id);
-  if(!n || !m) return null;
+  const e = n && !m ? state.events.find(x => x.id === n.id) : undefined;
+  if(!n || (!m && !e)) return null;
   const [lo, hi] = nudgeRange();
   return <div className="lt-nudge">
-    <div className="lt-nudge-head"><span className="nl">{markLabel(m)}</span><span id="ltNudgeTime">{nudgeLabel()}</span></div>
+    <div className="lt-nudge-head"><span className="nl">{m ? markLabel(m) : eventLabel(e!)}</span><span id="ltNudgeTime">{nudgeLabel()}</span></div>
     <input type="range" id="ltNudgeRange" min={lo} max={hi} step={0.1} value={n.off} onChange={e => nudgeTo(Number(e.target.value))}/>
     <div className="lt-nudge-scale"><span>−{hi} s</span><span>original</span><span>+{hi} s</span></div>
     {/* A position: whose ball it was, too. */}
-    {m.kind === 'zone' && n.poss && <div className="lt-nudge-poss">Ball <button className={n.poss} onClick={nudgePoss} title="Swap whose ball it was">{n.poss === 'us' ? 'Ours' : 'Theirs'}</button></div>}
-    <div className="lt-nudge-btns"><button onClick={() => closeNudge(false)} title="Esc">Cancel</button><button className="primary" onClick={() => closeNudge(true)} title="Enter">Save</button></div>
+    {m?.kind === 'zone' && n.poss && <div className="lt-nudge-poss">Ball <button className={n.poss} onClick={nudgePoss} title="Swap whose ball it was">{n.poss === 'us' ? 'Ours' : 'Theirs'}</button></div>}
+    <div className="lt-nudge-btns"><button onClick={() => closeNudge(false)} title={keyFor('reject')}>Cancel</button><button className="primary" onClick={() => closeNudge(true)} title={keyFor('accept')}>Save</button></div>
   </div>;
 }
 
@@ -139,14 +133,23 @@ export function TrackCard(){
       cls: 'k-'+m.kind+(m.id === state.nudge?.id ? ' nudging' : '')+(p ? ' unconfirmed' : ''),
       badge: p ? 'Veo' : '',
       buttons: veoChoice(m) ? <>
-          {p && <button className="lt-accept" onClick={() => veoDecide([m.id], true)} title="Accept (Enter)">✓</button>}
-          <button onClick={() => veoDecide([m.id], false)} title="Reject: Veo got this wrong (Esc)">✕</button>
+          {p && <button className="lt-accept" onClick={() => veoDecide([m.id], true)} title={'Accept ('+keyFor('accept')+')'}>✓</button>}
+          <button onClick={() => veoDecide([m.id], false)} title={'Reject: Veo got this wrong ('+keyFor('reject')+')'}>✕</button>
         </> : isExternal(m) ? null : <>
           <button className="lt-nudge-btn" onClick={() => openNudge(m.id)} title="Adjust the time">⇆</button>
           <button onClick={() => removeMark(m.id)} title="Remove">✕</button>
         </>,
     };
   });
+  // Advantage is an event, but marked in Track, so it's listed here too.
+  for(const e of state.events) if(e.type === 'advantage' && e.videoTime != null) rows.push({
+    id: e.id, t: e.videoTime, when: 'H'+e.half+' '+e.time, label: eventLabel(e), cls: 'k-advantage'+(e.id === state.nudge?.id ? ' nudging' : ''),
+    buttons: <>
+      <button className="lt-nudge-btn" onClick={() => openNudge(e.id)} title="Adjust the time">⇆</button>
+      <button onClick={() => removeEvent(e.id)} title="Remove">✕</button>
+    </>,
+  });
+  rows.sort((a, b) => a.t - b.t);
   const deleteAll = () => {
     const n = state.marks.length;
     if(!n){ say('track', 'Nothing tracked to delete.'); return; }
@@ -158,23 +161,24 @@ export function TrackCard(){
     <div className="lt-now">
       <span className={'lt-now-zone'+(c.poss === 'opp' ? ' theirs' : c.poss === 'us' ? ' ours' : '')}>
         {c.zone ? zoneName(c.zone)+(c.poss === 'opp' ? ' · their ball' : c.poss === 'us' ? ' · our ball' : ' · nobody\'s ball') : 'Click the ball on the video'}</span>
-      <button className={'lt-tog'+(c.ball === 'dead' ? ' off' : '')} onClick={track(markDead)} title="D">{c.ball === 'live' ? 'Ball live' : 'Ball dead'}</button>
-      <button className={'lt-tog'+(c.clock === 'off' ? ' off' : '')} onClick={track(toggleMatchClock)} title="C">{c.clock === 'on' ? 'Clock running' : 'Clock stopped'}</button>
+      <button className={'lt-tog'+(c.ball === 'dead' ? ' off' : '')} onClick={track(markDead)} title={keyFor('dead')}>{c.ball === 'live' ? 'Ball live' : 'Ball dead'}</button>
+      <button className={'lt-tog'+(c.clock === 'off' ? ' off' : '')} onClick={track(toggleMatchClock)} title={keyFor('clock')}>{c.clock === 'on' ? 'Clock running' : 'Clock stopped'}</button>
     </div>
     <div className="lt-ko">
       <button data-action="trackPeriod" onClick={track(() => markPeriod('start'))} title="The start of this half">Half start</button>
       <button data-action="trackPeriod" onClick={track(() => markPeriod('end'))} title="The final whistle of this half: ball dead, clock stopped">Half end</button>
     </div>
-    <PlayBar/>
+    <PlayBar filters/>
     <p className="lt-vidmap-msg"><Msg k="track"/></p>
     <div className="lt-track-head">
       <span>Tracked so far</span>
       <label><input type="checkbox" checked={follow} onChange={e => setFollow(e.target.checked)}/> Follow video</label>
+      <TimeLayoutSelect list="track"/>
       {pending > 0 && <button className="lt-accall" onClick={veoAcceptAll} title="Accept every Veo lineout, scrum, try and conversion still to accept">Accept all ({pending})</button>}
       <button className="lt-delall" onClick={deleteAll} title="Delete everything tracked on this match (Veo's own markers stay). Undo puts it back.">Delete all</button>
     </div>
     <Nudge/>
-    <LogList rows={rows} empty="Nothing tracked yet." following={follow}/>
+    <LogList rows={rows} empty="Nothing tracked yet." following={follow} timed="track"/>
   </div>;
 }
 
@@ -182,7 +186,7 @@ export function TrackCard(){
 
 const PtagBtn = ({p}: {p: PTag}) => {
   const [k, label, title, key] = p;
-  return <button className="tagbtn neutral" title={title+' ('+keyName(key)+')'} onClick={() => ptag(k)}>{label}<span className="kb">{keyName(key)}</span></button>;
+  return <button className="tagbtn neutral" title={title+' ('+keyFor(key)+')'} onClick={() => ptag(k)}>{label}<span className="kb">{keyFor(key)}</span></button>;
 };
 
 function SetPieceConfirm(){
@@ -195,8 +199,8 @@ function SetPieceConfirm(){
     <span>{sp.key === 'feed' ? 'Feed' : 'Throw'}{chip('team', 'us', sp.team === 'us')}{chip('team', 'opp', sp.team === 'opp')}</span>
     <span>Won by{chip('winner', 'us', sp.winner === 'us')}{chip('winner', 'opp', sp.winner === 'opp')}
       {sp.key === 'feed' && <button className={'lt-spchip'+(sp.winner === 'none' ? ' on' : '')} onClick={() => spSet('winner', 'none')}>Not completed</button>}</span>
-    <button className="lt-spok" onClick={() => settleSetPiece(true)} title="Enter">✓</button>
-    <button className="lt-splater" onClick={() => settleSetPiece(false)} title="Esc: leave it for Review">Later</button>
+    <button className="lt-spok" onClick={() => settleSetPiece(true)} title={keyFor('accept')}>✓</button>
+    <button className="lt-splater" onClick={() => settleSetPiece(false)} title={keyFor('reject')+': leave it for Review'}>Later</button>
   </div>;
 }
 
@@ -248,35 +252,32 @@ export function TagLogCard(){
     <div className="lt-track-head">
       <span>Tagged so far <Info tip="Tap a row to play from it. Dashed rows were worked out by Live Tag (from Track, or a goal kick after a try) and still want confirming: ✓ takes a suggestion, the rest are answered in Review."/></span>
       <label><input type="checkbox" checked={follow} onChange={e => setFollow(e.target.checked)}/> Follow video</label>
+      <TimeLayoutSelect list="tag"/>
     </div>
-    <LogList rows={rows} empty="Nothing tagged against the video yet." following={follow}/>
+    <LogList rows={rows} empty="Nothing tagged against the video yet." following={follow} timed="tag"/>
   </div>;
 }
 
 /* ---- Locate (pass 4), Rucks (5), Players (6) ---- */
 
-function Row({e, open, todo, onPick, children}: {e: TagEvent; open: boolean; todo: boolean; onPick: () => void; children?: React.ReactNode}){
-  return <div className={'lt-mark'+(open ? ' open' : '')+(todo ? ' todo' : '')}>
-    <span className="lt">H{e.half} {e.time}</span>
-    <span className="lm" data-action="pick" onClick={onPick}>{eventLabel(e)}</span>
-    {children}
-  </div>;
-}
+/* A row of a pass's queue: a tap picks it rather than seeking. */
+const queueRow = (e: TagEvent, todo: boolean, onPick: () => void, more?: Partial<LogRow>): LogRow =>
+  ({id: e.id, t: e.videoTime!, when: 'H'+e.half+' '+e.time, label: eventLabel(e), open: e.id === state.measureId, todo, onPick, ...more});
 
 export function MeasureCard(){
   useStore();
   const cur = currentStep();
   const list = locateList();
   return <div className="card lt-measure">
-    <h3>Locate — penalties, kicks, goal kicks, restarts <Info tip="Each one plays from just before. The prompt on the video says what to click: where our penalty was given (then what we chose), where a kick was taken and where it landed, where a goal kick was taken (then made or missed), where a restart landed. The next one follows. Esc skips; Space pauses, ← → skip 5 s, M mutes."/></h3>
+    <h3>Locate — penalties, kicks, goal kicks, restarts <Info tip={`Each one plays from just before. The prompt on the video says what to click: where our penalty was given (then what we chose), where a kick was taken and where it landed, where a goal kick was taken (then made or missed), where a restart landed. The next one follows. ${keyFor('reject')} skips; ${keyFor('playPause')} pauses, ${keyFor('back5')} ${keyFor('on5')} skip 5 s, ${keyFor('prevItem')} ${keyFor('nextItem')} the previous / next still to place.`}/></h3>
     <div className="lt-now"><span className="lt-now-zone">{cur ? promptFor(cur.e, cur.step)+' · '+eventLabel(cur.e) : toLocate().length+' to place · pick one'}</span></div>
-    <PlayBar/>
+    <PlayBar filters/>
     <p className="lt-vidmap-msg"><Msg k="meas"/></p>
-    <div className="lt-meas-list">{list.length ? list.map(e => {
-      const step = pendingStep(e);
-      return <Row key={e.id} e={e} open={e.id === state.measureId} todo={!!step} onPick={() => { selectMeasure(e.id); say('meas', ''); }}>
-        {step && <span className="rv-badge">{STEP_NAMES[step]}</span>}</Row>;
-    }) : <div className="empty">Nothing to place yet: our penalties, kicks from hand, goal kicks and restarts tagged against the video show here.</div>}</div>
+    <LogList className="lt-meas-list" empty="Nothing to place yet: our penalties, kicks from hand, goal kicks and restarts tagged against the video show here."
+      rows={list.map(e => {
+        const step = pendingStep(e);
+        return queueRow(e, !!step, () => { selectMeasure(e.id); say('meas', ''); }, {badge: step ? STEP_NAMES[step] : ''});
+      })}/>
   </div>;
 }
 
@@ -285,14 +286,13 @@ export function RucksCard(){
   const list = ruckList();
   const open = list.find(e => e.id === state.measureId);
   return <div className="card lt-rucks">
-    <h3>Ruck speed <Info tip="A ruck may follow any tackle, so each tackle made plays from a second before it. Press R when the ball comes out of the ruck, or N if there was no ruck; the next tackle follows. Shift+R first if the ruck formed well after the tackle. Space pauses, ← → skip 5 s, M mutes."/></h3>
-    <div className="lt-now"><span className="lt-now-zone">{open ? 'R ball out · N no ruck · '+eventLabel(open) : list.filter(e => !ruckDone(e)).length+' to do · pick one'}</span></div>
-    <PlayBar/>
+    <h3>Ruck speed <Info tip={`A ruck may follow any tackle, so each tackle made plays from a second before it. Press ${keyFor('ballOut')} when the ball comes out of the ruck, or ${keyFor('noRuck')} if there was no ruck; the next tackle follows. Shift+${keyFor('ballOut')} first if the ruck formed well after the tackle. ${keyFor('playPause')} pauses, ${keyFor('back5')} ${keyFor('on5')} skip 5 s, ${keyFor('prevItem')} ${keyFor('nextItem')} the previous / next still to time.`}/></h3>
+    <div className="lt-now"><span className="lt-now-zone">{open ? keyFor('ballOut')+' ball out · '+keyFor('noRuck')+' no ruck · '+eventLabel(open) : list.filter(e => !ruckDone(e)).length+' to do · pick one'}</span></div>
+    <PlayBar filters/>
     <p className="lt-vidmap-msg"><Msg k="ruck"/></p>
-    <div className="lt-meas-list">{list.length ? list.map(e =>
-      <Row key={e.id} e={e} open={e.id === state.measureId} todo={!ruckDone(e)} onPick={() => { selectRuck(e.id); say('ruck', ''); }}>
-        <button onClick={() => removeEvent(e.id)} title="Remove">✕</button></Row>)
-      : <div className="empty">No tackles tagged against the video yet.</div>}</div>
+    <LogList className="lt-meas-list" empty="No tackles tagged against the video yet."
+      rows={list.map(e => queueRow(e, !ruckDone(e), () => { selectRuck(e.id); say('ruck', ''); },
+        {buttons: <button onClick={() => removeEvent(e.id)} title="Remove">✕</button>}))}/>
   </div>;
 }
 
@@ -302,15 +302,39 @@ export function PlayersCard(){
   const list = playerList();
   const q = state.playerQuery;
   return <div className="card lt-players">
-    <h3>Players <Info tip="Each event of the kinds chosen in Setup plays from just before. Type the shirt number and press Enter (another number adds a second player). Enter with nothing typed moves on; Esc skips. Space pauses, ← → skip 5 s, M mutes."/></h3>
+    <h3>Players <Info tip={`Each event of the kinds chosen in Setup plays from just before. Type the shirt number and press ${keyFor('accept')} (another number adds a second player). ${keyFor('accept')} with nothing typed moves on; ${keyFor('reject')} skips. ${keyFor('playPause')} pauses, ${keyFor('back5')} ${keyFor('on5')} skip 5 s, ${keyFor('prevItem')} ${keyFor('nextItem')} the previous / next still to name.`}/></h3>
     <div className="lt-now"><span className="lt-now-zone">{open ? 'Who? · '+eventLabel(open) : toName().length+' to name · pick one'}</span>
       <span className="lt-query">{q ? '#'+q+(playerName(Number(q)) ? ' '+playerName(Number(q)) : '') : ''}</span></div>
-    <PlayBar/>
+    <PlayBar filters/>
     <p className="lt-vidmap-msg"><Msg k="players"/></p>
-    <div className="lt-meas-list">{list.length ? list.map(e =>
-      <Row key={e.id} e={e} open={e.id === state.measureId} todo={!e.players?.length} onPick={() => { selectPlayerEvent(e.id); say('players', ''); }}>
-        {(e.players ?? []).map(p => <button key={p.num} className="lt-pchip" title="Remove" onClick={() => removePlayer(e.id, p.num)}>{playerTag(p.num)} ✕</button>)}
-      </Row>) : <div className="empty">Nothing to name yet: events of the kinds chosen in Setup show here.</div>}</div>
+    <LogList className="lt-meas-list" empty="Nothing to name yet: events of the kinds chosen in Setup show here."
+      rows={list.map(e => queueRow(e, !e.players?.length, () => { selectPlayerEvent(e.id); say('players', ''); },
+        {buttons: (e.players ?? []).map(p => <button key={p.num} className="lt-pchip" title="Remove" onClick={() => removePlayer(e.id, p.num)}>{playerTag(p.num)} ✕</button>)}))}/>
+  </div>;
+}
+
+/* ---- the video's layers, on every view ---- */
+
+/* What's drawn over the video, the same on every pass. Event names can
+   be thinned out by type, from those tagged against the video. */
+export function VideoOverlay(){
+  useStore();
+  useVideo();
+  const cam = getVideo()?.cam;
+  const types = state.tagNames ? EVENT_TYPES.filter(t => state.events.some(e => e.type === t && e.videoTime != null && !isSuggested(e))) : [];
+  return <div className="lt-layers">
+    <div className="lt-layers-row">
+      <label title="Z · Shades the ball's zone on the video, from Track: blue our ball, red theirs, yellow nobody's; BALL DEAD / CLOCK OFF over the picture">
+        <input type="checkbox" checked={state.overlay} onChange={toggleOverlay}/> Position &amp; possession <kbd>Z</kbd></label>
+      <label title="Puts each event's name over the picture as the video reaches it, where BALL DEAD shows">
+        <input type="checkbox" checked={state.tagNames} onChange={toggleTagNames}/> Event names</label>
+      {cam && <label title="V · Draws the pitch lines over the paused video, to check the calibration">
+        <input type="checkbox" checked={cam.lines} onChange={() => command('toggleLines')}/> Lines <kbd>V</kbd></label>}
+    </div>
+    {types.length > 0 && <div className="lt-layers-types">
+      {types.map(t => <button key={t} className={'lt-ltype'+(state.hideTypes.includes(t) ? ' off' : '')}
+        title={(state.hideTypes.includes(t) ? 'Show ' : 'Hide ')+CATALOGUE[t].name+' over the video'} onClick={() => toggleHideType(t)}>{CATALOGUE[t].name}</button>)}
+    </div>}
   </div>;
 }
 
@@ -324,7 +348,6 @@ export function VideoMapBar(){
   return <div className="lt-vidmap" style={{display: 'block'}}>
     <div className="lt-vidmap-btns">
       <button className={cam.place ? 'active' : ''} onClick={() => command('togglePlace')}>Place on video</button>
-      <button className={cam.lines ? 'active' : ''} onClick={() => command('toggleLines')}>Show lines</button>
       <button className={cam.calibrating ? 'active' : ''} onClick={() => command('calibrate')}>Calibrate</button>
       <Info left tip={cam.calibrated ? 'Calibrated. Pause the video and click where it happened, using the tool picked below.'
         : 'Not calibrated yet: across the pitch is right, but along it can be a few metres out. Calibrate once per match.'}/>

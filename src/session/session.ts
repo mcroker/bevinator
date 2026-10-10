@@ -9,10 +9,10 @@ import { cleanMark } from '../sanitize';
 import type { TrackMark } from '../types';
 
 export const SESSION_KEYS = [
-  'currentHalf', 'pendingKickId', 'tagMode', 'measureId', 'openRuckId', 'reviewId', 'reviewQueue',
+  'currentHalf', 'pendingKickId', 'tagMode', 'measureId', 'openRuckId', 'reviewId',
   'myEventIds', 'myMarkIds', 'myMapItemIds', 'playerQuery', 'external', 'view',
   'whyId', 'whyTagged', 'sp', 'armed', 'pausedForAsk', 'heldJump', 'nudge',
-  'liveOnly', 'pauseAsk', 'tagOverlay', 'tagNames', 'allTags', 'share', 'msg', 'reviewSkipDead',
+  'play', 'controlOut', 'pauseAsk', 'overlay', 'tagNames', 'hideTypes', 'allTags', 'share', 'msg',
 ] as const satisfies readonly (keyof State)[];
 
 type SessionKey = typeof SESSION_KEYS[number];

@@ -7,6 +7,19 @@
 
 export interface VeoMarker { label: string; seconds: number; }
 
+/* Veo's markers sit a little ahead of the moment itself, by a different
+   amount for each kind, so what Track takes from them comes this many
+   seconds later. Half start is on the kick-off. */
+const VEO_DELAYS: [RegExp, number][] = [
+  [/^half start$/i, 0],
+  [/^half end$/i, 3],
+  [/^try$/i, 3],
+  [/^conversion$/i, 3],
+  [/^lineout$/i, 3],
+  [/^scrum$/i, 3],
+];
+export const delayFor = (label: string) => VEO_DELAYS.find(([re]) => re.test(label))?.[1] ?? 0;
+
 export function matchSlug(path = location.pathname): string | null {
   const m = path.match(/^\/matches\/([^/]+)/);
   return m ? m[1] : null;

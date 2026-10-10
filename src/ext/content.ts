@@ -15,7 +15,7 @@ import { say } from '../flash';
 import { setTeams, setHalf, fixTagMode } from '../tagging';
 import { reviewPlayback } from '../review';
 import { suggestFromTrack } from '../infer';
-import { liveSpans, markZone, setExternalMarks } from '../track';
+import { markZone, setExternalMarks } from '../track';
 import { measureClick } from '../measure';
 import { isSharing, joinSharing, patchEvent, putMark, sharedMatchExists, stopSharing } from '../sync/sync';
 import type { StorageAdapter } from '../persistence';
@@ -23,30 +23,17 @@ import type { TimeSource, TrackMark } from '../types';
 import { disconnect, onCommand, postVideo } from '../session/link';
 import { hubBus } from '../session/bus';
 import { getVideo, halfOf, halvesKnown, videoLabelAt, type VideoState } from '../session/video';
-import { findVideo, halfStarts, loadCameraData, matchSlug, matchTeams, readMarkers } from './veo';
+import { delayFor, findVideo, halfStarts as veoHalfStarts, loadCameraData, matchSlug, matchTeams, readMarkers } from './veo';
 import { createVideoPlace, type VideoPlace } from './video-place';
 import { createTimelineRows } from './timeline-rows';
-import { createPlaylist } from './playlist';
+import { createPlayFollower } from './play';
 import { mountPanel } from './ui/Panel';
 import {
-  answerTag, askSuggestion, askVeo, chooseInAsk, decideVeoNow, halfNow, measureControls, passKey, pressControl,
-  pressMeasure, questionKey, tagOverlay, trackBand, trackControls, watchWhistles,
+  answerTag, askSuggestion, askVeo, chooseInAsk, skipAsk, decideVeoNow, halfNow, measureControls, passKey, pressControl,
+  pressMeasure, trackControls, videoOverlay, watchWhistles,
 } from './passes';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap';
-
-/* Veo's markers sit a little ahead of the moment itself, by a different
-   amount for each kind, so what Track takes from them comes this many
-   seconds later. Half start is on the kick-off. */
-const VEO_DELAYS: [RegExp, number][] = [
-  [/^half start$/i, 0],
-  [/^half end$/i, 3],
-  [/^try$/i, 3],
-  [/^conversion$/i, 3],
-  [/^lineout$/i, 3],
-  [/^scrum$/i, 3],
-];
-const delayFor = (label: string) => VEO_DELAYS.find(([re]) => re.test(label))?.[1] ?? 0;
 
 let current: { slug: string; host: HTMLElement; cleanup: () => void } | null = null;
 
@@ -95,6 +82,11 @@ function rehalveEvents(starts: number[]): boolean {
    lands on the same one without passing codes around. */
 const sharedIdFor = (slug: string) => 'veo-' + slug.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60);
 
+/* Veo's "Half start" markers, less any rejected in Track (✕): a stray one
+   would otherwise set the halves. Ids as in readVeo. */
+const halfStarts = (ms = readMarkers()) =>
+  veoHalfStarts(ms).filter(s => !state.dismissed.includes('veo-half-'+Math.round(s * 10)));
+
 const veoTime: TimeSource = {
   seconds: () => findVideo()?.currentTime ?? 0,
   label: () => videoLabelAt(findVideo()?.currentTime ?? 0, halfStarts()),
@@ -111,13 +103,27 @@ const veoTime: TimeSource = {
 };
 
 /* The windows detached from this tab connect here (panel.tsx): the panel
-   ('livetag') or the timeline ('livetag-timeline'). While a panel window
-   is open the docked panel steps aside; a timeline window leaves it be. */
+   ('livetag'), the timeline ('livetag-timeline'), the keys ('livetag-keys')
+   or the video control ('livetag-control'). While a panel window is open
+   the docked panel steps aside; while a control window is open the panels
+   show a line in the control's place (state.controlOut); the others leave
+   it be. */
 const hub = hubBus();
-let panelWindows = 0;
+let panelWindows = 0, controlWindows = 0;
+const setControlOut = (n: number) => {
+  controlWindows = Math.max(0, n);
+  if(state.controlOut === controlWindows > 0) return;
+  state.controlOut = controlWindows > 0;
+  changed();
+};
 chrome.runtime.onConnect.addListener(port => {
-  if(!current || (port.name !== 'livetag' && port.name !== 'livetag-timeline')) return;
+  if(!current || !['livetag', 'livetag-timeline', 'livetag-keys', 'livetag-control'].includes(port.name)) return;
   hub.add(port);
+  if(port.name === 'livetag-control'){
+    setControlOut(controlWindows + 1);
+    port.onDisconnect.addListener(() => setControlOut(controlWindows - 1));
+    return;
+  }
   if(port.name !== 'livetag') return;
   panelWindows++;
   detached = true;
@@ -151,12 +157,15 @@ async function mount(slug: string){
   fixTagMode('detailed');
   // An autosave may have been left on another pass; always open on Tag.
   state.view = 'tag';
+  state.controlOut = controlWindows > 0; // startApp reset it
 
   const panel = mountPanel(host, {veo: true}, {
     hide: () => { hidden = true; layout(); },
     show: () => { hidden = false; layout(); },
     detach: () => { chrome.runtime.sendMessage({open: slug}).catch(() => {}); },
     timeline: () => { chrome.runtime.sendMessage({open: slug, kind: 'timeline'}).catch(() => {}); },
+    keys: () => { chrome.runtime.sendMessage({open: slug, kind: 'keys'}).catch(() => {}); },
+    control: () => { chrome.runtime.sendMessage({open: slug, kind: 'control'}).catch(() => {}); },
   });
 
   // Someone already shares this recording: follow it.
@@ -183,17 +192,18 @@ async function mount(slug: string){
     } : null);
   };
 
-  /* Track's Space: on to the next of Veo's events after the video's time,
-     from 3 s before it so it can be seen forming, playing. */
-  const nextVeoEvent = () => {
+  /* Track's ⇧→ / ⇧←: on (or back) to the next of Veo's events from the
+     video's time, from 3 s before it so it can be seen forming, playing.
+     Back skips the one just jumped to, so presses step through them. */
+  const nextVeoEvent = (dir: number) => {
     const v = findVideo();
     if(!v) return;
-    const next = readMarkers().map(m => ({label: m.label, t: m.seconds + delayFor(m.label)}))
-      .filter(m => m.t > v.currentTime + 3.5).sort((a, b) => a.t - b.t)[0];
-    if(!next){ say('track', 'No more Veo events after here.'); return; }
+    const ms = readMarkers().map(m => ({label: m.label, t: m.seconds + delayFor(m.label)})).sort((a, b) => a.t - b.t);
+    const next = dir < 0 ? ms.filter(m => m.t - 3 < v.currentTime - 1).pop() : ms.find(m => m.t > v.currentTime + 3.5);
+    if(!next){ say('track', dir < 0 ? 'No Veo events before here.' : 'No more Veo events after here.'); return; }
     v.currentTime = Math.max(0, next.t - 3);
     v.play().catch(() => {});
-    say('track', 'Next: '+next.label);
+    say('track', (dir < 0 ? 'Back to: ' : 'Next: ')+next.label);
   };
 
   /* What the windows ask of the video. */
@@ -204,7 +214,7 @@ async function mount(slug: string){
   onCommand('toggleMute', () => { const v = findVideo(); if(v) v.muted = !v.muted; });
   onCommand('skip', (d: number) => { const v = findVideo(); if(v) v.currentTime = Math.max(0, v.currentTime + (Number(d) || 0)); });
   onCommand('rate', (r: number) => { rate = Number(r) || 1; const v = findVideo(); if(v) v.playbackRate = rate; sendVideo(); });
-  onCommand('nextVeoEvent', nextVeoEvent);
+  onCommand('nextVeoEvent', (d: number) => nextVeoEvent(Number(d) || 1));
   onCommand('togglePlace', () => videoPlace?.togglePlace());
   onCommand('toggleLines', () => videoPlace?.toggleLines());
   onCommand('calibrate', () => videoPlace?.calibrate());
@@ -215,14 +225,14 @@ async function mount(slug: string){
   let clicksSig = '';
   function setVideoClicks(){
     const view = state.view;
-    const sig = view+'|'+state.tagOverlay+'|'+state.tagNames+'|'+!!videoPlace;
+    const sig = view+'|'+state.overlay+'|'+state.tagNames+'|'+!!videoPlace;
     if(sig === clicksSig || !videoPlace) return;
     clicksSig = sig;
-    videoPlace.setOverlay(view === 'track' ? trackBand : view === 'tag' && (state.tagOverlay || state.tagNames) ? tagOverlay : null);
+    videoPlace.setOverlay(state.overlay || state.tagNames ? videoOverlay : null);
     videoPlace.setControls(view === 'track' ? trackControls : view === 'measure' ? measureControls : null,
       view === 'track' ? pressControl : pressMeasure);
     videoPlace.setAsk(view === 'track' ? askVeo : view === 'tag' ? askSuggestion : null,
-      view === 'track' ? decideVeoNow : answerTag, chooseInAsk);
+      view === 'track' ? decideVeoNow : answerTag, chooseInAsk, skipAsk);
     videoPlace.setClicks(
       view === 'track' ? (p, side) => markZone(p, side ?? undefined)
       : view === 'measure' ? p => measureClick(p)
@@ -237,28 +247,8 @@ async function mount(slug: string){
     sendVideo();
   });
 
-  /* Pass 2 plays live time only: the playlist jumps each stoppage. A
-     question on screen when it would skip on: stop there instead, and
-     make the jump once it's answered (passes.ts afterAnswer). */
-  const playlist = createPlaylist(s => veoTime.seek(s), () => findVideo()?.pause(), next => {
-    if(!questionKey() || !state.pauseAsk) return false;
-    findVideo()?.pause();
-    state.pausedForAsk = true;
-    state.heldJump = next;
-    changed();
-    return true;
-  });
-  let spansSig = '';
-  const followPlaylist = (v: HTMLVideoElement) => {
-    if(state.view !== 'tag' || !isFinite(v.duration)){ if(spansSig){ playlist.set(null); spansSig = ''; } return; }
-    const spans = liveSpans(v.duration);
-    const sig = (state.liveOnly ? '' : 'off:')+spans.map(x => x.start.toFixed(1)+'-'+x.end.toFixed(1)).join(',');
-    if(sig !== spansSig){
-      spansSig = sig;
-      playlist.set(state.liveOnly ? spans : null);
-    }
-    if(state.liveOnly) playlist.tick(v.currentTime, !v.paused);
-  };
+  /* Each pass plays what its video control's filter says (play.ts). */
+  const followPlay = createPlayFollower(s => veoTime.seek(s), () => findVideo()?.pause());
 
   /* Suggestions (infer.ts) are made as Track and Veo's markers come in,
      not only from Review's button: re-run whenever what they read from
@@ -287,7 +277,9 @@ async function mount(slug: string){
   const unsub = subscribe(() => {
     if(current !== entry) return;
     const d = state.dismissed.join()+'#'+state.accepted.join();
-    if(d !== decisionsSig){ decisionsSig = d; applyVeo(); }
+    // Read Veo's markers afresh: a half start rejected or restored moves
+    // the halves the others fall in.
+    if(d !== decisionsSig){ decisionsSig = d; markerSig = ''; readVeo(); }
     setVideoClicks();
     autoSuggest();
   });
@@ -299,7 +291,7 @@ async function mount(slug: string){
     if(!v) return;
     sendVideo();
     watchWhistles(v.currentTime); // before the playlist jumps the dead spell
-    followPlaylist(v);
+    followPlay(v.currentTime, !v.paused, v.duration);
     if(state.view === 'review') reviewPlayback(v.currentTime, !v.paused);
     const starts = halfStarts();
     if(!halvesKnown(starts)) return;

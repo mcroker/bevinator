@@ -172,6 +172,11 @@ const DEFS = {
   oppConv: {name:'Conversion — opposition (2)', btn:'Conversion (2)', section:'scoring', tone:'negative', outcomes:[], attrs:[]},
   oppPen: {name:'Penalty goal — opposition (3)', btn:'Penalty (3)', section:'scoring', tone:'negative', outcomes:[], attrs:[]},
 
+  // The referee's arm out: advantage to the side not offending, from here
+  // until it's over or play comes back. Marks the start only; no stat
+  // counts it yet.
+  advantage: {name:'Advantage', section:'other', tone:'neutral', outcomes:[],
+    attrs:[{key:'side', name:'To', options:OURS_THEIRS, bare:true}]},
   // A moment to come back to: to review until it's marked done (or
   // changed into what it was). No stat counts it.
   flag: {name:'Follow up', section:'other', tone:'neutral', outcomes:[{key:'done', name:'Done', tone:'positive'}], attrs:[]},

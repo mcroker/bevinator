@@ -9,14 +9,15 @@ import { addMapItem, type PitchPoint } from '../maps/interaction';
 import { activeMap } from '../maps/pitch';
 import { PITCH_H, PITCH_W } from '../maps/tools';
 import {
-  calibrationFrom, contentRect, defaultCalibration, groundToPitch, groundToVideo,
+  calibrationFrom, contentRect, defaultCalibration, groundToPitch, groundToVideo, halfwayFrom,
   pitchToGround, videoToGround, type Calibration, type Ground,
 } from './projection';
 import { findVideo, isStandardView, type CameraData } from './veo';
 import { say as sayIn } from '../flash';
 import type { CamState } from '../session/video';
+import { KEY, keyFor } from '../keys';
 
-type Mode = 'off' | 'place' | 'calHalf' | 'cal22' | 'track';
+type Mode = 'off' | 'place' | 'calHalf' | 'calHalf2' | 'cal22' | 'track';
 
 export interface VideoPlace {
   togglePlace(): void;
@@ -33,8 +34,9 @@ export interface VideoPlace {
   setControls(fn: ControlsFn | null, press?: (key: string) => void): void;
   /** A question in a box over the picture (a suggestion to accept), where
       BALL DEAD shows: Reject on the left, Accept on the right. `fn` says
-      what to ask each frame (null: nothing); `answer` gets the button. */
-  setAsk(fn: AskFn | null, answer?: (ok: boolean) => void, choose?: (key: string) => void): void;
+      what to ask each frame (null: nothing); `answer` gets the button;
+      `skip` the ✕ top left, which closes it for now, unanswered. */
+  setAsk(fn: AskFn | null, answer?: (ok: boolean) => void, choose?: (key: string) => void, skip?: () => void): void;
   /** For the Setup checklist and the map bar's buttons. */
   status(): CamState;
   destroy(): void;
@@ -88,6 +90,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   let ask: AskFn | null = null;
   let answerAsk: (ok: boolean) => void = () => {};
   let chooseAsk: (key: string) => void = () => {};
+  let skipAsk: () => void = () => {};
   let askSig = '', asking = false;
 
   /* Our own buttons on the video. Their presses stop here, so they
@@ -116,6 +119,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     const t = e.target as HTMLElement;
     if(t.closest('[data-ask], [data-choose]')) e.preventDefault();
     const a = t.closest<HTMLElement>('[data-ask]')?.dataset.ask;
+    if(a === 'skip'){ skipAsk(); return; }
     if(a){ answerAsk(a === 'ok'); return; }
     const c = t.closest<HTMLElement>('[data-choose]')?.dataset.choose;
     if(c){ chooseAsk(c); askSig = ''; }
@@ -131,6 +135,9 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     const esc = (t: string) => t.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]!));
     const btn = 'font:700 14px Barlow,sans-serif;padding:8px 18px;border-radius:7px;cursor:pointer;min-width:110px;';
     askBox.innerHTML =
+      '<button data-ask="skip" title="Close for now: asked again when the video next plays past it" style="position:absolute;left:-12px;top:-12px;'+
+        'width:26px;height:26px;padding:0;border-radius:50%;background:#0F131A;border:1px solid #F5A623;color:#E6E8EC;cursor:pointer;font:700 14px/24px Barlow,sans-serif;'+
+        'box-shadow:0 2px 8px rgba(0,0,0,.5);">✕</button>'+
       '<div style="font:700 18px Barlow,sans-serif;color:#F5A623;">'+esc(q.title)+'</div>'+
       (q.detail ? '<div style="font:500 14px Barlow,sans-serif;">'+esc(q.detail)+'</div>' : '')+
       (q.choices ?? []).map(row => '<div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;font:500 13px Barlow,sans-serif;">'+
@@ -143,9 +150,44 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
       (q.ticks ?? []).map(t => '<button data-choose="'+esc(t.key)+'" style="font:500 13px Barlow,sans-serif;background:transparent;border:none;color:#E6E8EC;cursor:pointer;padding:2px 4px;">'+
         (t.on ? '☑' : '☐')+' '+esc(t.label)+'</button>').join('')+
       '<div style="display:flex;gap:12px;">'+
-        '<button data-ask="no" title="Esc" style="'+btn+'background:transparent;color:#E6E8EC;border:1px solid rgba(230,232,236,.45);">✕ '+esc(q.noLabel ?? 'Reject')+' <span style="opacity:.6;font-weight:500;">Esc</span></button>'+
-        '<button data-ask="ok" title="Enter" style="'+btn+'background:#F5A623;color:#0F131A;border:1px solid #F5A623;">✓ '+esc(q.okLabel ?? 'Accept')+' <span style="opacity:.6;font-weight:500;">Enter</span></button>'+
+        '<button data-ask="no" style="'+btn+'background:transparent;color:#E6E8EC;border:1px solid rgba(230,232,236,.45);">✕ '+esc(q.noLabel ?? 'Reject')+' <span style="opacity:.6;font-weight:500;">'+keyFor('reject')+'</span></button>'+
+        '<button data-ask="ok" style="'+btn+'background:#F5A623;color:#0F131A;border:1px solid #F5A623;">✓ '+esc(q.okLabel ?? 'Accept')+' <span style="opacity:.6;font-weight:500;">'+keyFor('accept')+'</span></button>'+
       '</div>';
+  }
+
+  /* A banner over the picture's top-left corner (the buttons have the
+     right): while calibrating, which line to click next; while clicks place
+     the ball (Track, Locate) with no calibration, a warning, since along the
+     pitch it can be a few metres out. Its clicks stop here. */
+  const banner = document.createElement('div');
+  banner.style.cssText = 'position:absolute;top:10px;left:10px;display:none;align-items:center;gap:10px;max-width:60%;'+
+    'padding:8px 14px;border-radius:8px;pointer-events:auto;font:700 16px Barlow,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.4);';
+  for(const t of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick']) banner.addEventListener(t, e => e.stopPropagation());
+  banner.addEventListener('click', e => { if((e.target as HTMLElement).closest('[data-cal]')) startCalibrating(); });
+  let bannerSig = '';
+  function paintBanner(){
+    const text = mode === 'calHalf' ? 'Click on half-way, near side' : mode === 'calHalf2' ? 'Click on half-way, far side' : mode === 'cal22' ? 'Click on either 22m'
+      : mode === 'track' && !cal ? 'Video Calibration Required' : '';
+    const warn = mode === 'track';
+    const sig = text+'|'+warn;
+    if(sig === bannerSig) return;
+    bannerSig = sig;
+    banner.style.display = text ? 'flex' : 'none';
+    banner.style.background = warn ? 'rgba(232,69,44,.92)' : 'rgba(15,19,26,.85)';
+    banner.style.border = '1px solid '+(warn ? '#E8452C' : '#F5A623');
+    banner.style.color = warn ? '#FFFFFF' : '#F5A623';
+    banner.innerHTML = '';
+    if(!text) return;
+    const span = document.createElement('span');
+    span.textContent = (warn ? '⚠ ' : '')+text;
+    banner.appendChild(span);
+    if(warn){
+      const b = document.createElement('button');
+      b.dataset.cal = '';
+      b.textContent = 'Calibrate';
+      b.style.cssText = 'font:600 13px Barlow,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;background:#FFFFFF;color:#0F131A;border:none;';
+      banner.appendChild(b);
+    }
   }
 
   function paintControls(){
@@ -200,7 +242,10 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   let firstHalfLeft: boolean | null = null;
   let mode: Mode = 'off';
   let lines = false;
-  let calHalfX = 0;
+  let calFirst: Ground | null = null;
+  let calHalf: Pick<Calibration, 'halfX' | 'halfZ' | 'angle'> | null = null;
+  // The calibration's clicks, marked on the video until the lines go off.
+  let calPts: Ground[] = [];
   let resumeMode: Mode = 'off';
   let down: {u: number; v: number} | null = null;
 
@@ -212,15 +257,18 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   layer.appendChild(canvas);
   layer.appendChild(ctl);
   layer.appendChild(askBox);
+  layer.appendChild(banner);
   document.body.appendChild(layer);
 
   // Calibrating can start from Maps or from Setup; say it in both.
   const say = (text: string) => { for(const k of ['vid', 'setup', 'track', 'meas'] as const) sayIn(k, text); };
   const calibration = () => cal || defaultCalibration(data);
+  const calibrating = () => mode === 'calHalf' || mode === 'calHalf2' || mode === 'cal22';
 
   chrome.storage.local.get(calKey).then(r => {
     const c = r[calKey] as Partial<Calibration> | undefined;
-    if(c && isFinite(Number(c.halfX)) && Number(c.perMetre) > 0) cal = {halfX: Number(c.halfX), perMetre: Number(c.perMetre)};
+    const n = (k: keyof Calibration) => isFinite(Number(c?.[k])) ? Number(c?.[k]) : 0;
+    if(c && isFinite(Number(c.halfX)) && Number(c.perMetre) > 0) cal = {halfX: n('halfX'), halfZ: n('halfZ'), angle: n('angle'), perMetre: Number(c.perMetre)};
     paint();
   });
   chrome.storage.local.get(attackKey).then(r => {
@@ -234,6 +282,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     const taking = mode !== 'off';
     layer.style.pointerEvents = taking ? 'auto' : 'none';
     layer.style.display = (taking || lines || overlay || controls || ask) ? 'block' : 'none';
+    paintBanner();
     layout();
     onChange();
   }
@@ -319,6 +368,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     paintAsk();
     drawBand(g, v);
     paintControls();
+    drawCalMarks(g, v);
     // While playing the picture runs ahead of the last drawn frame.
     if(!lines || !v.paused) return;
     const t = v.currentTime, c = calibration();
@@ -340,6 +390,49 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     g.globalAlpha = 0.85;
     ACROSS_Y.forEach(y => stroke({x: 0, y}, {x: PITCH_W, y}, lineColour(y)));
     ALONG_X.forEach(x => stroke({x, y: 0}, {x, y: PITCH_H}, '#FFFFFF'));
+  }
+
+  /* Where calibration was clicked, as the targets on engineering drawings
+     and test rigs: a circle in quarters, two black and two white, with a
+     cross hair through it and its number beside it. They're kept on the
+     ground, so they stay on the spot clicked as the camera pans. */
+  function drawCalMarks(g: CanvasRenderingContext2D, v: HTMLVideoElement){
+    if(!calPts.length) return;
+    const dpr = window.devicePixelRatio || 1, W = canvas.width, H = canvas.height;
+    const r = 11 * dpr, arm = 20 * dpr;
+    calPts.forEach((p, i) => {
+      const q = groundToVideo(data, v.currentTime, p);
+      if(!q || q.u < -0.1 || q.u > 1.1 || q.v < -0.1 || q.v > 1.1) return;
+      const x = q.u * W, y = q.v * H;
+      g.globalAlpha = 1;
+      g.lineWidth = 1.5 * dpr;
+      g.strokeStyle = '#0F131A';
+      g.beginPath();
+      g.moveTo(x - arm, y); g.lineTo(x + arm, y);
+      g.moveTo(x, y - arm); g.lineTo(x, y + arm);
+      g.stroke();
+      for(let k = 0; k < 4; k++){
+        g.beginPath();
+        g.moveTo(x, y);
+        g.arc(x, y, r, k * Math.PI / 2, (k + 1) * Math.PI / 2);
+        g.closePath();
+        g.fillStyle = k % 2 ? '#FFFFFF' : '#0F131A';
+        g.fill();
+      }
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.strokeStyle = '#F5A623';
+      g.lineWidth = 2 * dpr;
+      g.stroke();
+      g.font = '700 '+Math.round(14 * dpr)+'px Barlow, sans-serif';
+      g.textAlign = 'left';
+      g.textBaseline = 'bottom';
+      g.lineWidth = 3 * dpr;
+      g.strokeStyle = '#0F131A';
+      g.strokeText(String(i + 1), x + r + 3 * dpr, y - r * 0.4);
+      g.fillStyle = '#F5A623';
+      g.fillText(String(i + 1), x + r + 3 * dpr, y - r * 0.4);
+    });
   }
 
   const uvOf = (e: PointerEvent) => {
@@ -375,16 +468,28 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     if(!g1) return;
 
     if(mode === 'calHalf'){
-      calHalfX = g1.x;
+      calFirst = g1;
+      calPts = [g1];
+      mode = 'calHalf2';
+      say('Now click on halfway on the far side (pan or move on if it\'s out of shot).');
+      paint();
+      return;
+    }
+    if(mode === 'calHalf2'){
+      const h = calFirst && halfwayFrom(calFirst, g1);
+      if(!h || typeof h === 'string'){ say(h || 'Click on halfway on the near side first.'); return; }
+      calHalf = h;
+      calPts.push(g1);
       mode = 'cal22';
       say('Now click anywhere on either 22.');
       paint();
       return;
     }
     if(mode === 'cal22'){
-      const c = calibrationFrom(calHalfX, g1.x);
+      const c = calHalf && calibrationFrom(calHalf, g1);
       if(!c){ say('That is too close to halfway. Click on a 22.'); return; }
       cal = c;
+      calPts.push(g1);
       chrome.storage.local.set({[calKey]: c});
       mode = resumeMode;
       lines = true;
@@ -424,14 +529,26 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
       .finished.then(() => ring.remove(), () => ring.remove());
   }
 
+  function startCalibrating(){
+    resumeMode = mode === 'place' || mode === 'track' ? mode : 'off';
+    mode = 'calHalf';
+    calPts = [];
+    findVideo()?.pause();
+    say('Pause on a clear view and click on the halfway line near the near touchline.');
+    paint();
+  }
+
   const swallow = (e: Event) => { e.stopPropagation(); };
   layer.addEventListener('pointerdown', onDown);
   layer.addEventListener('pointerup', onUp);
   layer.addEventListener('pointercancel', () => { down = null; });
-  ['click', 'dblclick', 'mousedown', 'mouseup', 'contextmenu'].forEach(t => layer.addEventListener(t, swallow));
+  ['click', 'dblclick', 'mousedown', 'mouseup'].forEach(t => layer.addEventListener(t, swallow));
+  // On a Mac, Ctrl+click (Track's nobody's ball) is a right click: the menu
+  // would open and eat the pointerup, so the click never landed.
+  layer.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); });
 
   const onKey = (e: KeyboardEvent) => {
-    if(e.key === 'Escape' && mode !== 'off' && mode !== 'track'){ mode = 'off'; say(''); paint(); }
+    if(e.key === KEY.reject && mode !== 'off' && mode !== 'track'){ if(calibrating()) calPts = []; mode = 'off'; say(''); paint(); }
   };
   document.addEventListener('keydown', onKey, true);
 
@@ -452,10 +569,10 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
         return;
       }
       mode = mode === 'place' ? 'off' : 'place';
-      say(mode === 'place' ? 'Click on the video to place the tool picked below. Esc to stop.' : '');
+      say(mode === 'place' ? 'Click on the video to place the tool picked below. '+keyFor('reject')+' to stop.' : '');
       paint();
     },
-    toggleLines(){ lines = !lines; paint(); },
+    toggleLines(){ lines = !lines; if(!lines) calPts = []; paint(); },
     setControls(fn, press){
       controls = fn;
       pressControl = press ?? (() => {});
@@ -466,10 +583,11 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
       overlay = fn;
       refresh();
     },
-    setAsk(fn, answer, choose){
+    setAsk(fn, answer, choose, skip){
       ask = fn;
       answerAsk = answer ?? (() => {});
       chooseAsk = choose ?? (() => {});
+      skipAsk = skip ?? (() => {});
       askSig = '';
       if(!fn){ asking = false; askBox.style.display = 'none'; }
       refresh();
@@ -483,12 +601,8 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
       paint();
     },
     calibrate(){
-      if(mode === 'calHalf' || mode === 'cal22'){ mode = resumeMode; say(''); paint(); return; }
-      resumeMode = mode === 'place' || mode === 'track' ? mode : 'off';
-      mode = 'calHalf';
-      findVideo()?.pause();
-      say('Pause on a clear view and click anywhere on the halfway line.');
-      paint();
+      if(calibrating()){ mode = resumeMode; calPts = []; say(''); paint(); return; }
+      startCalibrating();
     },
     toggleAttack(){
       firstHalfLeft = !firstHalfLeft;
@@ -497,7 +611,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
       paint();
     },
     status: () => ({calibrated: !!cal, attack: firstHalfLeft === null ? null : firstHalfLeft ? 'left' : 'right',
-      place: mode === 'place', lines, calibrating: mode === 'calHalf' || mode === 'cal22'}),
+      place: mode === 'place', lines, calibrating: calibrating()}),
     destroy(){
       cancelAnimationFrame(raf);
       clearInterval(timer);

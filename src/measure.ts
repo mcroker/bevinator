@@ -153,7 +153,7 @@ export function cancelMeasure(){ first = null; }
 
 /* ---- rucks (pass 5) ----
    A ruck may follow any tackle, so pass 5 plays each tackle made and times
-   the ruck on it: R when the ball comes out, N when there was no ruck.
+   the ruck on it: U when the ball comes out, N when there was no ruck.
    Older builds tagged ruck events; those are timed the same way. */
 
 export const ruckList = () => state.events
@@ -161,7 +161,7 @@ export const ruckList = () => state.events
   .sort((a, b) => a.half - b.half || a.videoTime! - b.videoTime!);
 export const ruckDone = (e: TagEvent) => e.dur != null || e.attrs?.ruck === 'none';
 
-// Shift+R: the ruck formed now, not at the tackle. Not stored: only `dur` is.
+// Shift+U: the ruck formed now, not at the tackle. Not stored: only `dur` is.
 let ruckStart: number | null = null;
 
 /** Pass 5: open a tackle: it plays from a second before. */
@@ -183,15 +183,15 @@ function nextRuck(e: TagEvent): boolean {
   return !!next;
 }
 
-/** R: the ball is out. Shift+R: the ruck formed now (later than the
-    tackle), then R for the ball out. */
+/** U: the ball is out. Shift+U: the ruck formed now (later than the
+    tackle), then U for the ball out. */
 export function timeRuck(reset: boolean): string {
   const e = openRuck();
   if(!e) return 'Pick a tackle from the list.';
   const now = currentSeconds();
   if(reset){
     ruckStart = now;
-    return 'Ruck formed. R when the ball is out.';
+    return 'Ruck formed. U when the ball is out.';
   }
   const dur = Math.max(0, Math.round((now - (ruckStart ?? e.videoTime!)) * 10) / 10);
   e.dur = dur;

@@ -128,8 +128,15 @@
 .tag-view .lt-passbar, .review-view .lt-passbar{ display: block; }
 .lt-passbar .lt-play{ margin-bottom: 6px; }
 .lt-passbar label{ font-size: 12.5px; color: var(--muted); margin-right: 12px; }
-.lt-only-review{ display: none; }
-.review-view .lt-only-review{ display: inline; }
+.lt-layers{ margin: 0 0 8px; font-size: 12.5px; color: var(--muted); }
+.lt-layers-row{ display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.lt-layers-types{ display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.lt-ltype{
+  background: var(--surface-alt); border: 1px solid var(--line); color: var(--text); border-radius: 12px;
+  font-family: 'Barlow'; font-size: 11.5px; padding: 1px 8px; cursor: pointer;
+}
+.lt-ltype.off{ color: var(--muted); text-decoration: line-through; opacity: 0.6; }
+.lt-layers kbd{ font: 600 10.5px Barlow, sans-serif; padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; margin-left: 2px; }
 .review-view .lt-only-tag{ display: none; }
 
 /* Track (pass 1) and Measure (pass 4): the video does the work; the panel
@@ -223,6 +230,31 @@
 .lt-rates{ display: inline-flex; gap: 4px; margin-left: auto; }
 .lt-play .lt-mute.active{ color: var(--amber); border-color: var(--amber); }
 .lt-rates button.active{ background: var(--amber); color: var(--ink); border-color: var(--amber); }
+.lt-play .lt-jump{ min-width: 32px; font-size: 16px; line-height: 1; padding: 5px 9px; }
+/* The video control (PlayBar.tsx): ⧉ top right moves it to its own window. */
+.lt-vc{ position: relative; }
+/* Two lines in the 440px panel: the transport and speeds, then what plays. */
+.lt-vc .lt-play{ gap: 4px; margin-bottom: 6px; }
+.lt-vc .lt-play button{ padding: 5px 7px; font-size: 12px; }
+.lt-vc .lt-play .lt-pp, .lt-vc .lt-play .lt-mute{ min-width: 32px; }
+.lt-vc .lt-play .lt-jump{ min-width: 26px; padding: 3px 7px; font-size: 15px; }
+.lt-vc .lt-rates{ gap: 3px; }
+.lt-vc .lt-rates button{ padding: 5px 6px; }
+.lt-vc.detachable{ padding-right: 24px; }
+.lt-vc-detach{ position: absolute; top: 0; right: 0; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 4px; }
+.lt-vc-detach:hover{ color: var(--text); }
+.lt-vc-out{ font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+.lt-playfilter{ display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.lt-playfilter > span{ font-family: 'Barlow Condensed'; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.lt-playfilter button{
+  background: var(--surface-alt); border: 1px solid var(--line); color: var(--text);
+  font-family: 'Barlow'; font-weight: 600; font-size: 12px; padding: 4px 9px; border-radius: 6px; cursor: pointer;
+}
+.lt-playfilter button small{ margin-left: 5px; font-weight: 500; opacity: .75; }
+.lt-playfilter button.active{ background: var(--amber); color: var(--ink); border-color: var(--amber); }
+.lt-playfilter button:disabled{ opacity: .4; cursor: default; }
+.lt-vc-window{ padding: 10px 14px; border-left: none; }
+.lt-vc-time{ color: var(--text); font-variant-numeric: tabular-nums; }
 .lt-track-hint{ font-size: 12px; color: var(--muted); line-height: 1.45; margin: 0 0 4px; }
 .lt-track-hint b{ color: var(--text); }
 .lt-track-head{
@@ -339,3 +371,33 @@
 .lt-nudge-btns{ display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
 .lt-nudge-btns button{ font-family: 'Barlow'; font-size: 12px; padding: 4px 12px; border-radius: 6px; cursor: pointer; border: 1px solid var(--line); background: none; color: var(--text); }
 .lt-nudge-btns button.primary{ background: var(--amber); border-color: var(--amber); color: var(--ink); font-weight: 600; }
+
+/* The keys pane (Keys ⌨ or ?): floats over the panel's top right, below
+   the top bar, and scrolls on its own. ⧉ moves it to a window. */
+.lt-body{ position: relative; }
+.lt-hide.on{ border-color: var(--amber); color: var(--amber); }
+.lt-keys{
+  position: absolute; top: 38px; right: 10px; z-index: 50;
+  width: min(340px, calc(100% - 20px)); max-height: calc(100% - 60px); overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--amber-deep); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.5); padding: 8px 12px 10px; font-size: 12.5px;
+}
+.lt-keys-head{
+  display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;
+  font-family: 'Barlow Condensed'; font-weight: 700; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--amber);
+}
+.lt-keys-head button{ background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 4px; }
+.lt-keys-head button:hover{ color: var(--text); }
+.lt-keys-group h4{
+  margin: 8px 0 3px; font-family: 'Barlow Condensed'; font-weight: 700; font-size: 11px;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+.lt-key{ display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: baseline; padding: 2px 0; }
+.lt-key kbd{
+  justify-self: start; font-family: 'Barlow'; font-weight: 600; font-size: 11.5px; white-space: nowrap;
+  background: var(--surface-alt); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px;
+}
+.lt-keys-note{ margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+/* In a window of its own (?kind=keys). */
+.lt-keys-window{ padding: 12px 16px; overflow-y: auto; font-size: 13px; border-left: none; }
+.lt-keys-window .lt-key{ grid-template-columns: 96px 1fr; }

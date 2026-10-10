@@ -18,6 +18,8 @@ export type UndoEntry =
   | {t: 'mark-'; m: TrackMark}
   // a mark moved in time: as it was, and the event that moved with it
   | {t: 'mark='; m: TrackMark; e?: {id: string; time: string; videoTime?: number}}
+  // an event moved in time (Track's ⇆ on an advantage): as it was
+  | {t: 'event='; e: {id: string; time: string; videoTime?: number}}
   | {t: 'group'; label: string; items: UndoEntry[]};
 
 let group: UndoEntry[] | null = null;
@@ -86,6 +88,13 @@ function apply(entry: UndoEntry){
         e.time = entry.e.time; e.videoTime = entry.e.videoTime;
         patchEvent(e.id, {time: e.time, videoTime: e.videoTime ?? null});
       }
+      return;
+    }
+    case 'event=': {
+      const e = state.events.find(x => x.id === entry.e.id);
+      if(!e) return;
+      e.time = entry.e.time; e.videoTime = entry.e.videoTime;
+      patchEvent(e.id, {time: e.time, videoTime: e.videoTime ?? null});
       return;
     }
     case 'group':

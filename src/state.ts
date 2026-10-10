@@ -1,9 +1,11 @@
 import type { UndoEntry } from './undo';
-import type { EventType, Half, Observations, PitchMap, Player, TagEvent, TagMode, TrackMark, Workflow } from './types';
+import type { EventType, Half, Observations, PitchMap, Player, TagEvent, TagMode, TimedList, TrackMark, Workflow } from './types';
 import { MAP_COLOURS } from './maps/tools';
 
 /** The extension's passes (views), in order. */
 export type View = 'setup' | 'track' | 'tag' | 'review' | 'measure' | 'rucks' | 'players' | 'stats';
+/** What a pass plays: the whole video, the halves, ball-in-play time, or its queue. */
+export type PlayFilter = 'all' | 'game' | 'live' | 'queue';
 
 /** A scrum or lineout tagged in Tag, being confirmed. winner 'none': a scrum not completed. */
 export interface SetPieceAsk { id: string; key: 'feed' | 'throw'; team?: 'us' | 'opp'; winner?: 'us' | 'opp' | 'none' }
@@ -52,9 +54,8 @@ function initialState(){ return {
   // Pass 4, per person: the kick or carry being measured, and a ruck being timed.
   measureId: null as string | null,
   openRuckId: null as string | null,
-  // Pass 3 review: the event open, and whether the queue is playing.
+  // Pass 3 review: the event open.
   reviewId: null as string | null,
-  reviewQueue: false,   // pass 3: play only the events still needing something, in turn
   undo: [] as UndoEntry[],     // this person's actions, newest last (undo.ts)
   myEventIds: [] as string[],   // tagged by this person: undo only takes these back
   myMapItemIds: [] as string[],
@@ -71,28 +72,29 @@ function initialState(){ return {
   pausedForAsk: false,
   heldJump: null as number | null,
   nudge: null as Nudge | null,
-  // Pass 2's playback choices.
-  liveOnly: true,
+  // What each pass plays (play-filter.ts): all, game time, live time or its queue.
+  play: {} as Partial<Record<View, PlayFilter>>,
+  controlOut: false, // the video control is in a window of its own (set by the Veo tab)
   pauseAsk: true,
-  tagOverlay: true,
-  tagNames: true,
+  overlay: true, // Track's zone band on the video, in every pass (Z)
+  tagNames: true, // each event's name over the video as it's reached, in every pass
+  hideTypes: [] as EventType[], // types whose names don't show over the video
   allTags: false,
   // A shared match, as this person's Veo tab or main window follows it.
   share: {code: null as string | null, status: 'off' as ShareStatus, error: ''},
   msg: {} as Partial<Record<MsgKey, Msg>>,
-
-  reviewSkipDead: true, // against a video: playback jumps over dead-ball spans
 
   /* ---- window ---- */
   tab: 'defence' as Tab,  // the tagging tab, or Review / Maps / Stats (web)
   reviewNowId: null as string | null, // the event the video has reached, in Review
   reviewType: '' as EventType | '',
   reviewTodoOnly: false,
-  reviewExpand: true,   // rows still wanting something show the buttons to answer them
   reviewFollow: true,   // against a video: the list keeps pace while it plays
+  listTime: {track: 3, tag: 0, review: 0} as Record<TimedList, number>, // each list spaced by time: px per second, 0 stacked (ui/timeLayout.tsx); Track starts in Time
   activeMapId: null as string | null,
   mapTool: 'ruck',
   mapColour: MAP_COLOURS[0],
+  keysOpen: false,      // the extension's keys pane (? or Keys)
   dragStart: null as { x: number; y: number } | null,
   clockTimer: null as ReturnType<typeof setInterval> | null,
   storageArmed: false, // held back until the resume decision is made

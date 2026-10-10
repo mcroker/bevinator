@@ -69,7 +69,26 @@ export function marksIn(half: Half): TrackMark[] {
   // Against a video, where positions are tracked the restart is always a
   // click on the ball; any bare "ball live" there is from an earlier build.
   const clicked = canSeek() ? new Set(all.filter(m => m.kind === 'zone').map(m => m.half)) : new Set<number>();
-  return all.filter((m, i) => !(m.kind === 'ball' && m.value === 'live' && !m.how && clicked.has(m.half)) && !redundant(all, i));
+  const twin = twinStarts(all);
+  return all.filter((m, i) => !(m.kind === 'ball' && m.value === 'live' && !m.how && clicked.has(m.half)) && !twin.has(m.id) && !redundant(all, i));
+}
+
+/* A half started twice: Track's own (a click that came before Veo's marker
+   had loaded, or before the marker's time) and Veo's. One start is kept.
+   Track's stands when it's a little ahead of Veo's, since the click was
+   already play and Veo's later start would wipe its possession. Otherwise
+   Veo's stands. Rejecting Veo's brings Track's back. */
+const TWIN = 30; // seconds
+function twinStarts(all: TrackMark[]): Set<string> {
+  const out = new Set<string>();
+  for(const v of all){
+    if(v.kind !== 'period' || v.value !== 'start' || !isExternal(v)) continue;
+    for(const m of all){
+      if(m.kind !== 'period' || m.value !== 'start' || isExternal(m) || m.half !== v.half) continue;
+      out.add(m.t < v.t && v.t - m.t <= TWIN ? v.id : m.id);
+    }
+  }
+  return out;
 }
 
 /* A position is the ball live and the clock running, so a separate "ball
@@ -97,7 +116,7 @@ export function colourCause(t: number, half: HalfNum): string | null {
     else if(m.kind === 'ball') dead = m.value === 'dead' ? m : null;
     else if(m.kind === 'clock') clockOff = m.value === 'off' ? m : null;
     else if(m.value === 'end'){ dead = m; clockOff = m; }
-    else if(m.kind === 'period' && m.value === 'start') start = m;
+    else if(m.kind === 'period' && m.value === 'start'){ start = m; dead = null; clockOff = null; }
   }
   const c = contextAt(t, half);
   if(c.clock === 'off') return clockOff?.id ?? null;
@@ -111,8 +130,8 @@ const isSetPieceRestart = (m: TrackMark) => m.kind === 'ball' && m.value === 'li
 
 const ballTracked = (half: HalfNum) => state.marks.some(m => m.half === half && (m.kind === 'ball' || m.kind === 'period'));
 
-/** What holds at second t of a half. Each half starts with the ball dead,
-    so the first L (or tap) is the kick-off. */
+/** What holds at second t of a half. Each half is dead ball until its start
+    (Half start, Kick-off, or the first click), which is the kick-off. */
 export function contextAt(t: number, half: HalfNum): Context {
   const c: Context = {ball: 'dead', clock: 'on'};
   for(const m of marksIn(half)){
@@ -129,6 +148,9 @@ export function contextAt(t: number, half: HalfNum): Context {
     else if(m.kind === 'clock') c.clock = m.value === 'off' ? 'off' : 'on';
     // The final whistle of a half: dead ball, clock stopped.
     else if(m.value === 'end'){ c.ball = 'dead'; c.clock = 'off'; }
+    // The half under way: it's the kick-off, so the ball is live, whose
+    // not yet known.
+    else if(m.kind === 'period'){ c.ball = 'live'; c.clock = 'on'; c.poss = undefined; c.loose = false; }
   }
   return c;
 }
@@ -167,8 +189,9 @@ export function deadSpans(half: Half): {half: HalfNum; start: number; end: numbe
   const out: {half: HalfNum; start: number; end: number | null; id: string}[] = [];
   let open: {half: HalfNum; start: number; end: number | null; id: string} | null = null;
   const goesDead = (m: TrackMark) => (m.kind === 'ball' && m.value === 'dead') || (m.kind === 'period' && m.value === 'end');
-  // Live again: a position (play is on), or an older file's "ball live".
-  const goesLive = (m: TrackMark) => m.kind === 'zone' || (m.kind === 'ball' && m.value === 'live');
+  // Live again: a position (play is on), a half's start (its kick-off),
+  // or an older file's "ball live".
+  const goesLive = (m: TrackMark) => m.kind === 'zone' || (m.kind === 'ball' && m.value === 'live') || (m.kind === 'period' && m.value === 'start');
   for(const m of marksIn(half).filter(x => x.kind !== 'clock')){
     if(open && open.half !== m.half && !canSeek()){ out.push(open); open = null; }
     if(goesDead(m) && !open) open = {half: m.half, start: m.t, end: null, id: m.id};
@@ -189,8 +212,8 @@ export function liveSpans(duration: number): {start: number; end: number}[] {
   const out: {start: number; end: number}[] = [];
   let from: number | null = null;
   for(const m of ms){
-    const live = m.kind === 'zone' || (m.kind === 'ball' && m.value === 'live');
-    const dead = (m.kind === 'ball' && m.value === 'dead') || m.kind === 'period';
+    const live = m.kind === 'zone' || (m.kind === 'ball' && m.value === 'live') || (m.kind === 'period' && m.value === 'start');
+    const dead = (m.kind === 'ball' && m.value === 'dead') || (m.kind === 'period' && m.value === 'end');
     if(live && from === null) from = m.t;
     else if(dead && from !== null){ out.push({start: from, end: m.t}); from = null; }
   }
@@ -208,6 +231,27 @@ export function liveSpans(duration: number): {start: number; end: number}[] {
     if(last && s.start <= last.end) last.end = Math.max(last.end, s.end); else merged.push({...s});
   }
   return merged;
+}
+
+/** Game time as video spans: each half from its start to its end (Veo's
+    Half start / Half end markers, or Track's), padded 2 s either side.
+    Without an end a half runs to the next half's start; the first half
+    runs on to the end of the video until the second's start is known, so
+    Track can still play on to mark it. null when no half is marked. */
+export function gameSpans(duration: number): {start: number; end: number}[] | null {
+  const ps = marksIn('all').filter(m => m.kind === 'period');
+  if(!ps.length) return null;
+  const out: {start: number; end: number}[] = [];
+  for(const half of [1, 2] as const){
+    const s = ps.find(m => m.half === half && m.value === 'start');
+    const e = ps.find(m => m.half === half && m.value === 'end' && (!s || m.t > s.t));
+    const next = ps.find(m => m.half > half && m.value === 'start');
+    if(!s && !e) continue;
+    const start = s?.t ?? (out[out.length - 1]?.end ?? 0);
+    const end = !next && half === 1 ? duration : e?.t ?? next?.t ?? duration;
+    if(end > start) out.push({start: Math.max(0, start - 2), end: Math.min(duration, end + 2)});
+  }
+  return out.length ? out : null;
 }
 
 /** A kick while the ball is dead: a penalty to touch, a shot at goal. Only
@@ -391,18 +435,6 @@ function markTapped(m: TrackMark){
   if(e){ e.attrs = {...e.attrs, option: 'tap'}; saveEdit(e); }
 }
 
-/** How a penalty or free kick was taken: on the stoppage, and on its event. */
-export function setStoppageOption(option: string): TrackMark | null {
-  const m = currentStoppage();
-  if(!m || !m.reason || !STOPPAGES[m.reason].options?.some(o => o[0] === option)) return null;
-  m.option = option;
-  putMark(m);
-  const e = state.events.find(x => x.id === m.ev);
-  if(e){ e.attrs = {...e.attrs, option}; saveEdit(e); }
-  changed();
-  return m;
-}
-
 /* Restart buttons on the video: how play restarted, by whom, and whether
    that puts the ball somewhere (the lineout, the scrum, halfway). */
 export const RESTARTS: Record<string, string> = {
@@ -524,6 +556,19 @@ export function moveMark(id: string, t: number){
     if(e.videoTime != null) e.videoTime = t;
     patchEvent(e.id, {time: e.time, ...(e.videoTime != null ? {videoTime: t} : {})});
   }
+  changed();
+}
+
+/** Track's ⇆ on an event it lists (advantage): move it to video time t. */
+export function moveEvent(id: string, t: number){
+  const e = state.events.find(x => x.id === id);
+  if(!e || e.videoTime == null) return;
+  t = Math.max(0, Math.round(t*10)/10);
+  if(t === e.videoTime) return;
+  noteUndo({t: 'event=', e: {id: e.id, time: e.time, videoTime: e.videoTime}});
+  e.videoTime = t;
+  e.time = timeLabelAt(t).slice(0, 8);
+  patchEvent(e.id, {time: e.time, videoTime: t});
   changed();
 }
 
