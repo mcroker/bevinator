@@ -29,7 +29,7 @@ import {
   spWords, unconfirmed, VEO_WHY, veoAcceptAll, veoChoice, veoDecide, veoPending,
 } from '../passes';
 import { PlayBar } from './PlayBar';
-import { LogList, type LogRow } from './LogList';
+import { LogList, type LogRow } from '../../ui/LogList';
 import { AddPad } from './AddPad';
 import { TimeLayoutSelect } from '../../ui/timeLayout';
 
@@ -187,7 +187,7 @@ function SetPieceConfirm(){
   if(!sp) return <div className="lt-spconfirm"/>;
   const w = spWords(state.events.find(x => x.id === sp.id)?.type ?? 'lineout');
   const chip = (what: 'team' | 'winner', t: 'us' | 'opp', on: boolean) =>
-    <button className={'lt-spchip '+t+(on ? ' on' : '')} onClick={() => spSet(what, t)}>{t === 'us' ? 'Ours' : 'Theirs'}</button>;
+    <button className={'lt-spchip '+t+(on ? ' on' : '')} onClick={() => spSet(what, t)}>{what === 'winner' ? (t === 'us' ? 'Us' : 'Oppo') : t === 'us' ? 'Ours' : 'Theirs'}</button>;
   return <div className="lt-spconfirm" title={sp.why}>
     <b>{w.title}</b>
     <span>{w.putIn}{chip('team', 'us', sp.team === 'us')}{chip('team', 'opp', sp.team === 'opp')}</span>

@@ -9,7 +9,7 @@ import { cleanMark } from '../sanitize';
 import type { TrackMark } from '../types';
 
 export const SESSION_KEYS = [
-  'currentHalf', 'pendingKickId', 'tagMode', 'measureId', 'openRuckId', 'reviewId',
+  'currentHalf', 'pendingKickId', 'tagMode', 'measureId', 'openRuckId', 'reviewId', 'reviewClip',
   'myEventIds', 'myMarkIds', 'myMapItemIds', 'playerQuery', 'external', 'view',
   'whyId', 'whyTagged', 'sp', 'armed', 'pausedForAsk', 'heldJump', 'nudge',
   'play', 'controlOut', 'pauseAsk', 'overlay', 'tagNames', 'hideTypes', 'allTags', 'share', 'account', 'msg',

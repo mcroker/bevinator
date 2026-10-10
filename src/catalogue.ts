@@ -18,20 +18,24 @@ export type Tone = 'positive' | 'negative' | 'neutral';
 export type Section = 'defence' | 'attack' | 'setpiece' | 'scoring' | 'other';
 
 export interface OutcomeDef { key: string; name: string; tone: Tone }
+export type Side = 'us' | 'opp';
+export interface WinnerDef { us: string; opp: string; none?: string }
 export interface AttrDef {
   key: string; name: string;
   options: [string, string][];
   /** Shown only with these outcomes. */
   when?: string[];
+  /** Shown only when the event meets this (a `When`: the outcome, details,
+      and a set piece's put-in, winner and turnover). */
+  if?: When;
   /** In labels, the option on its own ("Kick-off · ours"). */
   bare?: boolean;
   /** Read as the first option when not set — e.g. a lineout is ours
       unless someone says it was their throw. */
   assumed?: boolean;
   /** What the detail means, for code that works on any type: `side` whose
-      event it is (tackled, kicked, conceded…), `putIn` whose throw or
-      feed. Values are 'us' / 'opp'. */
-  role?: 'side' | 'putIn';
+      event it is (tackled, kicked, conceded…). Values are 'us' / 'opp'. */
+  role?: 'side';
   /** An open question in Review until answered (`needsInfo`). */
   required?: boolean;
 }
@@ -62,10 +66,14 @@ export interface PTagDef {
   confirm?: 'setPiece';
 }
 
-/** Which events of a type a pass takes: 'outcome' or a detail's key, equal
-    to a value or {not: value}. A detail reads as attrOf does (assumed when
-    unset), and is unknown while it's still asked for (`needs`), even if
-    set. */
+/** Which events of a type a pass takes, or a detail shows on: 'outcome'
+    or a detail's key, equal to a value or {not: value}. A detail reads as
+    attrOf does (assumed when unset), and is unknown while it's still asked
+    for (`needs`), even if set. Three more read the type's `putIn` and
+    `winner`: 'putIn' (whose throw or feed, 'us' / 'opp'), 'winner' (who
+    came away with it: 'us' / 'opp' / 'none') and 'turnover' ('yes' when
+    the ball went to the side that didn't put it in, 'no' when it stayed);
+    each is unknown until both are. */
 export type When = Record<string, string | {not: string}>;
 /** What Locate (pass 4) asks, in order: where it was (`pos`), where it
     went (`end`), our choice (`option`), made or missed (`result`). */
@@ -76,9 +84,16 @@ interface Def {
   btn?: string;      // a shorter button label, where the card says the rest
   section: Section;
   tone: Tone;        // when there's no outcome to colour it
-  /** Whose event it is, when no 'side' detail says: always ours or
-      theirs (named in the type), or whoever won it (won: ours). */
-  whose?: 'us' | 'opp' | 'winner';
+  /** Whose event it is, when neither a 'side' detail nor `winner` says:
+      always ours or theirs (named in the type). */
+  whose?: 'us' | 'opp';
+  /** Who came away with the ball, as the outcomes say it: the outcome for
+      each side, and for neither (a scrum not completed). Its event is the
+      winner's (eventSide). A turnover, a set piece. */
+  winner?: WinnerDef;
+  /** A set piece: the detail saying whose throw or feed it was. The
+      set-piece box over the video and the suggestions ask and fill it. */
+  putIn?: string;
   outcomes: OutcomeDef[];
   attrs: AttrDef[];
   quick?: QuickDef[];
@@ -90,10 +105,23 @@ interface Def {
   /** Offered in Setup for naming players (pass 6); 'on' ticks it for a new
       match. */
   players?: 'offered' | 'on';
+  /** Extra seconds the video plays on after it (queue windows, Review's
+      pause and clip), for a moment that takes longer to see out. */
+  playOn?: number;
 }
 
 const WON_LOST: OutcomeDef[] = [{key:'won', name:'Won', tone:'positive'}, {key:'lost', name:'Lost', tone:'negative'}];
+/* A set piece's outcome is who came away with the ball, whoever put it
+   in. The keys stay won / lost, as files store them. */
+const BALL_TO: OutcomeDef[] = [{key:'won', name:'Us', tone:'positive'}, {key:'lost', name:'Oppo', tone:'negative'}];
+const BALL_WON: WinnerDef = {us:'won', opp:'lost'};
 const OURS_THEIRS: [string, string][] = [['us','Ours'], ['opp','Theirs']];
+/* Why a set piece's ball changed hands: asked, and needed, only when it
+   did (our put-in to them, or theirs to us). */
+const turnoverReason = (key: string, options: [string, string][]): AttrDef =>
+  ({key, name:'Turnover reason', options, if:{turnover:'yes'}, required:true});
+/* Details about our own throw or feed. */
+const OUR_PUT_IN: When = {putIn:'us'};
 const CONCEDED: [string, string][] = [['us','Conceded by us'], ['opp','Conceded by them']];
 
 const DEFS = {
@@ -123,7 +151,7 @@ const DEFS = {
   oppLineBreak: {name:'Opp Line Break', whose:'opp', section:'defence', tone:'negative', outcomes:[], attrs:[]},
   oppEntry22: {name:'Opp 22m Entry', whose:'opp', section:'defence', tone:'negative', outcomes:[], attrs:[]},
   oppPass: {name:'Opposition Pass', whose:'opp', section:'defence', tone:'neutral', outcomes:[], attrs:[]},
-  turnover: {name:'Turnover', whose:'winner', section:'defence', tone:'neutral',
+  turnover: {name:'Turnover', winner:BALL_WON, section:'defence', tone:'neutral',
     outcomes:WON_LOST,
     attrs:[{key:'how', name:'How', options:[['jackal','Jackal'],['ruck','Ruck'],['maul','Maul'],['tackle','In the tackle'],['interception','Interception'],['kick','Kick'],['other','Other']]}],
     quick:[{label:'Turnover Won', outcome:'won', tone:'positive'}, {label:'Turnover Lost', outcome:'lost', tone:'negative'}],
@@ -134,7 +162,7 @@ const DEFS = {
   penalty: {name:'Penalty', btn:'Penalty Conceded', section:'defence', tone:'negative', outcomes:[],
     attrs:[
       {key:'side', role:'side', name:'Conceded by', options:CONCEDED, assumed:true, bare:true},
-      {key:'reason', name:'Reason', options:[['offside','Offside'],['handsInRuck','Hands in ruck'],['notReleasing','Not releasing'],
+      {key:'reason', name:'Reason', options:[['offside','Offside'],['handsInRuck','Hands in ruck'],['notReleasing','Not releasing'],['assistNotReleasing','Assist tackler not releasing'],
         ['notRolling','Not rolling away'],['highTackle','High tackle'],['scrum','Scrum'],['lineout','Lineout'],['obstruction','Obstruction'],['other','Other']]},
       // Missed: the ball stayed in play after the kick, as after a tap.
       {key:'option', name:'Taken as', options:[['shot','Shot at goal'],['tap','Tap'],['kick','Kick to touch'],['scrum','Scrum'],
@@ -179,28 +207,33 @@ const DEFS = {
     attrs:[{key:'side', role:'side', name:'Ball', options:OURS_THEIRS, assumed:true}], timed:{}},
 
   // Set piece & kicking
-  lineout: {name:'Lineout', whose:'winner', section:'setpiece', tone:'neutral',
-    outcomes:WON_LOST,
+  lineout: {name:'Lineout', section:'setpiece', tone:'neutral',
+    outcomes:BALL_TO, winner:BALL_WON, putIn:'throw',
     attrs:[
-      {key:'throw', role:'putIn', name:'Throw', options:OURS_THEIRS, assumed:true},
-      {key:'zone', name:'Zone', options:[['front','Front'],['middle','Middle'],['back','Back']]},
-      {key:'lostHow', name:'Lost to', options:[['notStraight','Not straight'],['stolen','Stolen'],['knockOn','Knock-on'],['penalty','Penalty'],['other','Other']], when:['lost'], required:true},
+      {key:'throw', name:'Throw', options:OURS_THEIRS, assumed:true},
+      {key:'zone', name:'Zone', options:[['front','Front'],['middle','Middle'],['back','Back']], if:OUR_PUT_IN},
+      // lostHow: the key from when it was asked only on our throw lost.
+      turnoverReason('lostHow', [['notStraight','Not straight'],['stolen','Stolen'],['knockOn','Knock-on'],['penalty','Penalty'],['missThrow','Miss-throw'],['other','Other']]),
     ],
-    // Won includes steals on their throw, as it always has.
-    quick:[{label:'Lineout Won', outcome:'won', tone:'positive'}, {label:'Lineout Lost', outcome:'lost', tone:'negative'}],
-    ptag:[{label:'Lineout', title:'Won or lost is suggested from Track', key:'lineout', row:'minor', at:1, confirm:'setPiece'}],
-    players:'offered'},
+    // Us includes steals on their throw, as it always has.
+    quick:[{label:'Lineout Us', outcome:'won', tone:'positive'}, {label:'Lineout Oppo', outcome:'lost', tone:'negative'}],
+    ptag:[{label:'Lineout', title:'Who came away with it is suggested from Track', key:'lineout', row:'minor', at:1, confirm:'setPiece'}],
+    players:'offered',
+    // The throw, the catch and the ball off the top take a while.
+    playOn:3},
   // Not completed: reset, collapsed, or a penalty or free kick at the
   // scrum. Left out of scrum %.
-  scrum: {name:'Scrum', whose:'winner', section:'setpiece', tone:'neutral',
-    outcomes:[...WON_LOST, {key:'notCompleted', name:'Not completed', tone:'neutral'}],
+  scrum: {name:'Scrum', section:'setpiece', tone:'neutral',
+    outcomes:[...BALL_TO, {key:'notCompleted', name:'Not completed', tone:'neutral'}],
+    winner:{...BALL_WON, none:'notCompleted'}, putIn:'feed',
     attrs:[
-      {key:'feed', role:'putIn', name:'Feed', options:OURS_THEIRS, assumed:true},
+      {key:'feed', name:'Feed', options:OURS_THEIRS, assumed:true},
       {key:'penalty', name:'Penalty', options:[['for','For us'],['against','Against us']]},
+      turnoverReason('turnoverHow', [['againstHead','Against the head'],['wheeled','Wheeled'],['notStraight','Not straight'],['penalty','Penalty'],['freeKick','Free kick'],['knockOn','Knock-on'],['other','Other']]),
     ],
-    quick:[{label:'Scrum Won', outcome:'won', attrs:{feed:'us'}, tone:'positive'}, {label:'Scrum Lost', outcome:'lost', attrs:{feed:'us'}, tone:'negative'},
+    quick:[{label:'Scrum Us', outcome:'won', attrs:{feed:'us'}, tone:'positive'}, {label:'Scrum Oppo', outcome:'lost', attrs:{feed:'us'}, tone:'negative'},
       {label:'Won Against Head', outcome:'won', attrs:{feed:'opp'}, tone:'positive'}],
-    ptag:[{label:'Scrum', title:'Won or lost is suggested from Track', key:'scrum', row:'minor', at:2, confirm:'setPiece'}],
+    ptag:[{label:'Scrum', title:'Who came away with it is suggested from Track', key:'scrum', row:'minor', at:2, confirm:'setPiece'}],
     players:'offered'},
   kick: {name:'Kick from Hand', section:'setpiece', tone:'neutral',
     outcomes:[...KICK_OUTCOMES.map(o => ({key:o.key as string, name:o.name, tone:'positive' as Tone})), {key:'none', name:'No Advantage', tone:'negative'}],
@@ -274,15 +307,45 @@ export const EVENT_TYPES = Object.keys(DEFS) as EventType[];
 
 export const isEventType = (t: unknown): t is EventType => typeof t === 'string' && Object.hasOwn(DEFS, t);
 export const def = (t: EventType): Def => CATALOGUE[t];
+/** Extra seconds to play on after a type (`playOn`). */
+export const playOnFor = (t: string) => isEventType(t) ? def(t).playOn ?? 0 : 0;
+/** The type a Veo marker names ("Lineout" → lineout), if any. */
+export const typeForLabel = (label: string) => EVENT_TYPES.find(t => def(t).name.toLowerCase() === label.trim().toLowerCase());
 
+/** What a `When` reads of an event under a key (see When). */
+function fact(e: TagEvent, k: string): string | undefined {
+  switch(k){
+    case 'outcome': return e.outcome;
+    case 'putIn': { const p = putInKey(e.type); return p ? fact(e, p) : undefined; }
+    case 'winner': return winnerOf(e.type, e.outcome);
+    case 'turnover': {
+      const p = fact(e, 'putIn'), w = fact(e, 'winner');
+      return p && w && w !== 'none' ? (p !== w ? 'yes' : 'no') : undefined;
+    }
+    default: return e.needs?.includes(k) ? undefined : attrOf(e, k);
+  }
+}
 /** Whether an event meets a `when` (none: every event of its type). */
 export function meets(e: TagEvent, when: When | undefined): boolean {
   for(const [k, want] of Object.entries(when ?? {})){
-    const v = k === 'outcome' ? e.outcome : e.needs?.includes(k) ? undefined : attrOf(e, k);
+    const v = fact(e, k);
     if(typeof want === 'string' ? v !== want : v === want.not) return false;
   }
   return true;
 }
+
+/** A set piece's put-in detail (a lineout's throw, a scrum's feed). */
+export const putInKey = (t: EventType) => def(t).putIn;
+export const isSetPiece = (t: EventType) => !!def(t).putIn;
+/** Who came away with the ball, by the outcome (`winner`); 'none' when
+    neither did. */
+export function winnerOf(t: EventType, outcome: string | undefined): Side | 'none' | undefined {
+  const w = def(t).winner;
+  if(!w || !outcome) return undefined;
+  return outcome === w.us ? 'us' : outcome === w.opp ? 'opp' : outcome === w.none ? 'none' : undefined;
+}
+/** The outcome saying this side came away with the ball. */
+export const winnerOutcome = (t: EventType, side: Side | 'none') => def(t).winner?.[side];
 /** What Locate asks of this event; none if it isn't placed. */
 export function locateSteps(e: TagEvent): Step[] {
   const l = def(e.type).locate;
@@ -355,24 +418,26 @@ export function shortName(e: TagEvent): string {
     carried, conceded, kicked), won it (a turnover, a set piece), or is
     named in its type. undefined: nobody's in particular. */
 export function eventSide(e: TagEvent): 'us' | 'opp' | undefined {
-  const w = def(e.type).whose;
-  if(w === 'winner') return e.outcome === 'won' ? 'us' : e.outcome === 'lost' ? 'opp' : undefined;
-  if(w) return w;
+  const d = def(e.type);
+  if(d.winner){ const w = winnerOf(e.type, e.outcome); return w === 'none' ? undefined : w; }
+  if(d.whose) return d.whose;
   const k = roleKey(e.type, 'side');
   const v = k ? attrOf(e, k) : undefined;
   return v === 'us' || v === 'opp' ? v : undefined;
 }
 
-/** The key of the type's detail with this role (side: 'side' or 'by';
-    putIn: 'throw' or 'feed'), if it has one. */
-export const roleKey = (t: EventType, role: 'side' | 'putIn') => def(t).attrs.find(a => a.role === role)?.key;
+/** The key of the type's detail with this role (side: 'side' or 'by'),
+    if it has one. */
+export const roleKey = (t: EventType, role: 'side') => def(t).attrs.find(a => a.role === role)?.key;
 
 /** A detail's display name, e.g. ('lineout', 'zone', 'front') → 'Front'. */
 export const optionName = (t: EventType, key: string, v: string) =>
   def(t).attrs.find(a => a.key === key)?.options.find(o => o[0] === v)?.[1] ?? v;
 
-/** The details that apply with the event's current outcome. */
-export const liveAttrs = (e: TagEvent) => def(e.type).attrs.filter(a => !a.when || (!!e.outcome && a.when.includes(e.outcome)));
+/** The details that apply to the event as it stands: its outcome (`when`),
+    and anything else they depend on (`if`). */
+export const liveAttrs = (e: TagEvent) => def(e.type).attrs.filter(a =>
+  (!a.when || (!!e.outcome && a.when.includes(e.outcome))) && (!a.if || meets(e, a.if)));
 
 /** Does the event fit a Quick button (or a stats bucket)? */
 /** Made by the app from Track or Veo's markers (infer.ts) and not yet

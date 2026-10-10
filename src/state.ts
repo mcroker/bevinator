@@ -59,6 +59,7 @@ function initialState(){ return {
   openRuckId: null as string | null,
   // Pass 3 review: the event open.
   reviewId: null as string | null,
+  reviewClip: null as string | null, // the open event, while its clip plays (Play clip)
   undo: [] as UndoEntry[],     // this person's actions, newest last (undo.ts)
   myEventIds: [] as string[],   // tagged by this person: undo only takes these back
   myMapItemIds: [] as string[],

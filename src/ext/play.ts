@@ -7,9 +7,9 @@
 import { state, type PlayFilter, type View } from '../state';
 import { changed } from '../store';
 import { playFilter } from '../play-filter';
-import { needsInfo } from '../catalogue';
+import { needsInfo, playOnFor, typeForLabel } from '../catalogue';
 import { gameSpans, liveSpans } from '../track';
-import { LEAD, startReviewQueue } from '../review';
+import { LEAD, startReviewQueue, tailFor } from '../review';
 import { pendingStep, locateList, ruckDone, ruckList } from '../measure';
 import { playerList } from '../players';
 import { getVideo } from '../session/video';
@@ -29,16 +29,22 @@ export const PLAY_FILTERS: [PlayFilter, string, string][] = [
 /* Queue windows: [lead before, run after] each moment. The lead matches
    where the pass's own select seeks to. */
 const around = (ts: number[], before: number, after: number): Segment[] => ts.map(t => ({start: Math.max(0, t - before), end: t + after}));
+/* Events' windows, run on by their type's `playOn` (tailFor). */
+const aroundEvents = (es: {type: string, videoTime?: number}[], before: number, after: number): Segment[] =>
+  es.filter(e => e.videoTime != null).map(e => ({start: Math.max(0, e.videoTime! - before), end: e.videoTime! + tailFor(e, after)}));
 
 function queueSpans(view: View): Segment[] | null {
-  const vt = (es: {videoTime?: number}[]) => es.filter(e => e.videoTime != null).map(e => e.videoTime!);
   switch(view){
-    case 'track': return around((getVideo()?.markers ?? []).map(m => m.seconds + delayFor(m.label)), 3, 5);
-    case 'tag': return [...around(vt(state.events), 3, 3), ...around(state.marks.filter(needsWhy).map(m => m.t), 3, 3)];
-    case 'review': return around(vt(state.events.filter(needsInfo)), LEAD, 2.5);
-    case 'measure': return around(vt(locateList().filter(e => pendingStep(e))), 2, 6);
-    case 'rucks': return around(vt(ruckList().filter(e => !ruckDone(e))), 1, 8);
-    case 'players': return around(vt(playerList().filter(e => !e.players?.length)), 2, 4);
+    case 'track': return (getVideo()?.markers ?? []).map(m => {
+      const t = m.seconds + delayFor(m.label);
+      const type = typeForLabel(m.label);
+      return {start: Math.max(0, t - 3), end: t + 5 + (type ? playOnFor(type) : 0)};
+    });
+    case 'tag': return [...aroundEvents(state.events, 3, 3), ...around(state.marks.filter(needsWhy).map(m => m.t), 3, 3)];
+    case 'review': return aroundEvents(state.events.filter(needsInfo), LEAD, 2.5);
+    case 'measure': return aroundEvents(locateList().filter(e => pendingStep(e)), 2, 6);
+    case 'rucks': return aroundEvents(ruckList().filter(e => !ruckDone(e)), 1, 8);
+    case 'players': return aroundEvents(playerList().filter(e => !e.players?.length), 2, 4);
     default: return null;
   }
 }
@@ -96,12 +102,14 @@ export function createPlayFollower(seek: (s: number) => void, pause: () => void)
     return true;
   });
   const strict = createPlaylist(seek, pause, undefined, true);
-  let sig = '';
+  let sig = '', choice = '';
   return (t: number, playing: boolean, duration: number) => {
     const view = state.view, f = playFilter(view);
     const spans = f === 'all' ? null : filterSpans(view, f, duration);
     // Game time is strict: playback is moved out of the gaps even when it starts there.
     const s = view+'|'+f+'|'+(spans ?? []).map(x => x.start.toFixed(1)+'-'+x.end.toFixed(1)).join(',');
+    // A new pass or filter plays from its first span if it starts in a gap.
+    if(view+'|'+f !== choice){ choice = view+'|'+f; playlist.fresh(); }
     if(s !== sig){
       sig = s;
       stopEach = f === 'queue' && STOP_EACH.includes(view);

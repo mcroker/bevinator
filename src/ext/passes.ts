@@ -10,7 +10,7 @@ import { changed } from '../store';
 import { say } from '../flash';
 import type { EventType, HalfNum, Stoppage, TagEvent, TrackMark } from '../types';
 import { pauseVideo, playVideo, seekVideo, timeLabelAt, videoHalf, videoSeconds } from '../clock';
-import { EVENT_TYPES, def, eventLabel, isEventType, roleKey, eventSide, isSuggested, needsInfo, optionName, shortName, type PTagDef } from '../catalogue';
+import { EVENT_TYPES, def, eventLabel, isEventType, isSetPiece as isSetPieceType, putInKey, roleKey, eventSide, winnerOf, winnerOutcome, isSuggested, needsInfo, optionName, shortName, type PTagDef } from '../catalogue';
 import { inferStoppage, rejectSuggestion, setPieceGuess, stoppageGuess, suggestionReason } from '../infer';
 import { log, removeEvent, saveEdit, setHalf, setWorkflow } from '../tagging';
 import { REVIEW_KEYS, reviewAccept, reviewStep } from '../review';
@@ -152,18 +152,19 @@ export const askVeo = () => { const m = veoNow(); return m ? {title: 'Suggested:
 export const VEO_WHY = 'Veo\'s marker';
 
 type Team = 'us' | 'opp';
+// Who won it reads as the outcome does (Us / Oppo); the put-in as Ours / Theirs.
 const sideChoices = (label: string, what: string, cur: Team | 'none' | undefined, notDone = false) =>
-  ({label, options: [...(['us', 'opp'] as const).map(t => ({key: what+':'+t, label: t === 'us' ? 'Ours' : 'Theirs', on: cur === t, tone: t})),
+  ({label, options: [...(['us', 'opp'] as const).map(t => ({key: what+':'+t, label: what === 'win' ? (t === 'us' ? 'Us' : 'Oppo') : t === 'us' ? 'Ours' : 'Theirs', on: cur === t, tone: t})),
     ...(notDone ? [{key: what+':none', label: 'Not completed', on: cur === 'none'}] : [])]});
 const LIVE_OPTIONS = ['tap', 'shotMissed', 'kickMissed'];
 // A set piece: a type with a put-in (a lineout's throw, a scrum's feed).
-const isSetPiece = (e: TagEvent) => !!roleKey(e.type, 'putIn');
-const spKey = (e: TagEvent) => roleKey(e.type, 'putIn')!;
+const isSetPiece = (e: TagEvent) => isSetPieceType(e.type);
+const spKey = (e: TagEvent) => putInKey(e.type)!;
 /** How the set-piece box names things, from the catalogue: the type, its
     put-in, and whether it can be not completed (a scrum). */
 export function spWords(type: EventType){
-  const d = def(type), k = roleKey(type, 'putIn');
-  return {title: d.name, putIn: d.attrs.find(a => a.key === k)?.name ?? 'Put-in', notDone: d.outcomes.some(o => o.key === 'notCompleted')};
+  const d = def(type), k = putInKey(type);
+  return {title: d.name, putIn: d.attrs.find(a => a.key === k)?.name ?? 'Put-in', notDone: !!d.winner?.none};
 }
 const spType = (sp: {id: string}): EventType => state.events.find(x => x.id === sp.id)?.type ?? 'lineout';
 
@@ -291,7 +292,7 @@ export function askSuggestion(){
   const team = (e.attrs?.[spKey(e)] ?? e.auto?.attrs?.[spKey(e)]) as Team | undefined;
   const out = e.outcome ?? e.auto?.outcome;
   return {title: 'Suggested: '+def(e.type).name+' · H'+e.half+' '+e.time, detail: suggestionReason(e),
-    choices: [sideChoices(spWords(e.type).putIn, 'team', team), sideChoices('Won by', 'win', out === 'won' ? 'us' : out === 'lost' ? 'opp' : out === 'notCompleted' ? 'none' : undefined, spWords(e.type).notDone)]};
+    choices: [sideChoices(spWords(e.type).putIn, 'team', team), sideChoices('Won by', 'win', winnerOf(e.type, out), spWords(e.type).notDone)]};
 }
 
 /* A choice in the box. On a suggestion it's the answer itself (set on
@@ -308,7 +309,7 @@ export function chooseInAsk(key: string){
   if(e && what === 'opt'){ e.attrs = {...e.attrs, option: t}; saveEdit(e); changed(); return; }
   if(!e || !isSetPiece(e)) return;
   if(what === 'team') e.attrs = {...e.attrs, [spKey(e)]: t};
-  else e.outcome = (t as string) === 'none' ? 'notCompleted' : t === 'us' ? 'won' : 'lost';
+  else e.outcome = winnerOutcome(e.type, t as Team | 'none');
   saveEdit(e);
   changed();
 }
@@ -373,7 +374,7 @@ export function settleSetPiece(confirm: boolean){
   const e = state.events.find(x => x.id === sp.id);
   if(e){
     const attrs: Record<string, string> = sp.team ? {[sp.key]: sp.team} : {};
-    const outcome = sp.winner ? (sp.winner === 'none' ? 'notCompleted' : sp.winner === 'us' ? 'won' : 'lost') : undefined;
+    const outcome = sp.winner ? winnerOutcome(e.type, sp.winner) : undefined;
     if(confirm){
       e.attrs = {...e.attrs, ...attrs};
       if(outcome) e.outcome = outcome;

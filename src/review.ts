@@ -1,11 +1,11 @@
 /* ---------------------------------------------------------------
    REVIEW — Phase 2
-   Every event in match order, as a scrolling timeline, with the ones still
-   needing an outcome marked. Open one to add what wasn't known at the time:
-   the outcome (lineout won or lost) and the details (front, middle or
-   back). Against a recording the timeline and the video keep pace: opening
-   an event plays it from just before, and as the video plays the event at
-   that moment opens and scrolls into view. Anyone on a shared match can
+   One event at a time, stepped through in match order, with the ones still
+   needing an outcome marked. The open one is where to add what wasn't
+   known at the time: the outcome (lineout won or lost) and the details
+   (front, middle or back). Against a recording the list and the video keep
+   pace: opening an event plays it from just before, and as the video plays
+   the event at that moment opens. Anyone on a shared match can
    review any event; filtering by type lets people split the work.
 
    The list itself is drawn by ui/Review.tsx; this is what it does.
@@ -14,7 +14,7 @@
 import { state } from './state';
 import { changed } from './store';
 import type { EventType, TagEvent } from './types';
-import { CATALOGUE, def, liveAttrs, needsInfo, openQuestions } from './catalogue';
+import { CATALOGUE, def, liveAttrs, needsInfo, playOnFor } from './catalogue';
 import { canSeek, currentTime, currentVideoSeconds, pauseVideo, playVideo, seekVideo } from './clock';
 import { patchEvent } from './sync/sync';
 import { acceptAll, acceptSuggestion, suggestFromTrack } from './infer';
@@ -24,6 +24,10 @@ import { flash } from './flash';
 import { DIGITS, bind, runKey, type Binding } from './keys';
 
 export const LEAD = 3; // seconds of lead-in played before an event
+const TAIL = 2.5;      // and played on after it, before the pause
+/** How long to play on after an event before pausing: the base, plus its
+    type's `playOn` in the catalogue. */
+export const tailFor = (e: {type: string}, base = TAIL) => base + playOnFor(e.type);
 
 export function listed(e: TagEvent): boolean {
   if(state.reviewType && e.type !== state.reviewType) return false;
@@ -46,17 +50,12 @@ function replay(e: TagEvent){
   if(e.videoTime != null && canSeek()) seekVideo(e.videoTime - LEAD);
 }
 
-/* Bring the open event into view on the next paint (ui/Review.tsx). */
-let scrollWanted = false;
-export function takeScroll(): boolean { const w = scrollWanted; scrollWanted = false; return w; }
-export const wantScroll = () => { scrollWanted = true; };
-
 /* Open an event. From a tap or a step it plays the moment; from the
    video catching up with it, it doesn't, or the video would jump back. */
 function open(e: TagEvent | null, play: boolean){
+  if(e?.id !== state.reviewClip) state.reviewClip = null;
   state.reviewId = e?.id ?? null;
   if(e) state.reviewNowId = e.id;
-  scrollWanted = true;
   if(e && play){ replay(e); if(queueOn()) playVideo(); }
   changed();
 }
@@ -86,40 +85,30 @@ export function startReviewQueue(){
   if(first) playVideo();
 }
 
-/** The Veo tab, on each time update while Review is the pass: the
-    queue's hold just after the open event. Live time and game time are
-    the playlist's (ext/play.ts). */
+/** The Veo tab, on each time update while Review is the pass: the hold
+    just after the open event, with the queue on or its clip playing.
+    Live time and game time are the playlist's (ext/play.ts). */
 export function reviewPlayback(seconds: number, playing: boolean){
-  if(!playing || !queueOn()) return;
   const e = openEvent();
-  if(e?.videoTime != null && seconds > e.videoTime + 2.5 && seconds - e.videoTime < 30) pauseVideo();
+  const clip = !!e && state.reviewClip === e.id;
+  if(!playing || !(queueOn() || clip) || e?.videoTime == null) return;
+  if(seconds > e.videoTime + tailFor(e) &&seconds - e.videoTime < 30){
+    pauseVideo();
+    if(clip){ state.reviewClip = null; changed(); }
+  }
 }
 
-/* Scrolling the list by hand holds off the follow for a moment. */
-let userScrollUntil = 0, held = false;
-export function holdFollow(){ userScrollUntil = Date.now() + 4000; held = true; }
-export const followHeld = () => Date.now() < userScrollUntil;
-
 /** Each window showing Review, as the video moves. The event it has
-    reached (allowing for the lead-in we seek to) is marked ▶. While it
-    plays, and with Follow video on, it is kept in the middle of the list,
-    and opens if it still wants something; a complete one stays closed.
-    Paused, nothing moves, so an event can be edited in peace. */
+    reached (allowing for the lead-in we seek to) is noted; while it plays,
+    and with Follow video on, it opens in the card. Paused, nothing moves,
+    so an event can be edited in peace. */
 export function followVideo(seconds: number, playing: boolean){
   let now: TagEvent | null = null;
   for(const e of ordered()) if(listed(e) && e.videoTime != null && e.videoTime <= seconds + LEAD + 0.2) now = e;
   const id = now?.id ?? null;
-  const follow = playing && state.reviewFollow;
-  if(id === state.reviewNowId){
-    // Back in step once a scroll by hand has had its moment.
-    if(follow && held && !followHeld()){ held = false; scrollWanted = true; changed(); }
-    return;
-  }
+  if(id === state.reviewNowId) return;
   state.reviewNowId = id;
-  if(follow && now){
-    state.reviewId = needsInfo(now) ? now.id : null;
-    scrollWanted = true;
-  }
+  if(playing && state.reviewFollow && now) state.reviewId = now.id;
   changed();
 }
 
@@ -134,36 +123,26 @@ function dropStaleAttrs(e: TagEvent){
   if(!Object.keys(e.attrs).length) delete e.attrs;
 }
 
-const byId = (id?: string) => id ? state.events.find(e => e.id === id) ?? null : openEvent();
-
-/** An outcome, for the open event or (from the buttons on a closed row)
-    the one given. */
-export function reviewOutcome(key: string, id?: string){
-  const e = byId(id);
+/** An outcome for the open event. */
+export function reviewOutcome(key: string){
+  const e = openEvent();
   if(!e) return;
   e.outcome = key;
   dropStaleAttrs(e);
+  // The card stays on this event: it may have details still to fill in.
+  // Next › or Next to review moves on.
   saveEdit(e);
-  // On the open event, move on to the next one needing review, unless the
-  // outcome brought up a question of its own (why a lineout was lost). A
-  // closed row is answered where it is, and the list stays put.
-  if(e.id === state.reviewId && !openQuestions(e).length) open(neighbour(1, true), true);
   changed();
 }
 
-export function reviewAttr(arg: string, id?: string){
-  const e = byId(id);
+export function reviewAttr(arg: string){
+  const e = openEvent();
   const [k, v] = arg.split('=');
   if(!e || !k || !v) return;
-  const wasAsking = needsInfo(e);
   const attrs = {...e.attrs};
   if(attrs[k] === v) delete attrs[k]; else attrs[k] = v;
   if(Object.keys(attrs).length) e.attrs = attrs; else delete e.attrs;
   saveEdit(e);
-  // Once the open event has nothing left to ask, it closes and the next
-  // to review opens, as after an outcome. Only on answering: a detail
-  // changed on a complete event leaves it where it is.
-  if(e.id === state.reviewId && wasAsking && !needsInfo(e)) open(neighbour(1, true), true);
   changed();
 }
 
@@ -183,11 +162,9 @@ export function changeType(t: string){
   changed();
 }
 
-/** A tap on an event: open it and play it. A tap on the open one closes it. */
+/** A tap on an event in the list: open it and play it. */
 export function reviewOpenEvent(id: string){
-  const e = state.events.find(x => x.id === id) ?? null;
-  if(e && e.id === state.reviewId){ state.reviewId = null; changed(); return; }
-  open(e, true);
+  open(state.events.find(x => x.id === id) ?? null, true);
 }
 
 export function reviewStep(dir: 1 | -1){
@@ -195,6 +172,8 @@ export function reviewStep(dir: 1 | -1){
   if(e) open(e, true);
 }
 
+/** On to the next still to review. With none left, the card stays on
+    this one rather than going blank. */
 export function reviewNext(){
   const e = neighbour(1, true);
   if(e) open(e, true);
@@ -224,7 +203,6 @@ export function reviewAccept(id?: string){
   const e = id ? state.events.find(x => x.id === id) : openEvent();
   if(!e?.auto) return;
   acceptSuggestion(e);
-  if(e.id === state.reviewId && !needsInfo(e)) open(neighbour(1, true), true);
   changed();
 }
 
@@ -238,9 +216,15 @@ export function reviewAcceptAll(){
   flash('review', n ? n+' accepted' : '');
 }
 
-export function reviewReplay(){
+/** The open event's clip: from just before it to just after, then
+    paused, whatever the video control is playing. */
+export function reviewPlayClip(){
   const e = openEvent();
-  if(e) replay(e);
+  if(!e || e.videoTime == null || !canSeek()) return;
+  state.reviewClip = e.id;
+  replay(e);
+  playVideo();
+  changed();
 }
 
 /** From the event log's ✎: open that event, reviewed or not. */

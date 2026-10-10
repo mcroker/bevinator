@@ -10,7 +10,7 @@
 
 import { state } from './state';
 import type { EventType, HalfNum, TagEvent, TrackMark } from './types';
-import { attrOf, def, isSuggested, roleKey } from './catalogue';
+import { attrOf, def, isSetPiece, isSuggested, putInKey, winnerOutcome } from './catalogue';
 import { ZONES, contextAt, eventSeconds, isExternal, marksIn, trackedEntries } from './track';
 import { saveEdit } from './tagging';
 import { deleteEvent, patchEvent, pushDismissed, putEvent } from './sync/sync';
@@ -122,16 +122,16 @@ export function setPieceGuess(e: TagEvent): {team?: 'us' | 'opp'; winner?: 'us' 
   const team = dead ? restartingTeam(dead, e.type === 'scrum' ? 'scrum' : 'lineout') : undefined;
   const winner = nextPosition(e.half, t)?.poss;
   const side = (s: 'us' | 'opp') => s === 'us' ? 'ours' : 'theirs';
-  const why = [team && def(e.type).attrs.find(a => a.role === 'putIn')?.name+' '+side(team.value)+', '+team.why,
+  const why = [team && def(e.type).attrs.find(a => a.key === putInKey(e.type))?.name+' '+side(team.value)+', '+team.why,
     winner && 'won by '+(winner === 'us' ? 'us' : 'them')+', with the ball next'].filter(Boolean).join(' · ');
   return {team: team?.value, winner, ...(why ? {why} : {})};
 }
 
 function setPiece(e: TagEvent): Guess | null {
   const {team, winner} = setPieceGuess(e);
-  const key = roleKey(e.type, 'putIn');
-  if(!winner || !key) return null;
-  return {outcome: winner === 'us' ? 'won' : 'lost', attrs: team ? {[key]: team} : {}};
+  const key = putInKey(e.type), outcome = winner && winnerOutcome(e.type, winner);
+  if(!outcome || !key) return null;
+  return {outcome, attrs: team ? {[key]: team} : {}};
 }
 
 /** A kick from hand: where the ball was next, and whose. */
@@ -201,7 +201,7 @@ function turnoverEvents(out: Made[]){
       if(!m.poss) continue;
       if(poss && m.poss !== poss && m.tv !== 'no' && !isExternal(m)
         && !taggedNear(['kick', 'kickOff'], half, since - 1, m.t + 1) && !taggedNear(['turnover'], half, m.t - 5, m.t + 5)){
-        out.push(made('auto-to-'+m.id, 'turnover', m, {outcome: m.poss === 'us' ? 'won' : 'lost', from: m.id}));
+        out.push(made('auto-to-'+m.id, 'turnover', m, {outcome: winnerOutcome('turnover', m.poss), from: m.id}));
       }
       poss = m.poss; since = m.t;
     }
@@ -258,8 +258,8 @@ function veoEvents(out: Made[]){
         if(taggedNear([type], half, m.t - 8, m.t + 8)) continue;
         const e = made('auto-'+(lo ? 'lo' : 'sc')+'-'+at, type, m, {from: 'veo'});
         const g = setPieceGuess(e);
-        if(g.winner) e.auto.outcome = g.winner === 'us' ? 'won' : 'lost';
-        if(g.team) e.auto.attrs = {[roleKey(type, 'putIn')!]: g.team};
+        if(g.winner) e.auto.outcome = winnerOutcome(type, g.winner);
+        if(g.team) e.auto.attrs = {[putInKey(type)!]: g.team};
         out.push(e);
       } else if(m.label === 'Try' || m.label === 'Conversion'){
         const tr = m.label === 'Try' ? m : ext.filter(x => x.label === 'Try' && x.t < m.t && m.t - x.t < 300).pop();
@@ -333,7 +333,7 @@ interface MakeRule { id: string; why: string; make: (out: Made[]) => void }
 
 const FILL: FillRule[] = [
   {id: 'setPiece', why: 'the throw or feed from the whistle, won by whoever had the ball next',
-    applies: e => !!roleKey(e.type, 'putIn') && !e.outcome, guess: setPiece},
+    applies: e => isSetPiece(e.type) && !e.outcome, guess: setPiece},
   {id: 'kick', why: 'where the ball was next, and whose',
     applies: e => e.type === 'kick' && !e.outcome && e.attrs?.by !== 'opp', guess: kick},
   {id: 'penaltyOption', why: 'how play restarted after the whistle',

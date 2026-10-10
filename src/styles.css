@@ -380,48 +380,52 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 .tagbtn .count{display:block; font-family:'Barlow Condensed'; font-size:19px; margin-top:3px;}
 .tagbtn .todo{display:block; font-size:10.5px; color:var(--muted); font-weight:500; min-height:1em;}
 
-/* Review (Phase 2): a scrolling timeline of every event, the ones still
-   needing an outcome marked, the open one expanded in place. */
+/* Review (Phase 2): one event at a time, open in a card at the top with
+   Prev / Next, over Track's list of every event (.lt-track-log). */
 .rv-filters{display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:10px; font-size:12.5px; color:var(--muted);}
 .rv-filters select, .rv-tools select{
   background:var(--ink); border:1px solid var(--line); color:var(--text);
   font-family:'Barlow'; font-size:13px; padding:7px 8px; border-radius:6px;
 }
 .app:not(.veo-mode) .rv-follow{display:none;}
-.rv-list{
-  position:relative; /* offsetTop of the rows is measured from here */
-  max-height:calc(100vh - 240px); min-height:260px; overflow-y:auto; overscroll-behavior:contain;
-  border:1px solid var(--line); border-radius:8px; background:var(--ink);
+.rv-current{
+  border:1px solid var(--line); border-left:3px solid var(--line); border-radius:8px; background:var(--surface-alt);
+  padding:8px 10px 12px; margin-bottom:10px;
 }
-.rv-item{border-bottom:1px solid var(--line); border-left:3px solid transparent;}
-.rv-item:last-child{border-bottom:none;}
-.rv-item.tone-positive{border-left-color:rgba(76,175,109,0.6);}
-.rv-item.tone-negative{border-left-color:rgba(232,69,44,0.6);}
-.rv-item.tone-neutral{border-left-color:var(--line);}
-/* Still to review: amber edge and badge, so they stand out while scrolling. */
-.rv-item.todo{border-left-color:var(--amber); background:rgba(245,166,35,0.07);}
-.rv-line{display:flex; align-items:center; gap:10px; padding:8px 10px; cursor:pointer; font-size:13px;}
-.rv-line:hover{background:var(--surface-alt);}
-.rv-t{font-family:'Barlow Condensed'; color:var(--muted); font-size:13px; min-width:44px; flex:none;}
+.rv-current.tone-positive{border-left-color:rgba(76,175,109,0.6);}
+.rv-current.tone-negative{border-left-color:rgba(232,69,44,0.6);}
+/* Still to review: amber edge and badge. */
+.rv-current.todo{border-color:var(--amber);}
+.rv-current .empty{font-size:12.5px; color:var(--muted); padding:6px 0 0;}
+.rv-nav{display:flex; align-items:center; gap:6px;}
+.rv-nav button{
+  background:var(--surface); border:1px solid var(--line); color:var(--text);
+  font-family:'Barlow'; font-weight:700; font-size:13px; padding:7px 12px; border-radius:6px; cursor:pointer;
+}
+.rv-nav button:disabled{color:var(--muted); cursor:default; opacity:.5;}
+.rv-nav .rv-next-todo{margin-left:auto; border-color:var(--amber); color:var(--amber);}
+.rv-pos{font-family:'Barlow Condensed'; font-size:13px; color:var(--muted); min-width:56px; text-align:center;}
+.rv-line{display:flex; align-items:center; gap:10px; padding:10px 0 2px; font-size:15px; font-weight:600;}
+.rv-t{font-family:'Barlow Condensed'; color:var(--muted); font-size:14px; flex:none; font-weight:400;}
 .rv-l{flex:1; min-width:0;}
-.rv-item.todo .rv-l{color:var(--text);}
+.rv-clip{
+  flex:none; background:var(--amber); color:var(--ink); border:1px solid var(--amber); border-radius:6px; cursor:pointer;
+  font-family:'Barlow'; font-weight:700; font-size:12.5px; padding:5px 10px;
+}
+.rv-clip.on{background:transparent; color:var(--amber);}
 .rv-badge{
   flex:none; font-family:'Barlow Condensed'; font-weight:700; font-size:11px; letter-spacing:.08em;
   text-transform:uppercase; color:var(--ink); background:var(--amber); border-radius:4px; padding:2px 6px;
 }
-/* Where the video is. */
-.rv-item.now .rv-t::before{content:'▶ '; color:var(--amber);}
-.rv-item.open{background:var(--surface-alt); box-shadow:inset 0 0 0 1px var(--amber);}
-.rv-edit{padding:4px 10px 12px 13px;}
-/* A closed row still wanting something: just the buttons that answer it. */
-.rv-ask{padding:0 10px 10px 13px;}
-.rv-ask .rv-row{margin-top:2px;}
-.rv-ask .rv-chip{padding:6px 10px; font-size:12.5px;}
+.rv-edit{padding:2px 0 0;}
 .rv-row{margin-top:8px;}
 .rv-row .gh{
   font-family:'Barlow Condensed'; font-size:11px; letter-spacing:.08em; text-transform:uppercase;
   color:var(--muted); margin-bottom:5px;
 }
+/* What the open event still needs. */
+.rv-row.need .gh{color:var(--amber);}
+.rv-row.need .gh::after{content:' · needed';}
 .rv-chips{display:flex; flex-wrap:wrap; gap:6px;}
 .rv-chip{
   background:var(--surface); border:1px solid var(--line); color:var(--text);
@@ -442,22 +446,20 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 .rv-chip.active{background:var(--amber); color:var(--ink); border-color:var(--amber);}
 .rv-chip.positive.active{background:var(--positive); border-color:var(--positive);}
 .rv-chip.negative.active{background:var(--negative); border-color:var(--negative);}
-.rv-ctx{flex:none; font-size:11.5px; color:var(--muted); white-space:nowrap;}
+.rv-ctx{flex:none; font-size:12px; color:var(--muted); white-space:nowrap; font-weight:400;}
+/* Review's list: events by tone, Track's changes quieter between them. */
+.lt-track-log.rv-log{max-height:calc(100vh - 380px); min-height:220px;}
+.rv-log .lt-mark.rv-ev{box-shadow:inset 3px 0 0 var(--line); padding-left:8px;}
+.rv-log .lt-mark.rv-ev.tone-positive{box-shadow:inset 3px 0 0 rgba(76,175,109,0.6);}
+.rv-log .lt-mark.rv-ev.tone-negative{box-shadow:inset 3px 0 0 rgba(232,69,44,0.6);}
+.rv-log .lt-mark.rv-ev.todo{box-shadow:inset 3px 0 0 var(--amber);}
+.rv-log .lt-mark.rv-ev.open{box-shadow:inset 0 0 0 1px var(--amber);}
+.rv-log .lt-mark:not(.rv-ev){padding-left:8px; font-size:12px;}
+.rv-log .lt-mark:not(.rv-ev) .lm{color:var(--muted);}
+.rv-log .lt-mark.k-period .lm{color:var(--amber);}
 /* Tagged while the ball was dead (a penalty at a stoppage). */
-.rv-item.in-dead .rv-line{opacity:.6;}
-/* Pass 1's changes between the events. */
-.rv-mark{
-  display:flex; align-items:center; gap:10px; padding:3px 10px 3px 13px; font-size:12px; color:var(--muted);
-  border-bottom:1px solid var(--line); background:var(--surface);
-}
-.rv-mark .rv-ml{flex:1;}
-.rv-mark .rv-ml[data-action]{cursor:pointer;}
-.rv-mark .rv-ml[data-action]:hover{color:var(--amber);}
-.rv-mark.k-zone .rv-ml{color:var(--text);}
-.rv-mark.dead{background:repeating-linear-gradient(135deg, var(--surface) 0 6px, var(--ink) 6px 12px); color:var(--negative);}
-.rv-mark.k-period{color:var(--amber); font-weight:700; background:var(--surface-alt);}
-.rv-mark button{background:none; border:none; color:var(--muted); cursor:pointer; font-size:12px;}
-.rv-mark button:hover{color:var(--negative);}
+.rv-log .lt-mark.in-dead .lm{opacity:.6;}
+.rv-log .lt-mark .rv-badge{margin-right:4px;}
 .rv-tools{display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:12px;}
 .rv-tools button{
   background:var(--surface); border:1px solid var(--line); color:var(--text);
@@ -530,7 +532,7 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 /* The undo bar is fixed over the bottom of the window, so a scrolling list
    whose lower edge sits behind it gets room at its end: its last rows can
    always be scrolled clear of the bar. */
-.rv-list, .log{padding-bottom:64px;}
+.log{padding-bottom:64px;}
 .undobar{
   position:fixed; left:0; right:0; bottom:0; z-index:20;
   display:flex; align-items:center; gap:12px;
@@ -555,9 +557,41 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 .gen-map #mapNameInput, .gen-map [data-action="deleteMap"], .gen-map .pitch-actions button,
 .gen-map .tool-group:not(:has(#swatches)){display:none;}
 
+/* The time-ordered list under the video (ui/LogList.tsx): Track's, Tag's,
+   Review's and the other passes' queues. */
+.lt-track-log{
+  position: relative; /* rows' offsetTop is measured from here */
+  margin-top: 6px; max-height: calc(100vh - 430px); min-height: 180px; overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--ink);
+  padding: 0 8px 64px; /* clear of the undo bar */
+}
+.lt-mark.todo{ background: rgba(245,166,35,0.07); }
+.lt-mark.open{ background: var(--surface-alt); box-shadow: inset 3px 0 0 var(--amber); }
+.lt-track-log .lm{ cursor: pointer; }
+.lt-track-log .lm:hover{ color: var(--amber); }
+.lt-mark.k-zone .lm{ font-weight: 600; }
+.lt-mark.k-period{ color: var(--amber); font-weight: 700; }
+.lt-mark.k-ball .lm{ color: var(--muted); }
+.lt-mark.k-restart .lm{ color: var(--muted); }
+.lt-mark.k-dead .lm{ color: var(--muted); }
+.lt-mark.k-flag .lm{ color: var(--amber); }
+.lt-mark.k-flag .lm::before{ content: '⚑ '; }
+.lt-mark.now{ background: var(--surface-alt); box-shadow: inset 3px 0 0 var(--amber); }
+.lt-mark.now .lt::before{ content: '▶ '; color: var(--amber); }
+.lt-mark{ display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.lt-mark .lt{ color: var(--muted); font-family: 'Barlow Condensed'; min-width: 58px; }
+.lt-mark .lm{ flex: 1; }
+.lt-mark button{ background: none; border: none; color: var(--negative); cursor: pointer; }
+.lt-track-log .empty{ font-size: 12px; }
+/* Unconfirmed: worked out by Live Tag and not yet confirmed. */
+.lt-mark.confirmed .lm{ font-weight: 600; }
+.lt-mark.unconfirmed{ border-bottom-style: dashed; }
+.lt-mark.unconfirmed .lm{ color: var(--muted); font-style: italic; }
+.lt-mark.unconfirmed .rv-badge{ background: none; color: var(--amber); border: 1px dashed var(--amber); }
+
 /* An event list in time layout (ui/timeLayout.tsx): a rail down the left
    so the gaps read as time, and a dashed break where a long gap is cut. */
-.rv-list[data-timed], .lt-track-log[data-timed]{
+.lt-track-log[data-timed]{
   background-image:linear-gradient(var(--line), var(--line)); background-size:1px 100%;
   background-repeat:no-repeat; background-position:3px 0; background-attachment:local;
 }

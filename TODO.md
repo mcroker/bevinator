@@ -2,6 +2,11 @@
 
 ## Needs doing
 
+- [ ] **Check in Veo: Live / Queue start from the first span** (10 Oct 2026). On load the video sits at 0, before H1's kick-off, and Tag's Live played on through the gap (only Game moved out of gaps). The playlist now moves playback that starts in a gap without a seek (load, a change of pass or filter) to the next span, once (`fresh` in `ext/playlist.ts`). Typechecked only.
+- [ ] **Check in Veo: lineout play-on and Us / Oppo** (10 Oct 2026). Lineouts play 3 s longer (`playOn` in the catalogue, `tailFor`); lineout and scrum outcomes read Us / Oppo (keys still `won` / `lost`), as do the set-piece box's "Won by" chips. Typechecked only.
+- [x] **Lineout "Lost to" on their throw.** Now "Turnover reason", on lineouts and scrums, asked only when the ball changed hands (our put-in to Oppo, theirs to Us): `turnoverReason`, `if: {turnover: 'yes'}`. Lineout zone only on our throw. Set pieces' put-in and winner are `putIn` / `winner` in the catalogue. Checked with a script over every throw / outcome; not yet in the browser.
+- [ ] **Check: Review's list without position marks** (10 Oct 2026). `LogList` takes `hide` (row kinds left out, against each row's `kind`); Review hides `zone` (`REVIEW_HIDE`), so restarts ("Ball live · Our 22 · our ball") go too. Typechecked only.
+- [ ] **Lineout %** is Us ÷ (Us + Oppo on our throw): steals count for us, their throw kept counts nowhere. Decide whether it should be our throw only, with steals apart.
 - [x] **Escape event text in the event log.** `e.time`, the label and `e.id` are escaped in `render()`, and loaded events go through `src/sanitize.ts`. Done with shared matches, 4 Oct 2026.
 
 ## Hosted on Firebase, every match saved (10 Oct 2026)
@@ -34,6 +39,7 @@ Offline working is no longer needed. The web build moves to Firebase Hosting and
 
 - [x] **`AddPad`** (`ext/ui/AddPad.tsx`, from `addButtons` in `passes.ts`): Track's, Tag's and Rucks' add buttons in one component. Track's buttons are off the video and in the panel, with Half start / Half end merged in (the old Ball live / Clock toggles and Half start / Half end row are gone). The Our / Their kick-off buttons are gone too: Half start or the half's first click does the same. Older files' kick-off marks still read. Half start and Half-time / Full-time are one button (`halfButton`), Half start until the half has started. Checked in the harness: Track's buttons grey out and light up with play, a kick-off, ball dead and half-time mark as before; Tag's 18 buttons tag; Rucks' No ruck times the open tackle.
 - [ ] In Veo: no buttons left over the video on Track (Locate's prompt still there); the panel's buttons at 440px and detached.
+- [ ] **Review one event at a time** (10 Oct 2026): the open event's card at the top with ‹ Prev / Next ›, over Track's list (`LogList`, moved to `ui/`, its CSS to `styles.css`). Seen in the harness: the card, Prev / Next, Next to review, answering (1 key) moving on, a tap in the list opening; Queue playing from 3 s before and pausing just after, answering playing the next; Follow video opening each event as it plays, complete ones too; Time layout and drag-to-scrub on Review's list (the click ending the drag doesn't open a row). The web build's Review (WebApp mounted in the harness page, signed out): the card and list styled, no Play clip without a video, Follow / Suggest hidden as before. ▶ Play clip on the card (replacing Replay, which only sought) plays from 3 s before to just after, then pauses, under All too: seen in the harness. Still to see in Veo itself, with a real video. Events within the 3 s lead of each other make Follow video land on the last of them.
 - [ ] Maybe: a Follow up button on Review (`addButtons('review')`), to mark a moment while reviewing.
 
 ## Event config in the catalogue (10 Oct 2026)
@@ -235,7 +241,7 @@ Still to do:
     - Answering a closed row doesn't fight the follow.
     - Rows still to review stay open on their buttons until answered (a lineout set to Lost stays open on "Lost to"); complete rows are closed; following the video opens only events still to review, and the ▶ row stays centred when it's complete. (Changed 10 Oct 2026, not yet run in a browser: the "Expand to review" toggle is gone.)
   - Calibrate and Swap from Setup, with the hint showing under the checklist.
-  - Review seeks the video to each event, and Replay works.
+  - Review seeks the video to each event, and Play clip works.
   - ✎ in the Stats log opens Review.
   - Timeline ticks are grey and dashed until reviewed, then coloured.
   - Keys in Review only work while the panel has focus.

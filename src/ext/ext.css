@@ -207,12 +207,10 @@
 /* With the ball's position tracked, 22m entries come from it. */
 .veo-mode:not(.reduced-flow) .a-entry,
 .veo-mode:not(.reduced-flow) .tagbtn[data-arg="oppEntry22"]{ display: none; }
-.lt-meas-list{ padding-bottom: 64px; } /* clear of the undo bar: see .rv-list */
+.lt-meas-list{ padding-bottom: 64px; } /* clear of the undo bar: see .lt-track-log */
 .lt-meas-list{ max-height: calc(100vh - 330px); min-height: 200px; overflow-y: auto; margin-top: 6px; }
 .lt-meas-list .lm[data-action]{ cursor: pointer; }
 .lt-meas-list .lm[data-action]:hover{ color: var(--amber); }
-.lt-mark.todo{ background: rgba(245,166,35,0.07); }
-.lt-mark.open{ background: var(--surface-alt); box-shadow: inset 3px 0 0 var(--amber); }
 .lt-now{ display: flex; gap: 6px; align-items: stretch; flex-wrap: wrap; margin-bottom: 8px; }
 .lt-now-zone{
   flex: 1 1 160px; display: flex; align-items: center; padding: 8px 12px; border-radius: 8px;
@@ -266,38 +264,12 @@
 .lt-accall{ margin-left: auto; margin-right: 6px; background: none; border: 1px solid var(--amber); color: var(--amber); font-family: 'Barlow'; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; cursor: pointer; text-transform: none; letter-spacing: 0; }
 .lt-accall[hidden]{ display: none; }
 .lt-track-head label{ font-family: 'Barlow'; font-size: 12px; letter-spacing: 0; text-transform: none; }
-.lt-track-log{
-  position: relative; /* rows' offsetTop is measured from here */
-  margin-top: 6px; max-height: calc(100vh - 430px); min-height: 180px; overflow-y: auto; overscroll-behavior: contain;
-  border: 1px solid var(--line); border-radius: 8px; background: var(--ink);
-  padding: 0 8px 64px; /* clear of the undo bar: see .rv-list */
-}
-.lt-track-log .lm{ cursor: pointer; }
-.lt-track-log .lm:hover{ color: var(--amber); }
-.lt-mark.k-zone .lm{ font-weight: 600; }
-.lt-mark.k-period{ color: var(--amber); font-weight: 700; }
-.lt-mark.k-ball .lm{ color: var(--muted); }
-.lt-mark.k-restart .lm{ color: var(--muted); }
-.lt-mark.k-dead .lm{ color: var(--muted); }
-.lt-mark.k-flag .lm{ color: var(--amber); }
-.lt-mark.k-flag .lm::before{ content: '⚑ '; }
-.lt-mark.now{ background: var(--surface-alt); box-shadow: inset 3px 0 0 var(--amber); }
-.lt-mark.now .lt::before{ content: '▶ '; color: var(--amber); }
-.lt-mark{ display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
-.lt-mark .lt{ color: var(--muted); font-family: 'Barlow Condensed'; min-width: 58px; }
-.lt-mark .lm{ flex: 1; }
-.lt-mark button{ background: none; border: none; color: var(--negative); cursor: pointer; }
-.lt-track-log .empty{ font-size: 12px; }
 /* Tag's list (pass 2), in Track's look. Unconfirmed: worked out by Live
    Tag and not yet confirmed. */
 .lt-taglog{ display: none; padding: 8px 10px; margin-top: 8px; }
 .veo-mode.tag-view .lt-taglog{ display: block; }
 .lt-taglog .lt-track-head{ margin-top: 0; }
 .lt-taglog .lt-track-log{ max-height: 300px; min-height: 120px; }
-.lt-mark.confirmed .lm{ font-weight: 600; }
-.lt-mark.unconfirmed{ border-bottom-style: dashed; }
-.lt-mark.unconfirmed .lm{ color: var(--muted); font-style: italic; }
-.lt-mark.unconfirmed .rv-badge{ background: none; color: var(--amber); border: 1px dashed var(--amber); }
 .lt-mark button.lt-accept{ color: var(--amber); font-weight: 700; }
 
 /* Setup: team names, the checklist and the score, out of the way of tagging. */
