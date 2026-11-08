@@ -3,9 +3,9 @@
    for every sport and reads what differs from here, through sport()
    (sports/index.ts). One module per sport (sports/rugby/, …). */
 
-import type { Def, Section } from '../catalogue';
+import type { DeadReason, Def, Section } from '../catalogue';
 
-export interface Sport<T extends string = string> {
+export interface Sport<T extends string = string, S extends string = string> {
   key: string;
   name: string;
   /** Every event type: its outcomes, details, buttons, which pass takes it. */
@@ -16,4 +16,7 @@ export interface Sport<T extends string = string> {
   sections: Record<Section, string>;
   /** Types whose start and end are placed, for distances. */
   measured: T[];
+  /** Why the ball goes dead, and how play restarts after each by the laws,
+      most likely first (Check, infer.ts deadReasons). */
+  deadReasons: Record<S, DeadReason>;
 }

@@ -2,6 +2,7 @@
 
 import type { Sport } from '../types';
 import { DEFS, LEGACY, MEASURED, SECTION_NAMES, type RugbyType } from './catalogue';
+import { DEAD_REASONS, type RugbyStoppage } from './deadReasons';
 
 export const rugby = {
   key: 'rugby',
@@ -10,4 +11,5 @@ export const rugby = {
   legacy: LEGACY,
   sections: SECTION_NAMES,
   measured: MEASURED,
-} satisfies Sport<RugbyType>;
+  deadReasons: DEAD_REASONS,
+} satisfies Sport<RugbyType, RugbyStoppage>;
