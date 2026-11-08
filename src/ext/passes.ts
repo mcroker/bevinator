@@ -713,6 +713,11 @@ export function trackBand(): Overlay {
    Advantage, an event, by its name. */
 const NAME_FOR = 1.8; // seconds an event's name stays up
 export function videoOverlay(): Overlay {
+  // Half a position held on the pad: ask for the other half over the
+  // picture, whatever else is on (the video is paused for it).
+  const pick = heldPick();
+  if(pick) return {...(pick.zone ? {y0: BANDS[pick.zone][0], y1: BANDS[pick.zone][1]} : {}), colour: '#FFFFFF',
+    words: [{text: pick.zone ? 'POSSESSION?' : 'LOCATION?'}]};
   const band = state.overlay ? trackBand() : null;
   const t = now();
   const up = (s: number) => s <= t + 0.3 && t - s <= NAME_FOR;
@@ -1013,20 +1018,30 @@ function discretePad(view: View): PadKey[] {
      kick-off) nothing is lit, not even None, until a position is given
      (`awaitingPlace`): both are to say. The first key pressed, of either
      group, is held (`state.tracePick`, lit) and the video pauses for the
-     other; that one records the position and plays on if it was playing.
+     other, with POSSESSION? or LOCATION? over the picture (`heldPick`,
+     videoOverlay); that one records the position and plays on if it was
+     playing. In play both are always known (a location keeps whose ball,
+     a side keeps where), so this is the only time one waits for the other.
      Except a side pressed first with the ball dead: that's the restart,
      live at once where the ball stopped, without pausing. A seek drops
      what's held. With the ball dead and nothing held, None is Restart (R:
      the restart kick, nobody's).
-   - Ball dead at the end of the locations' row, the bottom-right key on
-     the pad (our first row is its bottom one). It only ever marks the
-     ball dead (lit while it is): Blue, Red or None make it live again.
-   - Advantage while live, the clock while dead, then Kick (Scan for the
-     restart in its place after a score), after the possession keys.
+   - At the end of the locations' row, the pad's bottom-right key (our
+     first row is its bottom one): Ball dead while live; while dead, the
+     clock in its place (Blue, Red or None make the ball live).
+   - At the end of the possession row: Advantage while live; while dead,
+     Kick (Scan for the restart in its place after a score). The key
+     before it is blank.
    A key that means nothing just now is blank, in its place. */
 const ZONE_WORD: Record<string, string> = {our22: 'Red 22', ourHalf: 'Red half', oppHalf: 'Blue half', opp22: 'Blue 22'};
 const POSS_WORD = {us: 'Blue', opp: 'Red'};
 type Pick = NonNullable<typeof state.tracePick>;
+/** Half of a position held on the pad, waiting for the other half: only
+    while one is still to give, and dropped by a seek. */
+function heldPick(): Pick | null {
+  const p = state.tracePick, t = now();
+  return p && Math.abs(p.t - t) < 1 && awaitingPlace(t, halfNow()) ? p : null;
+}
 function tracePad(): PadKey[] {
   const half = halfNow(), t = now(), c = contextAt(t, half), dead = c.ball === 'dead';
   const h1 = state.camera.attack;
@@ -1035,7 +1050,7 @@ function tracePad(): PadKey[] {
   const order = h1 && attacksLeft(h1 === 'left', half) ? [...ends].reverse() : ends;
   const mark = (z: ZoneKey, poss?: 'us' | 'opp') => { const said = markZoneKey(z, poss); if(said) say('track', said); };
   const fresh = awaitingPlace(t, half);
-  const pick = fresh && state.tracePick && Math.abs(state.tracePick.t - t) < 1 ? state.tracePick : null;
+  const pick = heldPick();
   // Half of a fresh position: held until the other half comes.
   const choose = (p: Partial<Pick>) => {
     const v = getVideo();
@@ -1078,28 +1093,21 @@ function tracePad(): PadKey[] {
     title: !at ? 'Press a location first' : 'Nobody\'s ball here (a loose ball)', run: () => { if(at) mark(at); }};
   return traceKeys(zones, [side('us'), side('opp'), none], dead);
 }
-/** The locations and Ball dead (the bottom row on the pad: StreamDock
-    shows our first row at the bottom: see CLAUDE.md), then whose ball, Advantage or the
-    clock, and Kick; the video's row goes on the top. */
+/** The locations, then Ball dead / Clock (the pad's bottom row: StreamDock
+    shows our first row at the bottom, see CLAUDE.md); whose ball, a blank,
+    then Advantage / Kick; the video's row goes on the top. */
 function traceKeys(zones: AddBtn[], poss: PadKey[], dead: boolean): PadKey[] {
-  return [...zones, deadKey(dead), ...poss, add(dead ? 'clock' : 'advantage'), kickKey(dead)];
-}
-/** Ball dead, and only that: lit while dead, when a press does nothing
-    (not D's restart where it was): Blue, Red or None make it live. */
-function deadKey(dead: boolean): PadKey {
-  const b = add('dead');
-  return b && {...b, label: 'Ball dead', on: dead, run: dead ? () => {} : b.run,
-    title: dead ? 'The ball is dead: Blue, Red or None makes it live' : 'The ball is dead'};
+  return [...zones, dead ? add('clock') : add('dead'), ...poss, null, dead ? kickKey() : add('advantage')];
 }
 /** One of Trace's own buttons, always pressable on the pad. */
 function add(id: string): AddBtn | null {
   const b = trackAdds().find(x => x.id === id);
   return b ? {...b, disabled: false} : null;
 }
-/** Kick (from hand while live, a dead-ball kick while dead), or Scan for
-    the restart in its place after a score. */
-function kickKey(dead: boolean): PadKey {
-  if(!dead || !canScan()) return add('kick');
+/** While dead: Kick (a dead-ball kick), or Scan for the restart in its
+    place after a score. */
+function kickKey(): PadKey {
+  if(!canScan()) return add('kick');
   return {id: 'scan', label: state.scan ? 'Scanning '+(scanDef()?.rate ?? '')+'×' : 'Scan for restart', on: !!state.scan, run: scanRestart,
     title: state.scan ? 'Stop scanning, back to the speed from before' : 'Play on fast to find the restart (past the conversion after a try)'};
 }

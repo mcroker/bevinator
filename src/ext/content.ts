@@ -392,7 +392,9 @@ async function mount(slug: string){
     const sig = view+'|'+clicks+'|'+state.overlay+'|'+state.tagNames+'|'+!!videoPlace;
     if(sig === clicksSig || !videoPlace) return;
     clicksSig = sig;
-    videoPlace.setOverlay(state.overlay || state.tagNames ? videoOverlay : null);
+    // Always on: with neither option it draws nothing but the pad's
+    // POSSESSION? / LOCATION? while half a position is held.
+    videoPlace.setOverlay(videoOverlay);
     // Where located events were: the open item's on a discrete pass, and
     // each as it comes up with Position & possession on.
     videoPlace.setPins(PASS_DEFS[view].kind === 'discrete' || state.overlay ? videoPins : null, movePlace);
