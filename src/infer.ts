@@ -1,7 +1,7 @@
 /* ---------------------------------------------------------------
    SUGGESTIONS — the engine
    Runs the sport's suggestion rules (sports/rugby/rules.ts for rugby,
-   through sportRules()) over the match and keeps what they suggest in
+   through sportLogic().rules) over the match and keeps what they suggest in
    line with the evidence: made, followed, removed when the evidence goes,
    taken or rejected. These are offered as suggestions (event.auto) to
    confirm; stats ignore them until accepted.
@@ -14,14 +14,14 @@ import { isExternal } from './track';
 import { saveEdit, settleSource } from './tagging';
 import { deleteEvent, patchEvent, pushDismissed, putEvent } from './sync/sync';
 import { validId } from './ids';
-import { sportRules } from './sports/rules';
+import { sportLogic } from './sports/logic';
 import type { Guess, Made, Why } from './evidence';
 
 export { setCameraLook, type Why } from './evidence';
 
 /* Why the ball went dead: every reason the evidence allows, most likely
    first (the sport's ranking), and the likeliest. */
-export const deadReasons = (dead: TrackMark): Why<Stoppage>[] => sportRules().deadReasons(dead);
+export const deadReasons = (dead: TrackMark): Why<Stoppage>[] => sportLogic().rules.deadReasons(dead);
 export const stoppageGuess = (dead: TrackMark): Why<Stoppage> | null => deadReasons(dead)[0] ?? null;
 
 /** A guess cut to what isn't answered already; null if that's nothing. */
@@ -51,7 +51,7 @@ function blanks(e: TagEvent, g: Guess | null): Guess | null {
 
 function realEvents(): number {
   let n = 0;
-  for(const r of sportRules().real){
+  for(const r of sportLogic().rules.real){
     const out: TagEvent[] = [];
     r.make(out);
     for(const w of out){
@@ -77,7 +77,7 @@ function realEvents(): number {
 
 /** Why it was suggested: its rule's reason. */
 export function suggestionReason(e: TagEvent): string {
-  const {fill, make} = sportRules();
+  const {fill, make} = sportLogic().rules;
   const r = e.auto?.rule && [...fill, ...make].find(x => x.id === e.auto!.rule);
   // A rule may say more for one event (a Veo score: which evidence gave its side).
   const own = r && 'reason' in r ? r.reason?.(e) : undefined;
@@ -119,7 +119,7 @@ function fillEvents(): number {
   let n = 0;
   for(const e of state.events){
     if(isSuggested(e) || (e.auto && !e.auto.rule)) continue;
-    const r = sportRules().fill.find(x => x.applies(e));
+    const r = sportLogic().rules.fill.find(x => x.applies(e));
     const g = r && !state.dismissed.includes(fillKey(r.id, e.id)) ? blanks(e, r.guess(e)) : null;
     const want = g && r ? {...g, rule: r.id} : null;
     if(same(want, e.auto)) continue;
@@ -135,7 +135,7 @@ function fillEvents(): number {
     many were made or changed. */
 function makeEvents(): number {
   const want: Made[] = [];
-  const make = sportRules().make;
+  const make = sportLogic().rules.make;
   const fromVeo = (rule?: string) => !!make.find(r => r.id === rule)?.fromVeo;
   for(const r of make){
     const out: Made[] = [];
