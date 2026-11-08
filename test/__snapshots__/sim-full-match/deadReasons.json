@@ -39,33 +39,7 @@
       "why": "a scrum, by the side without it"
     }
   ],
-  "veo-score-6000": [
-    {
-      "value": "try",
-      "why": "Veo's try"
-    },
-    {
-      "value": "madeDead",
-      "why": "a restart kick in the 22: likely taken in and made dead in goal"
-    },
-    {
-      "value": "heldUp",
-      "why": "a restart kick in the 22: likely taken in and held up"
-    },
-    {
-      "value": "penalty",
-      "why": "a restart kick"
-    },
-    {
-      "value": "kickedDead",
-      "why": "a restart kick"
-    },
-    {
-      "value": "restartFault",
-      "why": "a restart kick"
-    }
-  ],
-  "veo-score-6600": [
+  "auto-try-1-603": [
     {
       "value": "madeDead",
       "why": "a restart kick in the 22: likely taken in and made dead in goal"
@@ -167,11 +141,7 @@
       "why": "play went on, by the side without it"
     }
   ],
-  "veo-score-33000": [
-    {
-      "value": "try",
-      "why": "Veo's try"
-    },
+  "auto-try-2-3303": [
     {
       "value": "madeDead",
       "why": "a restart kick in the 22: likely taken in and made dead in goal"
@@ -182,6 +152,10 @@
     },
     {
       "value": "penalty",
+      "why": "a restart kick"
+    },
+    {
+      "value": "try",
       "why": "a restart kick"
     },
     {

@@ -15,14 +15,14 @@
 import { state } from '../../src/state';
 import { changed } from '../../src/store';
 import { startApp } from '../../src/app';
-import { suggestFromTrack, acceptSuggestion } from '../../src/infer';
+import { suggestFromTrack, acceptSuggestion } from '../../src/engines';
 import { markZone, setExternalMarks } from '../../src/track';
 import { setHalf } from '../../src/tagging';
 import { halfOf, halvesKnown } from '../../src/session/video';
 import { readMarkers, type VeoMarker } from '../../src/ext/veo';
 import { halfStarts, rehalveEvents, veoTime, veoTrackMarks } from '../../src/ext/veoMarks';
-import { checkWhy, confirmChoose, confirmDecide, detailsClick, PASS_DEFS, passKey, setVeoTime, setView } from '../../src/ext/passes';
-import { reviewChoose } from '../../src/review';
+import { checkWhy, confirmDecide, decideEvent, detailsClick, PASS_DEFS, passKey, setVeoTime, setView, veoChoice } from '../../src/ext/passes';
+import { chooseOn, reviewChoose } from '../../src/review';
 import { setSquadFromText } from '../../src/players';
 import type { Stoppage } from '../../src/catalogue';
 import type { TrackMark, ZoneKey } from '../../src/types';
@@ -96,10 +96,16 @@ export async function simVeo(markers: VeoMarker[], duration = 5400){
       if(!passKey({key, shift, repeat: false, down: true, inField: false, onNudge: false})) throw new Error('Key '+k+' did nothing on '+state.view);
       return did(this);
     },
-    /** Confirm's box for one of Veo's markers: its choices, then Accept or Reject. */
+    /** Confirm's box for one of Veo's markers: a half marker's Accept or
+        Reject; any other marker's event (the one suggested from it, by its
+        `from`, or an event's own id), its choices, then Accept or Reject. */
     confirm(id: string, choices: string[], ok = true){
-      for(const c of choices) confirmChoose(mark(id), c);
-      confirmDecide(mark(id), ok);
+      const m = state.external.find(x => x.id === id);
+      if(m && veoChoice(m)){ confirmDecide(m, ok); return did(this); }
+      const ev = () => state.events.find(e => e.id === id) ?? state.events.find(e => e.auto?.from === id);
+      if(!ev()) throw new Error('No event for '+id+' (events: '+state.events.map(e => e.id).join(', ')+')');
+      for(const c of choices) chooseOn(ev()!, c);
+      decideEvent('confirm', ev()!, ok);
       return did(this);
     },
     /** Confirm's Time row: a Veo marker moved to where the video is. */

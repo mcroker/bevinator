@@ -126,6 +126,17 @@ export interface Def {
   /** Extra seconds the video plays on after it (queue windows, Review's
       pause and clip), for a moment that takes longer to see out. */
   playOn?: number;
+  /* What it does to play, however it was made (tagged, or suggested from
+     Veo or a rule): track.ts marksIn makes a point of Trace's play from
+     each such event, so Trace, the playlists and Match Flow follow the
+     event, never Veo's marker. */
+  /** It stops play: the ball is dead from it until the next restart (a try). */
+  stops?: boolean;
+  /** It restarts play, the ball going live: a lineout's throw, a scrum's
+      feed. Whose ball from then is its winner, once confirmed. */
+  restarts?: 'throw' | 'feed';
+  /** A kick while the ball is dead, played on Tag's Live (liveSpans): a conversion. */
+  deadKick?: boolean;
   /** What each pass asks of it, in order (`asks`). Confirm asks only what's
       listed here (a type Veo marks: lineout, scrum, try, conversion), and
       Check of the events Trace's clicks made (turnover, 22m entry, knock-on);
@@ -261,7 +272,7 @@ export const openQuestions = (e: TagEvent) => liveAttrs(e).filter(a => (a.requir
 export const asks = (t: EventType, pass: 'confirm' | 'check' | 'details'): AskField[] => def(t).ask?.[pass] ?? [];
 /** Anything Review still wants: a suggestion to take or reject (an app-made
     event, or a guessed outcome), the outcome, or a question it raised. */
-export const needsInfo = (e: TagEvent) => !!e.auto || needsReview(e) || openQuestions(e).length > 0;
+export const needsInfo = (e: TagEvent) => !isRejected(e) && (!!e.auto || needsReview(e) || openQuestions(e).length > 0);
 
 export function outcomeDef(e: TagEvent): OutcomeDef | undefined {
   return e.outcome ? def(e.type).outcomes.find(o => o.key === e.outcome) : undefined;
@@ -318,9 +329,14 @@ export const liveAttrs = (e: TagEvent) => def(e.type).attrs.filter(a =>
   (!a.when || (!!e.outcome && a.when.includes(e.outcome))) && (!a.if || meets(e, a.if)));
 
 /** Does the event fit a Quick button (or a stats bucket)? */
-/** Made by the app from Track or Veo's markers (infer.ts) and not yet
-    accepted: the event itself is the suggestion, so nothing counts it. */
+/** Made by an engine (src/engines) and not accepted: the event itself is
+    the suggestion, so nothing counts it. A rejected one is too (it keeps
+    its `auto`), so everything that leaves suggestions out leaves it out. */
 export const isSuggested = (e: TagEvent) => !!e.auto?.from;
+/** A suggestion rejected: kept so it isn't made again, shown only when the filter asks. */
+export const isRejected = (e: TagEvent) => e.verdict === 'rejected';
+/** A suggestion still open: not taken, not rejected. */
+export const isOpenSuggestion = (e: TagEvent) => isSuggested(e) && !isRejected(e);
 
 export function fits(e: TagEvent, type: EventType, outcome?: string, attrs?: Record<string, string>): boolean {
   if(e.type !== type) return false;

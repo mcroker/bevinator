@@ -10,17 +10,18 @@ import { changed } from '../store';
 import { say } from '../flash';
 import type { EventType, HalfNum, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
 import { fmtClock, pauseVideo, playVideo, seekVideo, timeLabelAt, videoHalf, videoSeconds } from '../clock';
-import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef } from '../catalogue';
-import { deadReasons, rejectSuggestion, stoppageGuess, suggestionReason } from '../infer';
-import { createEvent, removeEvent, saveEdit, setHalf, setWorkflow, tagPlay } from '../tagging';
+import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected } from '../catalogue';
+import { deadReasons, stoppageGuess } from '../infer';
+import { rejectSuggestion, suggestionReason } from '../engines';
+import { removeEvent, setHalf, setWorkflow, tagPlay } from '../tagging';
 import { REVIEW_KEYS, chooseOn, detailsSpec, reviewAccept, reviewClipOf, reviewItems, reviewOpenEvent, reviewStep } from '../review';
-import { acceptSuggestion } from '../infer';
+import { acceptSuggestion } from '../engines';
 import { DIGITS, KEY, bind, dirOf, findBinding, keyFor, pressOf, runKey, type Binding, type KeyAction, type KeyIn } from '../keys';
 import { pushDismissed, pushVeoTimes } from '../sync/sync';
 import { undoGroup } from '../undo';
 import {
-  STOPPAGES, advantageInPlay, contextAt, halfOver, isExternal, isSetPieceRestart, markDead, markDeadKick, markLabel, markPeriod, markRestartKick,
-  markStoppage, markZone, markZoneKey, marksIn, moveEvent, moveMark, offenceTime, restartOf, setMarkPoss, setPieceEventFor, setStoppageReason, stoppageOf, toggleMatchClock, whistleEvent, whistleOf, ZONES, attacksLeft, zoneAt, zoneDef, zoneName,
+  STOPPAGES, advantageInPlay, contextAt, halfOver, isOwnMark, markDead, markDeadKick, markLabel, markPeriod, markRestartKick,
+  awaitingPlace, markStoppage, markZone, markZoneKey, marksIn, moveEvent, moveMark, offenceTime, restartOf, setMarkPoss, setStoppageReason, stoppageOf, toggleMatchClock, whistleEvent, whistleOf, ZONES, attacksLeft, zoneAt, zoneDef, zoneName,
 } from '../track';
 import { currentStep, isClickStep, measureClick, noRuck, pendingStep, replace, ruckClip, ruckList, selectRuck, timeRuck } from '../measure';
 import { addPlayer, nextPlayerEvent, playerClip, selectPlayerEvent } from '../players';
@@ -30,8 +31,8 @@ import type { Workflow } from '../types';
 import { setPlayDefaults } from '../play-filter';
 import type { Segment } from './playlist';
 import { moveClip, shifted } from '../clip';
-import { chooseField, detailFields, fieldRows, stageFields, stageNeeds, stageTodo, type FieldOption, type FieldSpec, type Stage } from '../fields';
-import { listItems, listOf, plainClip, reveal, rowKey, shown, sourceById } from '../listFilter';
+import { detailFields, fieldRows, stageFields, stageNeeds, stageTodo, type FieldOption, type FieldSpec, type Stage } from '../fields';
+import { listItems, listOf, plainClip, reveal, rowKey, setListDefaults, shown, sourceById, type ListSpec } from '../listFilter';
 import type { ClickFn, ControlsFn } from './video-place';
 import { use } from '../usage';
 
@@ -91,14 +92,15 @@ export function pickHalf(h: HalfNum){ setHalf(h); }
 const trackSay = (m: TrackMark | null) => say('track', m ? markLabel(m) : 'The ball is already dead. Click the ball on the video to restart.');
 export const track = (fn: () => TrackMark | null) => () => trackSay(fn());
 
-/* ---- Veo's markers in Confirm (pass 1): accepted or dismissed ---- */
-
-/* Veo's set pieces, scores and half starts / ends: in force at once,
-   accepted or dismissed in Confirm (or Trace's list). */
-export const veoChoice = (m: TrackMark) => /^veo-(lo|sc|score|half)-/.test(m.id);
+/* ---- Veo's half markers in Confirm (pass 1): accepted or dismissed ----
+   Veo's half starts and ends are marks, not events: in force at once,
+   accepted or dismissed in Confirm. Its other markers aren't asked about:
+   each is the evidence for an event (infer.ts veoEvents), and Confirm asks
+   about the event, as of one tagged by hand. */
+export const veoChoice = (m: TrackMark) => /^veo-half-/.test(m.id);
 export const veoPending = (m: TrackMark) => veoChoice(m) && !state.accepted.includes(m.id);
-export function veoDecide(ids: string[], ok: boolean){
-  for(const id of ids){
+export function veoConfirm(ms: TrackMark[], ok: boolean){
+  for(const id of ms.filter(veoChoice).map(m => m.id)){
     state.accepted = state.accepted.filter(x => x !== id);
     state.dismissed = state.dismissed.filter(x => x !== id);
     (ok ? state.accepted : state.dismissed).push(id);
@@ -106,28 +108,21 @@ export function veoDecide(ids: string[], ok: boolean){
   pushDismissed();
   changed();
 }
-/** Accepted (the box, ✓, Accept all): the marker's event is taken too,
-    as chosen or suggested. */
-export function veoConfirm(ms: TrackMark[], ok: boolean){
-  veoDecide(ms.map(m => m.id), ok);
-  if(ok) for(const m of ms){ const e = markerEventFor(m); if(e?.auto) acceptSuggestion(e); }
-  changed();
-}
-export const veoAcceptAll = () => veoConfirm(marksIn('all').filter(veoPending), true);
-export const veoName = (m: TrackMark) => m.id.startsWith('veo-lo-') ? 'Lineout' : m.id.startsWith('veo-sc-') ? 'Scrum'
-  : m.kind === 'period' ? 'Half '+m.value : m.label ?? markLabel(m);
+export const veoName = (m: TrackMark) => m.kind === 'period' ? 'Half '+m.value : markLabel(m);
 
-/* ---- the marker just reached ----
-   Nothing is asked over the video on any pass. Confirm opens the Veo
-   marker the video has just reached (up to 10 s back) in its box. */
+/* ---- what playback has just reached ----
+   Nothing is asked over the video on any pass. Confirm opens what's still
+   to confirm that the video has just reached (up to 10 s back) in its box. */
 
 const ASK_FOR = 10;
 function justReached<T>(items: T[], at: (x: T) => number): T | undefined {
   const t = now();
   return items.filter(x => at(x) <= t + 1 && t - at(x) <= ASK_FOR).sort((a, b) => at(a) - at(b)).pop();
 }
+/** Confirm's items still to do (its list through its filter). */
+const confirmTodo = (): Item[] => { const d = discreteOf('confirm'); return d ? d.items().filter(d.todo) : []; };
 // Only what playback has run past since the last seek (`armed`).
-export const veoNow = () => justReached(marksIn('all').filter(m => veoPending(m) && state.armed.includes(m.id)), m => m.t);
+export const confirmNow = () => justReached(confirmTodo().filter(x => state.armed.includes(x.id)), x => itemAt(x) ?? -Infinity);
 /* ---- the halves (Confirm's head) ----
    Which half a moment is in decides which way we attack, so whose every
    try, conversion and set piece is. Veo doesn't always mark the halves:
@@ -167,77 +162,40 @@ function whistleNear(w: HalfWhistle): number | undefined {
 
 export const suggestedLabel = (e: TagEvent) => eventLabel(e.auto ? {...e, outcome: e.outcome ?? e.auto.outcome, attrs: {...e.auto.attrs, ...e.attrs}} : e);
 
-/* ---- Confirm (pass 1): one marker at a time ----
-   The open marker (`state.confirmId`) is the box above Confirm's list,
-   with what it needs; ‹ Prev / Next › step through the markers, and the
-   video reaching one opens it. A lineout, scrum, try or conversion is
-   its event too (the suggestion made from the marker, or one tagged by
-   hand), and the box asks what the event needs: a set piece's put-in and
-   winner (and where it was, a click on the video), a try's scorer, a
-   conversion's kicker and whether it went over. Accepting the marker
-   takes its event as chosen, then opens the next still to confirm. Rejecting the marker takes its suggestion with it (infer.ts:
-   its source is gone). Nothing is asked over the video: only the click
-   for where. */
-const spTypeOf = (m: TrackMark): EventType => m.how === 'feed' ? 'scrum' : 'lineout';
+/* ---- Confirm (pass 1): one at a time ----
+   Every set piece and score (the types the catalogue asks `ask.confirm`
+   of), however it was made: suggested from Veo's marker or tagged by
+   hand, one event either way. The open one (`state.confirmId`) is the box
+   above Confirm's list, on the shared event box: its put-in and winner
+   (and where it was, a click on the video), a try's scorer, a
+   conversion's kicker and whether it went over. Accept takes it as
+   chosen; Reject drops a suggestion (it isn't made again). Veo's half
+   starts and ends are its own kind of row: Accept, Reject, Set to video
+   time. Nothing is asked over the video: only the click for where. */
 
-/** The event a Veo marker stands for: a lineout or scrum, a try, a conversion. */
-export const markerType = (m: TrackMark): EventType | undefined =>
-  isSetPieceRestart(m) ? spTypeOf(m) : m.label === 'Try' ? 'try' : m.label === 'Conversion' ? 'conversion' : undefined;
-/** Confirm asks where its event was (`pos` in the catalogue's `ask.confirm`): a set piece, a conversion. */
-export const markerPlaced = (m: TrackMark) => { const t = markerType(m); return !!t && asks(t, 'confirm').includes('pos') && !!def(t).locate?.steps.includes('pos'); };
-
-/* A try's or conversion's event: the suggestion made from the marker
-   (infer.ts veoEvents, by Veo's own time), else one tagged within 90 s,
-   as that rule looks. */
-export function markerEventFor(m: TrackMark): TagEvent | undefined {
-  if(isSetPieceRestart(m)) return setPieceEventFor(m);
-  const type = markerType(m);
-  if(!type) return undefined;
-  const own = (type === 'try' ? 'auto-try-' : 'auto-conv-')+m.half+'-'+Math.round(m.veoT ?? m.t);
-  return state.events.find(e => e.id === own)
-    ?? state.events.filter(e => e.type === type && e.half === m.half && e.videoTime != null && Math.abs(e.videoTime - m.t) <= 90)
-      .sort((a, b) => Math.abs(a.videoTime! - m.t) - Math.abs(b.videoTime! - m.t))[0];
-}
-
-/** The marker's event, made for it if there's none (the rules haven't
-    run yet, couldn't tell whose, or it was dismissed before). Whose a
-    try or conversion was is left open (`needs`), so it counts for
-    neither side until answered; a conversion suggests the side of the
-    try before it. */
-function markerEventOf(m: TrackMark): TagEvent {
-  const have = markerEventFor(m);
-  if(have) return have;
-  const type = markerType(m)!;
-  if(isSetPieceRestart(m)) return createEvent({type, half: m.half, time: m.time, videoTime: m.t});
-  const side = convSide(m);
-  return createEvent({type, half: m.half, time: m.time, videoTime: m.t, needs: ['side'], ...(side ? {auto: {attrs: {side}}} : {})});
-}
-/** A conversion's kicker: the side of the confirmed try before it (5 min). */
-const convSide = (m: TrackMark) => m.label !== 'Conversion' ? undefined : state.events.filter(e => e.type === 'try' && !isSuggested(e)
-  && e.half === m.half && e.videoTime != null && e.videoTime < m.t && m.t - e.videoTime < 300 && e.attrs?.side).pop()?.attrs!.side;
-
-/* Every one of Veo's markers (less those rejected), straight from them:
-   not through marksIn, which drops Veo's Half start when Trace has its
-   own just before it (twinStarts), so a late one could never be moved. */
-export const confirmList = () => state.external.filter(veoChoice).sort((a, b) => a.half - b.half || a.t - b.t);
-/** Still to confirm: a Veo marker not yet accepted, or its event still
-    wanting what Confirm asks (fields.ts stageNeeds). */
-const confirmMarkTodo = (m: TrackMark) => veoChoice(m) && (veoPending(m) || (() => { const e = markerEventFor(m); return !!e && stageNeeds(e, 'confirm').length > 0; })());
+/** Confirm's own kind of row: Veo's half start or end. */
+const confirmOwn = (x: Item) => isMark(x) && veoChoice(x);
+/** Still to confirm: a Veo half marker not yet accepted (an event goes by its stage). */
+const confirmMarkTodo = (m: TrackMark) => veoPending(m);
 /** The row open in Confirm's box (any the tab's filter shows): the one
-    chosen, else the marker the video has just reached. */
-const confirmOpenId = () => (state.confirmId && sourceById(state.confirmId) ? state.confirmId : veoNow()?.id) ?? null;
-/** The open marker, for what's asked of it (none when another row is open). */
-export const confirmOpen = (): TrackMark | null => confirmList().find(m => m.id === confirmOpenId()) ?? null;
+    chosen, else what the video has just reached. */
+const confirmOpenId = () => (state.confirmId && sourceById(state.confirmId) ? state.confirmId : confirmNow()?.id) ?? null;
+/** The open half marker, for its keys (none when an event is open). */
+export const confirmOpen = (): TrackMark | null => { const id = confirmOpenId(), x = id ? sourceById(id) : undefined; return x && confirmOwn(x) ? x as TrackMark : null; };
 
-/* A marker's clip: from 3 s before to 5 s after (plus a set piece's
-   playOn), as its Queue window. Any other row the filter shows: its plain clip. */
-const confirmClip = (x: TagEvent | TrackMark): Segment | null => !isMark(x) || !veoChoice(x) ? plainClip(x)
-  : {start: Math.max(0, x.t - 3), end: x.t + 5 + (markerType(x) ? playOnFor(markerType(x)!) : 0)};
+/* A clip: from 3 s before to 5 s after (plus its type's playOn), as its
+   Queue window, for a half marker or an event Confirm asks about. Any
+   other row the filter shows: its plain clip. */
+function confirmClip(x: Item): Segment | null {
+  const asked = isMark(x) ? confirmOwn(x) : asks(x.type, 'confirm').length > 0;
+  const t = itemAt(x);
+  if(!asked || t == null) return plainClip(x);
+  return {start: Math.max(0, t - 3), end: t + 5 + (isMark(x) ? 0 : playOnFor(x.type))};
+}
 
-/** Open a marker (or any row the filter shows) in the box; from a step
-    or ▶, its clip plays (and, as Confirm's definition says, stops at its
-    end for the answer). */
-export function openMarker(m: TagEvent | TrackMark | null | undefined, play = true){
+/** Open a row in the box; from a step or ▶, its clip plays (and, as
+    Confirm's definition says, stops at its end for the answer). */
+export function openMarker(m: Item | null | undefined, play = true){
   if(!m) return;
   state.confirmId = m.id;
   state.placeId = null;
@@ -248,12 +206,12 @@ export function openMarker(m: TagEvent | TrackMark | null | undefined, play = tr
   changed();
 }
 
-/* Veo's markers can sit a little off the moment (a half start found after
-   the kick-off): Set to video time moves one to where the paused video
-   is, for everyone on the match (state.veoTimes, by the marker's id).
-   The halves, time labels, Game playback and Trace all follow, as the
-   Veo tab reads its markers through it. A set piece's event moves with
-   it (a suggestion follows by itself). */
+/* Veo's half markers can sit a little off the moment (a half start found
+   after the kick-off): Set to video time moves one to where the paused
+   video is, for everyone on the match (state.veoTimes, by the marker's
+   id). The halves, time labels, Game playback and Trace all follow, as the
+   Veo tab reads its markers through it. (An event moves itself: ⟲ Set to
+   video time on its clip row.) */
 export function setVeoTime(m: TrackMark, t: number | null){
   const own = m.veoT ?? m.t;
   const to = t === null ? own : Math.max(0, Math.round(t * 10) / 10);
@@ -261,38 +219,33 @@ export function setVeoTime(m: TrackMark, t: number | null){
   if(Math.abs(to - own) < 0.05) delete next[m.id]; else next[m.id] = to;
   state.veoTimes = next;
   pushVeoTimes();
-  const e = isSetPieceRestart(m) ? setPieceEventFor(m) : undefined;
-  if(e && !isSuggested(e)) moveEvent(e.id, to);
   say('confirm', t === null ? 'Back to Veo\'s time: '+veoName(m).toLowerCase() : 'Moved: '+veoName(m).toLowerCase()+' '+veoShift(own, to));
   changed();
 }
 /** How far a marker was moved, as "−0:42" / "+0:05". */
 export const veoShift = (from: number, to: number) => (to < from ? '−' : '+')+fmtClock(Math.abs(Math.round(to - from)));
 
-const nextToConfirm = (m: TrackMark) => nextTodo('confirm', m) as TrackMark | undefined;
-/** On to the next still to confirm, or play on if none is left. */
-function confirmNext(m: TrackMark){
-  const next = nextToConfirm(m);
-  if(next) openMarker(next); else afterAnswer();
-}
-
-/** Accept or reject a marker (the box, Enter / Esc). */
+/** Accept or reject a half marker (the box, Enter / Esc), then the next still to confirm. */
 export function confirmDecide(m: TrackMark | null, ok: boolean){
   if(!m) return;
-  // Accepting makes the marker's event if there's none yet.
-  if(ok && markerType(m)) markerEventOf(m);
-  const next = nextToConfirm(m);
+  const next = nextTodo('confirm', m);
   veoConfirm([m], ok);
   say('confirm', (ok ? 'Accepted: ' : 'Rejected: ')+'Veo '+veoName(m).toLowerCase());
-  // Then where it was, if Confirm asks it (a set piece, a conversion).
-  const e = ok && markerPlaced(m) && markerEventFor(m);
-  if(e && startPlacing(e)){ changed(); return; } // the next opens after the click
   if(next) openMarker(next); else { changed(); afterAnswer(); }
 }
+/** Accept all: Veo's half markers and every suggestion Confirm asks about, as suggested. */
+export function confirmAcceptAll(): number {
+  const todo = confirmTodo();
+  veoConfirm(todo.filter(x => isMark(x)) as TrackMark[], true);
+  const sug = todo.filter((x): x is TagEvent => !isMark(x) && !!x.auto);
+  sug.forEach(acceptSuggestion);
+  changed();
+  return todo.filter(x => isMark(x)).length + sug.length;
+}
+export const confirmPending = () => confirmTodo().filter(x => isMark(x) || !!(x as TagEvent).auto).length;
 
-/* Where the set piece was: a click on the video, paused for it, once
-   Veo's camera data is there to place with. Later (or Esc) leaves it for
-   Details. */
+/* Where it was: a click on the video, paused for it, once Veo's camera
+   data is there to place with. Later (or Esc) leaves it for Details. */
 function startPlacing(e: TagEvent): boolean {
   if(!getVideo()?.cam || pendingStep(e) !== 'pos') return false;
   state.placeId = e.id;
@@ -300,18 +253,12 @@ function startPlacing(e: TagEvent): boolean {
   state.pausedForAsk = true;
   return true;
 }
-/** The box's Locate: place the set piece now, before or after it's
-    accepted (its event made if there's none yet). */
-export function placeMarker(m: TrackMark){
-  if(!markerPlaced(m)) return;
-  if(startPlacing(markerEventOf(m))){ state.confirmId = m.id; changed(); }
-}
 /** Placing can be done here: Veo's camera data has loaded. */
 export const canPlace = () => !!getVideo()?.cam;
 /** A discrete pass's Locate waiting for its click (Details takes its own,
     for the open event). */
 export const placing = () => PASS_DEFS[state.view].kind === 'discrete' && state.view !== 'review' && !!state.placeId && !!currentStep();
-/** Locate in a box: where the event was (Check's penalty, any event's Where row). */
+/** Locate in a box: where the event was (any event's Where row). */
 export function placeEvent(e: TagEvent){ if(startPlacing(e)) changed(); }
 
 /** A click on the video while placing; returns what to say. */
@@ -327,45 +274,24 @@ export function placeClick(p: {x: number; y: number}): string | null {
 
 export function skipPlace(){ donePlacing(); }
 
-/* Placed (or Later): once accepted, on to the next still to confirm;
-   located before Accept, it stays open, paused, for the rest. */
+/* Accepted while its place was still wanted, the box waits for that click
+   (decideEvent), then moves on to the next still to do; placed before
+   Accept (Locate), it stays open, paused, for the rest. */
+let afterPlace: Item | null = null;
 function donePlacing(){
   state.placeId = null;
-  const m = state.view === 'confirm' ? confirmOpen() : null;
-  if(m && !veoPending(m)) return confirmNext(m);
+  const next = afterPlace;
+  afterPlace = null;
+  if(next) return openItem(state.view, next);
   state.pausedForAsk = false;
   changed();
 }
-
-/** A choice in Confirm's box: set on the marker's event (made if
-    there's none yet), as on a suggestion in Tag (fields.ts chooseField). */
-export function confirmChoose(m: TrackMark | null, key: string){
-  if(!m || !markerType(m)) return;
-  const e = markerEventOf(m);
-  chooseField(e, key);
-  saveEdit(e);
-  changed();
-}
-/** A suggestion for a field before the marker has an event: a conversion's kicker. */
-export const confirmGuess = (m: TrackMark) => (k: string) => k === 'side' ? convSide(m) : undefined;
 
 /* ---- the open item's fields: one description, read by its box (the
    shared card, ui/EventFields.tsx) and by the pad (padKeys) ---- */
 
 /** Waiting for this event's click (Locate). */
 const placingOn = (e?: TagEvent) => !!e && state.placeId === e.id;
-
-/** What Confirm asks of a marker's event, the catalogue's `ask.confirm`:
-    a set piece's put-in, who won it with PK / FK, where it was; a try's
-    scorer; a conversion's kicker, result and where from. */
-export function markerSpec(m: TrackMark): FieldSpec | null {
-  const type = markerType(m);
-  if(!type) return null;
-  const e = markerEventFor(m);
-  return {type, e, fields: asks(type, 'confirm'), choose: k => confirmChoose(m, k), guess: confirmGuess(m), sugTitle: e?.auto ? 'Suggested: '+suggestionReason(e) : 'Suggested',
-    where: markerPlaced(m) ? {label: m.label === 'Conversion' ? 'Kicked from' : undefined, locate: () => placeMarker(m),
-      placing: placingOn(e), later: skipPlace, noCamera: !canPlace()} : undefined};
-}
 
 /** What Check asks of a dead ball's offence (a PK's or FK's side, offence, place: `ask.check`). */
 export function offenceSpec(ev: TagEvent): FieldSpec {
@@ -385,17 +311,17 @@ export function eventSpec(view: View, e: TagEvent): FieldSpec {
 
 /* ---- Check (pass 3): what Trace gave, one at a time ----
    After Trace: each dead ball (why it went dead: Tag's question, here
-   first) and each event the rules made from Trace's clicks (a turnover,
-   a 22m entry, the knock-on before a scrum: infer.ts), in time order. The
-   box asks what the catalogue's `ask.check` says of an event; nothing is
-   asked over the video. */
-const TRACE_MADE = /^auto-(to|e22|ko)-/; // ko: an older build's knock-on, made before a scrum
+   first) and each event of the types it checks (a turnover, a 22m entry,
+   a handling error), the rugby engine's suggestions among them (its
+   filter's engines: src/engines/rugby.ts), in time order. The box asks
+   what the catalogue's `ask.check` says of an event; nothing is asked
+   over the video. */
 export const isMark = (x: TagEvent | TrackMark): x is TrackMark => 'kind' in x;
 const checkAt = (x: TagEvent | TrackMark) => isMark(x) ? x.t : x.videoTime ?? 0;
-/** One of Check's items: a dead ball of Trace's, or an event its clicks made. */
+/** One of Check's own items: a dead ball of Trace's, or an event against the video (which ones: its filter). */
 export const isCheckItem = (x: TagEvent | TrackMark) => isMark(x)
-  ? !isExternal(x) && x.kind === 'ball' && x.value === 'dead' && !state.dismissed.includes(x.id)
-  : TRACE_MADE.test(x.id) && x.videoTime != null;
+  ? isOwnMark(x) && x.kind === 'ball' && x.value === 'dead' && !state.dismissed.includes(x.id)
+  : x.videoTime != null;
 /** A dead ball's offence (a penalty, free kick, handling error): tagged
     for it, on any pass, or by its why. */
 export const checkEvent = (m: TrackMark) => whistleEvent(m);
@@ -463,6 +389,9 @@ export function decideEvent(view: View, e: TagEvent, ok: boolean){
   if(ok) reviewAccept(e.id);
   else if(!e.auto || isSuggested(e)) removeEvent(e.id);
   else { rejectSuggestion(e); changed(); }
+  // Accepted with where it was still asked here: the click first, then on.
+  const stage = discreteOf(view)?.stage;
+  if(ok && stage && stageNeeds(e, stage).includes('pos') && startPlacing(e)){ afterPlace = next ?? null; changed(); return; }
   if(next) openItem(view, next); else changed();
 }
 
@@ -491,7 +420,7 @@ function whyButtons(m: TrackMark): AddBtn[] {
     title: STOPPAGES[c.r].name, run: () => checkWhy(m, c.r)}));
 }
 export function needsWhy(m: TrackMark){
-  return !isExternal(m) && m.kind === 'ball' && m.value === 'dead' && (!m.reason || m.reason === 'other')
+  return isOwnMark(m) && m.kind === 'ball' && m.value === 'dead' && (!m.reason || m.reason === 'other')
     && !state.dismissed.includes(m.id) && !whistleEvent(m);
 }
 const whyGuess = (m: TrackMark) => stoppageGuess(m)?.value;
@@ -518,14 +447,15 @@ export function watchWhistles(t: number){
     if(state.armed.length){ state.armed = []; changed(); }
     return;
   }
-  const passed = (x: number) => x > prev && x <= t + 0.05;
-  const add = marksIn('all').filter(m => veoPending(m) && passed(m.t)).map(m => m.id).filter(id => !state.armed.includes(id));
+  const passed = (x: number | undefined) => x != null && x > prev && x <= t + 0.05;
+  const reached = confirmTodo().filter(x => passed(itemAt(x)));
+  const add = reached.map(x => x.id).filter(id => !state.armed.includes(id));
   if(add.length){ state.armed = [...state.armed, ...add]; changed(); }
-  // Confirm: the marker the video reaches opens in the box (not while one
-  // is being placed, or a clip is playing).
+  // Confirm: what the video reaches opens in the box (not while one is
+  // being placed, or a clip is playing).
   if(state.view === 'confirm' && !state.placeId && !state.clip){
-    const m = marksIn('all').filter(x => veoPending(x) && passed(x.t)).pop();
-    if(m && m.id !== state.confirmId){ state.confirmId = m.id; changed(); }
+    const x = reached.pop();
+    if(x && x.id !== state.confirmId){ state.confirmId = x.id; changed(); }
   }
 }
 
@@ -540,20 +470,20 @@ export function watchWhistles(t: number){
 /** How a pass scans for the restart, from its `scanRestart` (PASS_DEFS). */
 const scanDef = () => PASS_DEFS[state.view].scanRestart;
 
-/* Only after a score and before whatever comes next: Veo's Try or
-   Conversion, or a scoring event (the catalogue's `scoring` section: a
-   try, a conversion, a goal kick, a drop goal) is the last thing at the
-   video's time. What goes on round a score without restarting play (the
-   ball dead, the clock, a dead-ball kick) doesn't count as next. Returns
-   that score's time. */
-const SCORE_MARK = /^(Try|Conversion)$/;
+/* Only after a score and before whatever comes next: a scoring event (the
+   catalogue's `scoring` section: a try, a conversion, a goal kick, a drop
+   goal; tagged or suggested from Veo) is the last thing at the video's
+   time. What goes on round a score without restarting play (the ball
+   dead, the clock, a dead-ball kick) doesn't count as next. Returns that
+   score's time. */
 function afterScore(): number | null {
   const half = halfNow(), t = now() + 0.05;
   if(contextAt(now(), half).ball !== 'dead') return null;
   const items = [
-    ...marksIn(half).filter(m => m.t <= t && !(m.kind === 'kick' || m.kind === 'clock' || (m.kind === 'ball' && m.value === 'dead' && !m.label)))
-      .map(m => ({t: m.t, score: isExternal(m) && SCORE_MARK.test(m.label ?? '')})),
-    ...state.events.filter(e => e.half === half && e.videoTime != null && e.videoTime <= t)
+    // Trace's marks (and a set piece's restart); a score's own dead ball is the event's.
+    ...marksIn(half).filter(m => m.t <= t && !(m.kind === 'kick' || m.kind === 'clock' || (m.kind === 'ball' && m.value === 'dead')))
+      .map(m => ({t: m.t, score: false})),
+    ...state.events.filter(e => e.half === half && e.videoTime != null && e.videoTime <= t && !isRejected(e))
       .map(e => ({t: e.videoTime!, score: def(e.type).section === 'scoring'})),
   ].sort((a, b) => a.t - b.t);
   const last = items[items.length - 1];
@@ -568,9 +498,9 @@ export function scanRestart(){
   const half = halfNow(), t = now();
   const score = afterScore();
   if(score === null){ say('track', 'Scan for the restart is for after a score, before anything else happens.'); return; }
-  // Veo's conversion of this score, if it has one (this score itself, or still to come).
-  const conv = marksIn(half).find(m => isExternal(m) && m.label === 'Conversion' && m.t >= score && m.t - score < 240);
-  const from = (conv?.t ?? score) + sc.from;
+  // The conversion of this score, if it's there (this score itself, or still to come: Veo's suggested one too).
+  const conv = state.events.find(e => def(e.type).deadKick && !isRejected(e) && e.half === half && e.videoTime != null && e.videoTime >= score && e.videoTime - score < 240)?.videoTime;
+  const from = (conv ?? score) + sc.from;
   state.scan = {rate: getVideo()?.rate ?? 1};
   if(from > t) seekVideo(from);
   command('rate', sc.rate);
@@ -597,11 +527,11 @@ export function endScan(back: boolean){
    is made and play goes on. Only Confirm asks (in its box). */
 export const questionKey = (): string => PASS_DEFS[state.view].question?.() ?? '';
 
-/** Confirm's: a set piece being placed, else the marker just reached. */
+/** Confirm's: one being placed, else what's to confirm that was just reached. */
 function confirmQuestion(): string {
   if(placing()) return 'place:'+state.placeId;
-  const m = veoNow();
-  return m ? 'veo:'+m.id : '';
+  const x = confirmNow();
+  return x ? 'confirm:'+x.id : '';
 }
 
 export function afterAnswer(){
@@ -661,7 +591,7 @@ export const tagAccept = (id: string) => reviewAccept(id);
    an auto goal kick's result. What the user tagged is confirmed as it is. */
 // The same for every event, whoever made it: a suggestion, or a question
 // still open (whose penalty).
-export const unconfirmed = (e: TagEvent) => !!e.auto || openQuestions(e).length > 0;
+export const unconfirmed = (e: TagEvent) => !isRejected(e) && (!!e.auto || openQuestions(e).length > 0);
 
 /* ---- Track's ⇆: adjusting a change's time ----
    A slider of ±5 s around where it was. The video follows the slider, so
@@ -748,23 +678,23 @@ export const detailsClick = (p: {x: number; y: number}): string | null => { use(
 /* ---- Track on the video ---- */
 
 /* Track's band on the video: the ball's zone (try line to 22, 22 to
-   halfway, …), coloured by what holds: clock stopped yellow, then ball
-   dead grey, else blue for our ball and red for theirs. */
+   halfway, …), coloured by what holds: blue for our ball, red for theirs,
+   yellow live with nobody's; with the ball dead or the clock stopped,
+   white under BALL DEAD / CLOCK OFF, so where it stopped still shows. */
 export type Overlay = {y0?: number; y1?: number; colour?: string; words?: {text: string; tone?: Team}[]} | null;
 
 export function trackBand(): Overlay {
   const c = contextAt(now(), halfNow());
-  // Stopped: say so over the picture, no band.
-  if(c.clock === 'off') return {words: [{text: 'CLOCK OFF'}]};
-  if(c.ball === 'dead') return {words: [{text: state.scan ? 'RESTART? · '+(getVideo()?.rate ?? 1)+'×' : 'BALL DEAD'}]};
-  if(!c.zone) return null;
-  const z = zoneDef(c.zone);
+  const z = c.zone ? zoneDef(c.zone) : undefined;
+  const at = z ? {y0: z.from, y1: z.to} : {};
+  // Stopped: say so over the picture, over a white band where it stopped.
+  if(c.clock === 'off') return {...at, colour: '#FFFFFF', words: [{text: 'CLOCK OFF'}]};
+  if(c.ball === 'dead') return {...at, colour: '#FFFFFF', words: [{text: state.scan ? 'RESTART? · '+(getVideo()?.rate ?? 1)+'×' : 'BALL DEAD'}]};
   if(!z) return null;
-  const y0 = z.from, y1 = z.to;
   // Live with nobody's ball (a Ctrl-click, or a set piece before the
   // click says whose): yellow.
   const colour = c.poss === 'opp' ? '#E8452C' : c.poss === 'us' ? '#2F80ED' : '#F5D000';
-  return {y0, y1, colour};
+  return {...at, colour};
 }
 
 /* The video's overlay on every pass: Track's band (Show overlay, Z) and,
@@ -800,7 +730,7 @@ function openPlaced(): TagEvent | null {
   if(placing) return placing;
   const id = d.openId(), x = id ? d.get(id) : undefined;
   if(!x) return null;
-  return isMark(x) ? markerEventFor(x) ?? whistleEvent(x) ?? null : x;
+  return isMark(x) ? whistleEvent(x) ?? null : x;
 }
 
 export function videoPins(): Pin[] {
@@ -810,7 +740,7 @@ export function videoPins(): Pin[] {
   if(state.overlay){
     const t = now();
     for(const e of state.events)
-      if(e !== open && (e.pos || e.end) && e.videoTime != null && e.videoTime <= t + 0.3 && t - e.videoTime <= PIN_FOR) out.push(pin(e, false));
+      if(e !== open && !isRejected(e) && (e.pos || e.end) && e.videoTime != null && e.videoTime <= t + 0.3 && t - e.videoTime <= PIN_FOR) out.push(pin(e, false));
   }
   return out;
 }
@@ -1062,48 +992,81 @@ function discretePad(view: View): PadKey[] {
    rest of Trace's buttons, and the video's row under them.
    - Four location keys, laid out as the pitch is on the video (our end
      red, theirs blue, left to right the way we attack on screen just now:
-     it swaps at half-time). One moves the ball there, still whoever's it
-     was; after a dead ball it's the restart, nobody's. The ball dead
-     leaves the place lit (it hasn't moved).
+     it swaps at half-time). In play one moves the ball there, still
+     whoever's it was.
    - Three possession keys: Blue (us), Red (them), None (yellow, nobody's),
-     each giving the ball to that side where it is (the location now, else
-     the last pressed in the half). The ball dead clears them, so none is
-     lit: a press on the restart is the restart, with that side's ball.
-     With the ball dead None is Restart (R: the restart kick, nobody's).
+     each giving the ball to that side where it is.
+   - After a dead ball or a restart (a restart kick, a set piece, a half's
+     kick-off) nothing is lit, not even None, until a position is given
+     (`awaitingPlace`): both are to say. The first key pressed, of either
+     group, is held (`state.tracePick`, lit) and the video pauses for the
+     other; that one records the position and plays on if it was playing.
+     A seek drops what's held. With the ball dead and nothing held, None is
+     Restart (R: the restart kick, nobody's).
    - Ball dead; Clock; Advantage while live, Kick while dead (Scan for
      the restart in its place after a score).
    A key that means nothing just now is blank, in its place. */
 const ZONE_WORD: Record<string, string> = {our22: 'Red 22', ourHalf: 'Red half', oppHalf: 'Blue half', opp22: 'Blue 22'};
 const POSS_WORD = {us: 'Blue', opp: 'Red'};
+type Pick = NonNullable<typeof state.tracePick>;
 function tracePad(): PadKey[] {
-  const half = halfNow(), c = contextAt(now(), half), dead = c.ball === 'dead';
+  const half = halfNow(), t = now(), c = contextAt(t, half), dead = c.ball === 'dead';
   const h1 = state.camera.attack;
   // Left to right on screen: our end first when we attack right.
   const ends = ZONES.map(z => z.key).reverse();
   const order = h1 && attacksLeft(h1 === 'left', half) ? [...ends].reverse() : ends;
   const mark = (z: ZoneKey, poss?: 'us' | 'opp') => { const said = markZoneKey(z, poss); if(said) say('track', said); };
-  const poss = dead ? undefined : c.poss;
-  // Where: the ball's zone now, else the last one clicked in this half
-  // (the ball dead, or a restart Veo marked with no location given since).
-  // A dead ball keeps its place lit: only whose ball is cleared. With none
-  // yet the possession keys stay in their place, greyed.
-  const at = c.zone ?? marksIn(half).filter(m => m.kind === 'zone' && m.t <= now()).pop()?.value as ZoneKey | undefined;
+  const fresh = awaitingPlace(t, half);
+  const pick = fresh && state.tracePick && Math.abs(state.tracePick.t - t) < 1 ? state.tracePick : null;
+  // Half of a fresh position: held until the other half comes.
+  const choose = (p: Partial<Pick>) => {
+    const v = getVideo();
+    const next: Pick = {...(pick ?? {t, resume: !!v && !v.paused}), ...p};
+    if(next.zone && next.poss){
+      state.tracePick = null;
+      mark(next.zone, next.poss === 'none' ? undefined : next.poss);
+      if(next.resume) playVideo();
+    } else {
+      state.tracePick = next;
+      pauseVideo();
+    }
+    changed();
+  };
+  const word = (p: 'us' | 'opp') => p === 'us' ? 'our' : 'their';
+  if(fresh){
+    const then = (what: string) => pick ? '' : ' (then '+what+')';
+    const zones: AddBtn[] = order.map(z => ({id: 'zone-'+z, label: ZONE_WORD[z], tone: z.startsWith('our') ? 'opp' : 'us',
+      on: pick?.zone === z, title: zoneName(z)+then('whose ball'), run: () => choose({zone: z})}));
+    const side = (p: 'us' | 'opp'): AddBtn => ({id: 'poss-'+p, label: POSS_WORD[p], tone: p, usage: 'poss-'+p,
+      on: pick?.poss === p, title: word(p)+' ball'+then('where'), run: () => choose({poss: p})});
+    const restart = add('restart');
+    const none: PadKey = dead && !pick ? restart && {...restart, tone: 'none'}
+      : {id: 'poss-none', label: 'None', tone: 'none', on: pick?.poss === 'none', title: 'Nobody\'s ball (a loose ball)'+then('where'), run: () => choose({poss: 'none'})};
+    return [...zones, add('dead'), side('us'), side('opp'), none, add('clock'), lastKey(dead)];
+  }
+  // In play: the ball's zone now, and whose it is.
+  const at = c.zone;
+  const poss = c.poss;
   const zones: AddBtn[] = order.map(z => ({id: 'zone-'+z, label: ZONE_WORD[z], tone: z.startsWith('our') ? 'opp' : 'us',
-    on: at === z, title: zoneName(z)+(poss ? ', still '+(poss === 'us' ? 'our' : 'their')+' ball' : dead ? ', the restart' : ''), run: () => mark(z, poss)}));
+    on: at === z, title: zoneName(z)+(poss ? ', still '+word(poss)+' ball' : ''), run: () => mark(z, poss)}));
   const side = (p: 'us' | 'opp'): AddBtn => ({id: 'poss-'+p, label: POSS_WORD[p], tone: p, usage: 'poss-'+p,
-    on: !dead && c.poss === p, disabled: !at,
-    title: !at ? 'Press a location first' : (dead ? 'The restart: ' : '')+(p === 'us' ? 'our' : 'their')+' ball here',
+    on: poss === p, disabled: !at, title: !at ? 'Press a location first' : word(p)+' ball here',
     run: () => { if(at) mark(at, p); }});
-  const add = (id: string, show = true) => { const b = trackAdds().find(x => x.id === id); return show && b ? {...b, disabled: false} : null; };
-  const restart = add('restart');
-  const none: PadKey = dead ? restart && {...restart, tone: 'none'}
-    : {id: 'poss-none', label: 'None', tone: 'none', on: c.ball === 'live' && !!c.zone && !c.poss, disabled: !at,
-      title: !at ? 'Press a location first' : 'Nobody\'s ball here (a loose ball)', run: () => { if(at) mark(at); }};
-  // After a score, the dead spell's key is Scan rather than Kick.
-  const scan: PadKey = {id: 'scan', label: state.scan ? 'Scanning '+(scanDef()?.rate ?? '')+'×' : 'Scan for restart', on: !!state.scan, run: scanRestart,
+  const none: PadKey = {id: 'poss-none', label: 'None', tone: 'none', on: !!at && !poss, disabled: !at,
+    title: !at ? 'Press a location first' : 'Nobody\'s ball here (a loose ball)', run: () => { if(at) mark(at); }};
+  return [...zones, add('dead'), side('us'), side('opp'), none, add('clock'), lastKey(dead)];
+}
+/** One of Trace's own buttons, always pressable on the pad. */
+function add(id: string): AddBtn | null {
+  const b = trackAdds().find(x => x.id === id);
+  return b ? {...b, disabled: false} : null;
+}
+/** The last key: Advantage while live, Kick while dead, Scan after a score. */
+function lastKey(dead: boolean): PadKey {
+  if(!dead) return add('advantage');
+  if(!canScan()) return add('kick');
+  return {id: 'scan', label: state.scan ? 'Scanning '+(scanDef()?.rate ?? '')+'×' : 'Scan for restart', on: !!state.scan, run: scanRestart,
     title: state.scan ? 'Stop scanning, back to the speed from before' : 'Play on fast to find the restart (past the conversion after a try)'};
-  return [...zones, add('dead'),
-    side('us'), side('opp'), none, add('clock'), !dead ? add('advantage') : canScan() ? scan : add('kick')];
 }
 
 /** All fifteen, row by row: the pass's own, and the video's under them
@@ -1138,7 +1101,7 @@ const jumpKeys = (label: string, run: (dir: 1 | -1) => void, group = VIDEO): Bin
     through them. */
 function tagJump(dir: 1 | -1){
   const t = now();
-  const ts = state.events.filter(e => e.videoTime != null).map(e => e.videoTime!).sort((a, b) => a - b);
+  const ts = state.events.filter(e => e.videoTime != null && !isRejected(e)).map(e => e.videoTime!).sort((a, b) => a - b);
   const to = dir < 0 ? ts.filter(x => x - 3 < t - 1).pop() : ts.find(x => x > t + 3.5);
   if(to === undefined) return;
   seekVideo(Math.max(0, to - 3));
@@ -1256,6 +1219,10 @@ export interface PassDef {
   title: string;
   /** In the Full workflow only (Simplified is Tag and Details). */
   full?: boolean;
+  /** Its list's keys to start with (listFilter.ts): which kinds of mark,
+      which event types (from the catalogue), and which of those greyed
+      out as context. Changed per window in View ▾. */
+  listKeys?: ListSpec;
   /** Opens on the whole match (H1 and H2). */
   wholeMatch?: boolean;
   /** Leaves the half as it was. */
@@ -1464,20 +1431,21 @@ const DEFS: Record<View, PassSpec> = {
   /* Veo's markers, one at a time, in the panel: nothing over the video
      but the click for where a set piece was. */
   confirm: {kind: 'discrete', n: '1', name: 'Confirm', full: true,
-    title: 'Pass 1 · Veo\'s markers: half start and end, tries, conversions; each set piece\'s put-in, winner and where',
-    discrete: {noun: 'marker', stage: 'confirm', list: 'confirm', markTodo: confirmMarkTodo, own: x => isMark(x) && veoChoice(x),
+    title: 'Pass 1 · set pieces and scores, from Veo or tagged: each one\'s put-in, winner and where, who scored; Veo\'s half start and end',
+    // The set pieces and scores it asks about, and the half starts and ends.
+    listKeys: {marks: ['veo:half', 'period'], types: {asks: 'confirm'}, engines: ['veo']},
+    discrete: {noun: 'item', stage: 'confirm', list: 'confirm', markTodo: confirmMarkTodo, own: confirmOwn,
       openId: confirmOpenId, open: (x, play) => openMarker(x, play), clip: confirmClip,
-      reaches: e => confirmList().some(m => markerEventFor(m)?.id === e.id),
       // The halves first: every try's and set piece's side reads its half's attack.
       first: x => isMark(x) && x.kind === 'period',
-      fields: x => markerSpec(x as TrackMark),
       // A half's start or end: only its time to put right.
-      choices: x => markerType(x as TrackMark) ? [] : [{id: 'setVideoTime', label: 'Set to video time', run: () => setVeoTime(x as TrackMark, videoNow())}]},
+      fields: () => null,
+      choices: x => [{id: 'setVideoTime', label: 'Set to video time', run: () => setVeoTime(x as TrackMark, videoNow())}]},
     bigTags: () => ['lineout', 'scrum', 'try', 'conversion'],
     padFolded: true,
     keys: [
-      bind('accept', {label: 'Accept and move to next (a set piece: as chosen)', group: 'The open marker', when: () => !placing() && !!confirmOpen() && veoPending(confirmOpen()!), run: () => confirmDecide(confirmOpen(), true)}),
-      bind('reject', {label: 'Reject', group: 'The open marker', when: () => !placing() && !!confirmOpen(), run: () => confirmDecide(confirmOpen(), false)}),
+      bind('accept', {label: 'Accept Veo\'s half marker and move to next', group: 'The open half marker', when: () => !placing() && !!confirmOpen() && veoPending(confirmOpen()!), run: () => confirmDecide(confirmOpen(), true)}),
+      bind('reject', {label: 'Reject Veo\'s half marker', group: 'The open half marker', when: () => !placing() && !!confirmOpen(), run: () => confirmDecide(confirmOpen(), false)}),
       click('Click', 'On the video: where the set piece was', 'Where'),
       bind('reject', {label: 'Later: leave where it was for Details', group: 'Where', when: placing, run: skipPlace}),
     ],
@@ -1486,6 +1454,10 @@ const DEFS: Record<View, PassSpec> = {
 
   // `track` in code. ⇧← ⇧→ jump between Veo's events (D, then ⇧→, and there's the scrum).
   track: {kind: 'continuous', n: '2', name: 'Trace', full: true, title: 'Pass 2 · at speed: where the ball is, whose, dead or live, the clock',
+    // Its own marks, Advantage (which it marks too), the events that stop
+    // or restart play (tries, set pieces), and greyed out the kicks taken
+    // with the ball dead (conversions), which change nothing in play.
+    listKeys: {marks: {except: []}, types: {flags: ['stops', 'restarts', 'deadKick'], types: ['advantage']}, faint: {flags: ['deadKick']}},
     play: {filter: 'game'},
     jump: ['Veo\'s previous / next event', dir => command('nextVeoEvent', dir)],
     keys: [
@@ -1507,6 +1479,8 @@ const DEFS: Record<View, PassSpec> = {
   /* What Trace gave, one at a time: dead balls' why, and the turnovers,
      22m entries and knock-ons made from its clicks. Nothing over the video. */
   check: {kind: 'discrete', n: '3', name: 'Check', full: true, title: 'Pass 3 · what Trace gave: why each dead ball, turnovers, 22m entries, knock-ons',
+    // What Trace gave: its dead balls and the events the rules make from its clicks.
+    listKeys: {marks: ['dead'], types: {types: ['turnover', 'entry22', 'handlingError']}, engines: ['rugby']},
     discrete: {noun: 'item', stage: 'check', list: 'check', markTodo: checkMarkTodo, own: x => isMark(x) && isCheckItem(x),
       openId: () => state.checkId, open: (x, play) => openCheck(x, play), clip: checkClip, advantage: true,
       reaches: e => !!whistleOf(e),
@@ -1529,7 +1503,9 @@ const DEFS: Record<View, PassSpec> = {
     ]},
 
   tag: {kind: 'continuous', n: '4', name: 'Tag', title: 'Pass 4 · live time only: tap what happens',
-    play: {filter: 'live', queue: () => state.events.filter(e => e.videoTime != null).map(e => ({start: Math.max(0, offenceTime(e)! - 3), end: e.videoTime! + 3 + playOnFor(e.type)}))},
+    // Every event, with Trace's frame (halves, dead balls, restarts) between.
+    listKeys: {marks: ['period', 'dead', 'restart', 'veo:half'], types: 'all'},
+    play: {filter: 'live', queue: () => state.events.filter(e => e.videoTime != null && !isRejected(e)).map(e => ({start: Math.max(0, offenceTime(e)! - 3), end: e.videoTime! + 3 + playOnFor(e.type)}))},
     jump: ['Previous / next tagged event', tagJump],
     // A suggestion's ⇆ (Tagged so far). Nothing is asked over the video:
     // every letter is a tag.
@@ -1540,6 +1516,9 @@ const DEFS: Record<View, PassSpec> = {
   // clip and keys (shared with the web's Review). Where it was is clicked
   // on the video while the event is open, as its Where row says.
   review: {kind: 'discrete', n: '5', name: 'Details', title: 'Pass 5 · what still needs an outcome, a detail or a place on the pitch', wholeMatch: true,
+    // Every event and Trace's frame round them, not each position (nor
+    // Veo's own markers, which its events stand for).
+    listKeys: {marks: {except: ['veo:half', 'position', 'clock']}, types: 'all', webEngines: ['veo', 'rugby']},
     discrete: {noun: 'event', stage: 'details', list: 'review', own: x => !isMark(x), items: reviewItems,
       openId: () => state.reviewId, open: (x, play) => { if(play) reviewOpenEvent(x.id); else state.reviewId = x.id; },
       clip: x => reviewClipOf(asEvent(x)), fields: x => detailsSpec(asEvent(x))},
@@ -1549,6 +1528,7 @@ const DEFS: Record<View, PassSpec> = {
 
   // `rucks` in code.
   rucks: {kind: 'discrete', n: '6', name: 'Timing', full: true, title: 'Pass 6 · ruck speed: '+keyFor('ballOut')+' when the ball comes out',
+    listKeys: {marks: [], types: {flags: ['timed']}},
     discrete: {noun: 'tackle', stage: 'timing', list: 'rucks', own: timedOwn,
       openId: () => state.measureId, open: openMeasured('rucks', selectRuck, timedOwn), clip: x => ruckClip(asEvent(x)), stepTodo: true,
       // The open tackle's ruck: in its box, not the tag pad (they add nothing).
@@ -1560,6 +1540,8 @@ const DEFS: Record<View, PassSpec> = {
     ]},
 
   players: {kind: 'discrete', n: '7', name: 'Players', full: true, title: 'Pass 7 · who was involved',
+    // The types chosen in Setup.
+    listKeys: {marks: [], types: {players: true}},
     discrete: {noun: 'event', stage: 'players', list: 'players', own: playersOwn,
       openId: () => state.measureId, open: openMeasured('players', selectPlayerEvent, playersOwn), clip: x => playerClip(asEvent(x)), stepTodo: true},
     bigTags: () => state.playerTypes.filter(isEventType),
@@ -1588,6 +1570,7 @@ export const askedOn = (e: TagEvent): View | undefined => passesShown().find(v =
   return !!d && stageTodo(e, d.stage) && (shown(d.list, rowKey(e)) || !!d.reaches?.(e));
 });
 setPlayDefaults(Object.fromEntries(PASS_ORDER.flatMap(v => PASS_DEFS[v].play ? [[v, PASS_DEFS[v].play!.filter]] : [])));
+setListDefaults(Object.fromEntries(PASS_ORDER.flatMap(v => listOf(v) && PASS_DEFS[v].listKeys ? [[v as ListId, PASS_DEFS[v].listKeys!]] : [])));
 
 /** Every key on this view, as the pane lists them. */
 export const viewKeys = (view: View): Binding[] => [...PASS_DEFS[view].keys ?? [], ...LAYER_KEYS, PANE_KEY];

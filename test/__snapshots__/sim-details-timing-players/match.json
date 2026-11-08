@@ -6,10 +6,12 @@
       "half": 1,
       "time": "10:03",
       "videoTime": 663,
+      "by": "veo",
       "attrs": {
         "side": "us"
       },
-      "outcome": "made"
+      "outcome": "made",
+      "verdict": "accepted"
     },
     {
       "id": "auto-e22-id0014",
@@ -24,7 +26,8 @@
         },
         "from": "id0014",
         "rule": "entry"
-      }
+      },
+      "by": "rugby"
     },
     {
       "id": "auto-gk-auto-try-1-603",
@@ -36,6 +39,7 @@
         "kind": "conversion"
       },
       "link": "auto-try-1-603",
+      "by": "rugby",
       "pos": {
         "x": 300,
         "y": 90
@@ -48,10 +52,12 @@
       "half": 1,
       "time": "04:03",
       "videoTime": 303,
+      "by": "veo",
       "attrs": {
         "throw": "us"
       },
       "outcome": "won",
+      "verdict": "accepted",
       "pos": {
         "x": 20,
         "y": 260
@@ -67,7 +73,8 @@
         "outcome": "won",
         "from": "id0010",
         "rule": "turnover"
-      }
+      },
+      "by": "rugby"
     },
     {
       "id": "auto-try-1-603",
@@ -75,9 +82,11 @@
       "half": 1,
       "time": "09:03",
       "videoTime": 603,
+      "by": "veo",
       "attrs": {
         "side": "us"
-      }
+      },
+      "verdict": "accepted"
     },
     {
       "id": "id0004",
@@ -338,10 +347,6 @@
     }
   ],
   "dismissed": [],
-  "accepted": [
-    "veo-lo-3000",
-    "veo-score-6000",
-    "veo-score-6600"
-  ],
+  "accepted": [],
   "veoTimes": {}
 }

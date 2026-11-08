@@ -17,11 +17,7 @@
       "why": "a lineout"
     }
   ],
-  "veo-score-5000": [
-    {
-      "value": "try",
-      "why": "Veo's try"
-    },
+  "auto-try-1-503": [
     {
       "value": "penalty",
       "why": "play went on, by the side with the ball"
@@ -31,10 +27,5 @@
       "why": "play went on, by the side with the ball"
     }
   ],
-  "veo-score-15000": [
-    {
-      "value": "try",
-      "why": "Veo's try"
-    }
-  ]
+  "auto-try-1-1503": []
 }

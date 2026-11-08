@@ -146,6 +146,7 @@ export const DEFS = {
     // Where: asked as it's confirmed (Confirm), else in Details.
     locate:{steps:['pos']}, players:'offered',
     ask:{confirm:['throw', 'outcome', 'award', 'pos']},
+    restarts:'throw',
     // The throw, the catch and the ball off the top take a while.
     playOn:3},
   // Not completed: reset or collapsed with nothing given. Left out of
@@ -164,6 +165,7 @@ export const DEFS = {
     ptag:[{label:'Scrum', title:'Who came away with it is suggested from Track', key:'scrum', row:'minor', at:2}],
     locate:{steps:['pos']}, players:'offered',
     ask:{confirm:['feed', 'outcome', 'award', 'pos']},
+    restarts:'feed',
     // Setting, the feed and the ball out at the back take a while.
     playOn:3},
   kick: {name:'Kick from Hand', section:'setpiece', tone:'neutral',
@@ -215,6 +217,7 @@ export const DEFS = {
     // The web's scoring cards, one per side (Grid's side).
     quick:[{label:'Try (5)', attrs:{side:'us'}, tone:'positive'}, {label:'Try (5)', attrs:{side:'opp'}, tone:'negative'}],
     ptag:[{label:'Try', title:'A try by the side with the ball', key:'try', row:'minor', at:3, side:'withBall'}],
+    stops:true,
     players:'offered',
     ask:{confirm:['side']}},
   // An attempt, by either side; Made scores 2. Older files' ourConv /
@@ -229,7 +232,8 @@ export const DEFS = {
     playOn:3,
     // Where it was kicked from: in Confirm (Locate), else Details.
     locate:{steps:['pos']},
-    ask:{confirm:['side', 'outcome', 'pos']}},
+    ask:{confirm:['side', 'outcome', 'pos']},
+    deadKick:true},
   ourPen: {name:'Penalty goal — team (3)', btn:'Penalty (3)', whose:'us', section:'scoring', tone:'positive', outcomes:[], attrs:[],
     ptag:[{label:'Pen goal ✓', title:'A successful penalty goal', key:'penGoal', row:'minor', at:5, theirs:'oppPen'}]},
   oppPen: {name:'Penalty goal — opposition (3)', btn:'Penalty (3)', whose:'opp', section:'scoring', tone:'negative', outcomes:[], attrs:[]},

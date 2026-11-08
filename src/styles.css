@@ -666,6 +666,8 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 .lt-mark.k-restart .lm{ color: var(--muted); }
 .lt-mark.k-dead .lm{ color: var(--muted); }
 .lt-mark.k-flag .lm{ color: var(--amber); }
+/* Context, not the tab's own (listFilter's 'faint': a conversion on Trace). */
+.lt-mark.faint{ opacity: .5; }
 .lt-mark.k-flag .lm::before{ content: '⚑ '; }
 .lt-mark.now{ background: var(--surface-alt); box-shadow: inset 3px 0 0 var(--amber); }
 .lt-mark.now .lt::before{ content: '▶ '; color: var(--amber); }
@@ -679,6 +681,10 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 .lt-mark.unconfirmed{ border-bottom-style: dashed; }
 .lt-mark.unconfirmed .lm{ color: var(--muted); font-style: italic; }
 .lt-mark.unconfirmed .rv-badge{ background: none; color: var(--amber); border: 1px dashed var(--amber); }
+/* A rejected suggestion, shown with the filter's Rejected chip: kept so it isn't suggested again. */
+.lt-mark.rejected{ opacity: .6; }
+.lt-mark.rejected .lm{ text-decoration: line-through; color: var(--muted); }
+.lt-mark.rejected .rv-badge{ background: none; color: var(--muted); border: 1px solid var(--muted); }
 
 /* An event list in time layout (ui/timeLayout.tsx): a rail down the left
    so the gaps read as time, and a dashed break where a long gap is cut. */

@@ -6,10 +6,29 @@
       "half": 1,
       "time": "10:03",
       "videoTime": 663,
+      "by": "veo",
       "attrs": {
         "side": "us"
       },
-      "outcome": "made"
+      "outcome": "made",
+      "verdict": "accepted"
+    },
+    {
+      "id": "auto-conv-2-3363",
+      "type": "conversion",
+      "half": 2,
+      "time": "11:03",
+      "videoTime": 3363,
+      "auto": {
+        "from": "veo-score-33600",
+        "outcome": "made",
+        "attrs": {
+          "side": "opp"
+        },
+        "rule": "veo"
+      },
+      "by": "veo",
+      "verdict": "rejected"
     },
     {
       "id": "auto-e22-id0015",
@@ -17,10 +36,12 @@
       "half": 1,
       "time": "04:06",
       "videoTime": 306,
+      "by": "rugby",
       "attrs": {
         "side": "us",
         "via": "carry"
-      }
+      },
+      "verdict": "accepted"
     },
     {
       "id": "auto-e22-id0022",
@@ -28,10 +49,12 @@
       "half": 1,
       "time": "06:40",
       "videoTime": 460,
+      "by": "rugby",
       "attrs": {
         "side": "us",
         "via": "carry"
-      }
+      },
+      "verdict": "accepted"
     },
     {
       "id": "auto-e22-id0042",
@@ -39,10 +62,12 @@
       "half": 2,
       "time": "05:06",
       "videoTime": 3006,
+      "by": "rugby",
       "attrs": {
         "side": "opp",
         "via": "carry"
-      }
+      },
+      "verdict": "accepted"
     },
     {
       "id": "auto-e22-id0049",
@@ -50,10 +75,12 @@
       "half": 2,
       "time": "15:06",
       "videoTime": 3606,
+      "by": "rugby",
       "attrs": {
         "side": "us",
         "via": "carry"
-      }
+      },
+      "verdict": "accepted"
     },
     {
       "id": "auto-gk-auto-try-1-603",
@@ -64,7 +91,8 @@
       "attrs": {
         "kind": "conversion"
       },
-      "link": "auto-try-1-603"
+      "link": "auto-try-1-603",
+      "by": "rugby"
     },
     {
       "id": "auto-lo-1-303",
@@ -72,10 +100,12 @@
       "half": 1,
       "time": "04:03",
       "videoTime": 303,
+      "by": "veo",
       "attrs": {
         "throw": "us"
       },
-      "outcome": "won"
+      "outcome": "won",
+      "verdict": "accepted"
     },
     {
       "id": "auto-lo-1-903",
@@ -83,10 +113,12 @@
       "half": 1,
       "time": "14:03",
       "videoTime": 902.9999999999999,
+      "by": "veo",
       "attrs": {
         "throw": "us"
       },
-      "outcome": "lost"
+      "outcome": "lost",
+      "verdict": "accepted"
     },
     {
       "id": "auto-lo-2-3603",
@@ -94,10 +126,12 @@
       "half": 2,
       "time": "15:03",
       "videoTime": 3602.9999999999995,
+      "by": "veo",
       "attrs": {
         "throw": "us"
       },
-      "outcome": "won"
+      "outcome": "won",
+      "verdict": "accepted"
     },
     {
       "id": "auto-sc-1-423",
@@ -105,10 +139,12 @@
       "half": 1,
       "time": "06:03",
       "videoTime": 423,
+      "by": "veo",
       "attrs": {
         "feed": "opp"
       },
-      "outcome": "lost"
+      "outcome": "lost",
+      "verdict": "accepted"
     },
     {
       "id": "auto-sc-2-3003",
@@ -116,11 +152,13 @@
       "half": 2,
       "time": "05:03",
       "videoTime": 3003,
+      "by": "veo",
       "attrs": {
         "feed": "opp",
         "award": "penalty"
       },
-      "outcome": "won"
+      "outcome": "won",
+      "verdict": "accepted"
     },
     {
       "id": "auto-to-id0006",
@@ -128,7 +166,9 @@
       "half": 1,
       "time": "00:35",
       "videoTime": 95,
-      "outcome": "won"
+      "by": "rugby",
+      "outcome": "won",
+      "verdict": "accepted"
     },
     {
       "id": "auto-to-id0021",
@@ -136,7 +176,9 @@
       "half": 1,
       "time": "06:20",
       "videoTime": 440,
-      "outcome": "won"
+      "by": "rugby",
+      "outcome": "won",
+      "verdict": "accepted"
     },
     {
       "id": "auto-to-id0034",
@@ -148,7 +190,8 @@
         "outcome": "won",
         "from": "id0034",
         "rule": "turnover"
-      }
+      },
+      "by": "rugby"
     },
     {
       "id": "auto-try-1-603",
@@ -156,9 +199,11 @@
       "half": 1,
       "time": "09:03",
       "videoTime": 603,
+      "by": "veo",
       "attrs": {
         "side": "us"
-      }
+      },
+      "verdict": "accepted"
     },
     {
       "id": "auto-try-2-3303",
@@ -166,9 +211,11 @@
       "half": 2,
       "time": "10:03",
       "videoTime": 3303,
+      "by": "veo",
       "attrs": {
         "side": "opp"
-      }
+      },
+      "verdict": "accepted"
     },
     {
       "id": "id0004",
@@ -851,6 +898,15 @@
       "time": "10:03"
     },
     {
+      "id": "veo-score-33600",
+      "kind": "ball",
+      "value": "dead",
+      "label": "Conversion",
+      "half": 2,
+      "t": 3363,
+      "time": "11:03"
+    },
+    {
       "id": "veo-lo-36000",
       "kind": "ball",
       "value": "live",
@@ -868,22 +924,12 @@
       "time": "40:03"
     }
   ],
-  "dismissed": [
-    "veo-score-33600"
-  ],
+  "dismissed": [],
   "accepted": [
     "veo-half-24600",
     "veo-half-27000",
     "veo-half-51000",
-    "veo-half-600",
-    "veo-lo-3000",
-    "veo-lo-36000",
-    "veo-lo-9000",
-    "veo-sc-30000",
-    "veo-sc-4200",
-    "veo-score-33000",
-    "veo-score-6000",
-    "veo-score-6600"
+    "veo-half-600"
   ],
   "veoTimes": {}
 }

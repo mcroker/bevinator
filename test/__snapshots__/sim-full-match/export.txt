@@ -170,11 +170,13 @@ KICKING (from hand)
 -- EVENT LOG --
 [04:03] H1 — Lineout · thrown by us · won by us
 [06:03] H1 — Scrum · fed by them · won by them
-[14:03] H1 — Lineout · thrown by us · won by them
-[05:03] H2 — Scrum · fed by them · won by us · Penalty
-[15:03] H2 — Lineout · thrown by us · won by us
 [09:03] H1 — Try · scored by us
 [10:03] H1 — Conversion · Made · kicked by us
+[14:03] H1 — Lineout · thrown by us · won by them
+[05:03] H2 — Scrum · fed by them · won by us · Penalty
+[10:03] H2 — Try · scored by them
+[11:03] H2 — Conversion · to review
+[15:03] H2 — Lineout · thrown by us · won by us
 [00:20] H1 — Tackle · Made · by us
 [00:25] H1 — Tackle · Missed · by us
 [00:35] H1 — Turnover · won by us
@@ -194,7 +196,6 @@ KICKING (from hand)
 [11:40] H1 — Free Kick · Tap
 [15:40] H1 — Turnover · won by us
 [15:50] H1 — Turnover · to review
-[10:03] H2 — Try · scored by them
 [00:20] H2 — Carry · to review
 [00:30] H2 — Tackle · Made · by them
 [05:06] H2 — 22m Entry · entered by them · carried

@@ -16,29 +16,29 @@ import { command } from '../../session/link';
 import { getVideo, halfOf, halvesKnown, videoLabelAt, videoNow } from '../../session/video';
 import { passProgress, type Progress } from '../play';
 import { fmtClock, fmtDate } from '../../clock';
-import { CATALOGUE, EVENT_TYPES, STOPPAGE_KEYS, def, eventLabel, isSuggested, winnerOf } from '../../catalogue';
+import { CATALOGUE, EVENT_TYPES, STOPPAGE_KEYS, eventLabel, isRejected, isSuggested } from '../../catalogue';
 import { stageTodo } from '../../fields';
 import { removeEvent, resetMatch, setDate } from '../../tagging';
-import { suggestionReason } from '../../infer';
+import { restoreSuggestion, suggestionReason } from '../../engines';
 import { PLAYER_TYPE_CHOICES, playerName, playerTag, removePlayer, setPlayerType, setSquadFromText, squadText } from '../../players';
 import { ruckDone } from '../../measure';
-import { STOPPAGES, isExternal, isSetPieceRestart, markLabel, marksIn, removeAllMarks, removeMark, stoppageOf } from '../../track';
+import { STOPPAGES, isExternal, listMarks, markLabel, marksIn, removeAllMarks, removeMark, stoppageOf } from '../../track';
 import { isSharing } from '../../sync/sync';
 import { say } from '../../flash';
 import { keyFor } from '../../keys';
 import {
   PASS_DEFS, passesShown, chooseWorkflow, needsWhy, nudgeLabel, nudgePoss, nudgeRange, nudgeTo,
   closeNudge, openNudge, setView, suggestedLabel, tagAccept, toggleHideType, toggleOverlay, toggleTagNames,
-  unconfirmed, VEO_WHY, veoAcceptAll, veoChoice, veoConfirm, veoPending,
-  whyChoices, markerSpec, offenceSpec, eventSpec, checkEvent, checkGuess, checkGuessWhy, checkWhy, decideEvent, isMark, itemAdvantage, itemClip, markerEventFor, playAdvantage, markerType,
-  askedOn, passName, setVeoTime, halfWhistles, halvesMissing, markWhistle, veoShift, confirmDecide, confirmList, itemNav, openItem, stepItem, veoName, rucksChoices,
+  unconfirmed, VEO_WHY, confirmAcceptAll, confirmPending, veoChoice, veoConfirm, veoPending,
+  whyChoices, offenceSpec, eventSpec, checkEvent, checkGuess, checkGuessWhy, checkWhy, decideEvent, isMark, itemAdvantage, itemClip, playAdvantage,
+  askedOn, passName, setVeoTime, halfWhistles, halvesMissing, markWhistle, veoShift, confirmDecide, itemNav, openItem, stepItem, veoName, rucksChoices,
 } from '../passes';
 import { PlaybackOptions } from './PlayBar';
-import { listOf, passes } from '../../listFilter';
+import { faintCls, listOf, passes } from '../../listFilter';
 import { LogList, type LogRow } from '../../ui/LogList';
 import { ClipRow, ItemBox, PassCard } from '../../ui/PassCard';
 import { EventFields } from '../../ui/EventFields';
-import { ListFilter, MatchList, PlainItem, type Source } from '../../ui/MatchList';
+import { ListFilter, MatchList, PlainItem, rejectedRow, type Source } from '../../ui/MatchList';
 import { DetailsActions, DetailsItem, REVIEW_TIP, detailsDecorate, useFollow } from '../../ui/Review';
 import { MapsPanel } from '../../ui/Maps';
 import { AddPad, TagPad } from './AddPad';
@@ -132,38 +132,13 @@ function reset(){
 
 /* ---- Confirm (pass 1) ---- */
 
-/* Veo's markers one at a time: the open one is a box above the list with
-   what it needs (a set piece's put-in, winner and place), ‹ Prev / Next ›
-   to step, Reject / Accept and move to next. The video reaching a marker
-   opens it, and the box over the picture asks the same. The list is every
-   marker: a tap opens it. */
-const CONFIRM_TIP = `Pass 1: Veo's markers, before anything else. The box at the top is the open marker; ‹ Prev / Next › (or ${keyFor('prevItem')} ${keyFor('nextItem')}) step through them, each playing from just before, and the marker the video reaches opens by itself. A lineout or scrum: pick whose throw or feed it was and who won it, then Accept (${keyFor('accept')}); Locate, or Accept, asks for a click on the video where it was (Later, or ${keyFor('reject')}, leaves that for Details). A try: who scored it; a conversion: who kicked it and whether it went over. Half start and end: Accept or Reject (${keyFor('reject')}), and Set to video time if Veo has it late. A set piece's winner is who has the ball afterwards in Trace, until your next click. ${keyFor('playPause')} plays and pauses.`;
-
-/* The list row's summary of a marker's event: a set piece's put-in,
-   winner and place; a try's scorer; a conversion's kicker and result. */
-function markerSummary(m: TrackMark): string {
-  const e = markerEventFor(m);
-  if(!e) return '';
-  if(!isSetPieceRestart(m)){
-    const side = e.attrs?.side ?? e.auto?.attrs?.side, out = e.outcome ?? e.auto?.outcome;
-    const by = def(e.type).attrs.find(a => a.key === 'side')?.name.toLowerCase() ?? 'by';
-    return [side ? by+' '+(side === 'us' ? 'us' : 'them') : 'whose?', out && def(e.type).outcomes.find(o => o.key === out)?.name.toLowerCase()].filter(Boolean).join(' · ');
-  }
-  const k = e.type === 'scrum' ? 'feed' : 'throw';
-  const put = e.attrs?.[k] ?? e.auto?.attrs?.[k];
-  const won = winnerOf(e.type, e.outcome ?? e.auto?.outcome);
-  return [put && (k === 'feed' ? 'fed by ' : 'thrown by ')+(put === 'us' ? 'us' : 'them'), won && (won === 'none' ? 'not completed' : 'won by '+(won === 'us' ? 'us' : 'them')),
-    e.pos && 'placed'].filter(Boolean).join(' · ');
-}
-
-/* What the marker's event needs, on the shared card (ui/EventFields.tsx):
-   the catalogue's `ask.confirm` (a set piece's put-in, who won it with
-   PK / FK, where it was; a try's scorer; a conversion's kicker, result
-   and where from). */
-function MarkerRows({m}: {m: TrackMark}){
-  const spec = markerSpec(m);
-  return spec && <EventFields {...spec}/>;
-}
+/* Every set piece and score one at a time, from Veo or tagged by hand:
+   the open one is a box above the list with what Confirm asks of it (the
+   shared event box: a set piece's put-in, winner and place, a try's
+   scorer, a conversion's kicker and result), ‹ Prev / Next › to step,
+   Reject / Accept and move to next. The video reaching one opens it.
+   Veo's half starts and ends are its own rows. */
+const CONFIRM_TIP = `Pass 1: every set piece and score, before anything else, whether Veo suggested it (dashed) or it was tagged. The box at the top is the open one; ‹ Prev / Next › (or ${keyFor('prevItem')} ${keyFor('nextItem')}) step through them, each playing from just before, and the one the video reaches opens by itself. A lineout or scrum: pick whose throw or feed it was and who won it, then Accept (${keyFor('accept')}); with where it was still to give, Accept asks for a click on the video (Later, or ${keyFor('reject')}, leaves that for Details). A try: who scored it; a conversion: who kicked it and whether it went over. Reject (${keyFor('reject')}) drops one Veo suggested, for good. Veo's half start and end: Accept or Reject, and Set to video time if Veo has it late. A set piece's winner is who has the ball afterwards in Trace, until your next click. ${keyFor('playPause')} plays and pauses.`;
 
 /* When the marker counts from: Veo's time, or where it was moved to.
    Pause on the moment (← → step 5 s; the video control's speed for
@@ -255,17 +230,19 @@ function EventBox({view, e}: {view: View; e: TagEvent}){
     <div className="rv-line">
       <span className="rv-t">H{e.half} {e.time}</span>
       <span className="rv-l">{suggestedLabel(e)}</span>
-      <span className={todo ? 'rv-badge' : 'rv-ctx'}>{e.auto ? 'Suggested' : todo ? 'To do' : 'Done'}</span>
+      <span className={todo ? 'rv-badge' : 'rv-ctx'}>{isRejected(e) ? 'Rejected' : e.auto ? 'Suggested' : todo ? 'To do' : 'Done'}</span>
     </div>
     {why && <div className="rv-why">{why}</div>}
     <PlayItem view={view} x={e}/>
     <EventFields {...eventSpec(view, e)}/>
-    <div className="rv-row rv-tools"><span className="rv-end">
+    {isRejected(e) ? <div className="rv-row rv-tools"><span className="rv-end">
+      <button className="rv-next-todo sug" onClick={() => { restoreSuggestion(e); changed(); }} title="Not rejected after all: a suggestion again, to take or reject">Restore</button>
+    </span></div> : <div className="rv-row rv-tools"><span className="rv-end">
       <button data-usage="reject" className="rv-del" onClick={() => decideEvent(view, e, false)}
         title={e.auto ? 'Not right: the suggestion goes, for good ('+keyFor('reject')+')' : 'Delete this event'}>{e.auto ? 'Reject' : 'Delete'}</button>
       <button data-usage="accept" className={'rv-next-todo'+(e.auto ? ' sug' : '')} onClick={() => decideEvent(view, e, true)}
         title={(e.auto ? 'Take it, then go' : 'Go')+' on to the next still to do · '+keyFor('accept')}>Accept</button>
-    </span></div>
+    </span></div>}
   </>;
 }
 
@@ -276,22 +253,18 @@ const sharedRow = (view: View) => (x: Source): Partial<LogRow> => isMark(x) ? {}
   badge: x.auto ? 'suggested' : stageTodo(x, PASS_DEFS[view].discrete!.stage) ? 'to do' : '',
 };
 
-/* ---- Confirm's own: Veo's markers ---- */
+/* ---- Confirm's own: Veo's half starts and ends ---- */
 
 function ConfirmOwn({x}: {x: Item}){
   const m = x as TrackMark, p = veoPending(m);
-  // Why its event's suggestion says what it does (a score: which end the camera faced, in which half).
-  const e = markerEventFor(m), why = e?.auto && isSuggested(e) ? suggestionReason(e) : undefined;
   return <>
     <div className="rv-line">
       <span className="rv-t">H{m.half} {m.time}</span>
       <span className="rv-l">{veoName(m)}</span>
       <span className={p ? 'rv-badge' : 'rv-ctx'}>{p ? 'To confirm' : 'Accepted'}</span>
     </div>
-    {why && <div className="rv-why">Suggested: {why}</div>}
     <PlayItem view="confirm" x={m}/>
     <TimeRow m={m}/>
-    {markerType(m) && <MarkerRows m={m}/>}
     <div className="rv-row rv-tools"><span className="rv-end">
       <button data-usage="reject" className="rv-del" onClick={() => confirmDecide(m, false)} title={'Veo got this wrong: gone for good ('+keyFor('reject')+')'}>Reject</button>
       <button data-usage="accept" className="rv-next-todo" onClick={() => confirmDecide(m, true)} title={'Accept, then go on to the next still to confirm · '+keyFor('accept')}>Accept</button>
@@ -300,18 +273,18 @@ function ConfirmOwn({x}: {x: Item}){
 }
 
 function confirmRow(x: Source): Partial<LogRow> {
-  const m = x as TrackMark, p = veoPending(m), sp = markerType(m) ? markerSummary(m) : '';
-  return {label: veoName(m)+(m.veoT != null ? ' · moved '+veoShift(m.veoT, m.t) : '')+(sp ? ' · '+sp : ''),
+  const m = x as TrackMark, p = veoPending(m);
+  return {label: veoName(m)+(m.veoT != null ? ' · moved '+veoShift(m.veoT, m.t) : ''),
     cls: 'k-'+m.kind+(p ? ' unconfirmed' : ''), badge: p ? 'Veo' : '',
     buttons: <>
-      {p && <button className="lt-accept" onClick={() => veoConfirm([m], true)} title={'Accept: suggested by '+VEO_WHY}>✓</button>}
+      {p && <button className="lt-accept" onClick={() => veoConfirm([m], true)} title={'Accept: '+VEO_WHY}>✓</button>}
       <button onClick={() => veoConfirm([m], false)} title="Reject: Veo got this wrong, gone for good">✕</button>
     </>};
 }
 
 function ConfirmActions(){
-  const pending = confirmList().filter(veoPending).length;
-  return pending > 0 ? <button className="lt-accall" onClick={veoAcceptAll} title="Accept every Veo marker still to accept, set pieces as suggested">Accept all ({pending})</button> : null;
+  const pending = confirmPending();
+  return pending > 0 ? <button className="lt-accall" onClick={confirmAcceptAll} title="Accept every suggestion still to confirm, as suggested, and Veo's half markers">Accept all ({pending})</button> : null;
 }
 
 /* ---- Check's own: Trace's dead balls ---- */
@@ -394,8 +367,8 @@ type DiscreteUi = {
 };
 
 const DISCRETE_UI: Record<DiscreteView, DiscreteUi> = {
-  confirm: {className: 'lt-confirm', tip: CONFIRM_TIP, what: 'no markers from Veo yet', Own: ConfirmOwn, own: () => confirmRow, Actions: ConfirmActions, msg: 'confirm', Head: HalvesHead,
-    listTitle: 'Veo\'s markers', empty: 'Veo\'s lineouts, scrums, tries, conversions and half starts and ends show here once it has drawn them.'},
+  confirm: {className: 'lt-confirm', tip: CONFIRM_TIP, what: 'no set pieces or scores yet', Own: ConfirmOwn, own: () => confirmRow, Actions: ConfirmActions, msg: 'confirm', Head: HalvesHead,
+    listTitle: 'Set pieces and scores', empty: 'Lineouts, scrums, tries and conversions show here: Veo\'s once it has drawn its markers, and any tagged.'},
   check: {className: 'lt-checkpass', tip: CHECK_TIP, what: 'what Trace gave', Own: CheckOwn, own: () => x => ({badge: needsWhy(x as TrackMark) ? 'why?' : ''}),
     listTitle: 'From Trace', empty: 'Nothing from Trace yet: its dead balls, and the turnovers and 22m entries worked out from its clicks, show here.'},
   review: {className: 'review', tip: REVIEW_TIP, what: 'nothing tagged yet', Own: ({x}) => <DetailsItem e={x as TagEvent}/>, own: detailsDecorate,
@@ -486,7 +459,8 @@ export function TrackCard(){
   useVideo();
   const [follow, setFollow] = useState(true);
   // Through the tab's list filter (View ▾): its own marks and Advantage to start with.
-  const marks = marksIn('all').filter(m => passes('track', m, traceTodo)).sort((a, b) => a.t - b.t);
+  const events = state.events.filter(e => e.videoTime != null && passes('track', e, traceTodo));
+  const marks = listMarks('all').filter(m => passes('track', m, traceTodo)).sort((a, b) => a.t - b.t);
   const rows: LogRow[] = marks.map(m => {
     const p = veoPending(m);
     return {
@@ -504,12 +478,14 @@ export function TrackCard(){
   });
   // Advantage is an event, but marked in Track, so it's listed here too,
   // as is any type tagged here or shown in the filter.
-  for(const e of state.events) if(e.videoTime != null && passes('track', e, traceTodo)) rows.push({
-    id: e.id, t: e.videoTime, when: 'H'+e.half+' '+e.time, label: suggestedLabel(e), cls: 'k-'+e.type+(unconfirmed(e) ? ' unconfirmed' : '')+(e.id === state.nudge?.id ? ' nudging' : ''),
+  for(const e of events) rows.push({
+    id: e.id, t: e.videoTime!, when: 'H'+e.half+' '+e.time, label: suggestedLabel(e), cls: 'k-'+e.type+faintCls('track', e)+(unconfirmed(e) ? ' unconfirmed' : '')+(e.id === state.nudge?.id ? ' nudging' : ''),
     buttons: <>
+      {e.auto && <button className="lt-accept" onClick={() => tagAccept(e.id)} title={'Accept: '+suggestionReason(e)+' ('+keyFor('accept')+')'}>✓</button>}
       <button className="lt-nudge-btn" onClick={() => openNudge(e.id)} title="Adjust the time">⇆</button>
       <button onClick={() => removeEvent(e.id)} title="Remove">✕</button>
     </>,
+    ...rejectedRow(e),
   });
   rows.sort((a, b) => a.t - b.t);
   const deleteAll = () => {
@@ -558,7 +534,7 @@ export function TagLogCard(){
   // Through the tab's list filter (View ▾): Trace's frame to start with,
   // but not a bare ball live, nor a kick-off's restart when K tagged it
   // (Veo's lineouts and scrums are their events, hidden to start with).
-  const marks = marksIn('all').filter(m => passes('tag', m, tagTodo) && !(m.kind === 'ball' && m.value === 'live' && !m.how)
+  const marks = listMarks('all').filter(m => passes('tag', m, tagTodo) && !(m.kind === 'ball' && m.value === 'live' && !m.how)
     && !(m.how === 'kickOff' && kickOffs.some(t => Math.abs(t - m.t) <= 2)));
   const rows: LogRow[] = [
     ...marks.map(m => ({id: m.id, t: m.t, when: 'H'+m.half+' '+m.time, label: markLabel(m),
@@ -579,6 +555,7 @@ export function TagLogCard(){
           {e.auto && <button className="lt-accept" onClick={() => tagAccept(e.id)} title={'Accept: '+suggestionReason(e)+' ('+keyFor('accept')+')'}>✓</button>}
           <button onClick={() => removeEvent(e.id)} title="Remove">✕</button>
         </>,
+        ...rejectedRow(e),
       };
     }),
   ].sort((a, b) => a.t - b.t);

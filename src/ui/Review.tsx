@@ -24,7 +24,7 @@ import {
   reviewKey, reviewAcceptNext, canAcceptNext, hasNextToReview, reviewClipOf, reviewOpenEvent, reviewPlayClip, reviewStep, reviewSuggest,
 } from '../review';
 import { videoNow } from '../session/video';
-import { suggestionWhy } from '../infer';
+import { suggestionWhy } from '../engines';
 import { EventFields } from './EventFields';
 
 function Editor({e}: {e: TagEvent}){

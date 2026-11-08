@@ -12,7 +12,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { state } from '../../state';
 import { fmtClock, seekVideo } from '../../clock';
-import { CATALOGUE, EVENT_TYPES, eventLabel, isSuggested, needsReview, toneOf, type Tone } from '../../catalogue';
+import { CATALOGUE, EVENT_TYPES, eventLabel, isSuggested, needsReview, toneOf, type Tone, isRejected } from '../../catalogue';
 import { contextAt, deadSpans, gameSpans, marksIn, zoneName, ZONES } from '../../track';
 import { LEAD, openReview } from '../../review';
 import { getVideo, halfOf, videoLabelAt, videoNow } from '../../session/video';
@@ -103,7 +103,7 @@ function Timeline(){
   useVideo();
   const v = getVideo();
   const starts = v?.halfStarts ?? [];
-  const evs = state.events.filter(e => e.videoTime != null);
+  const evs = state.events.filter(e => e.videoTime != null && !isRejected(e));
   const lastSeen = Math.max(0, ...evs.map(e => e.videoTime!), ...state.marks.map(m => m.t));
   const duration = Math.max(v?.duration || 0, lastSeen + 60, 60);
 

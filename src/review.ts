@@ -15,10 +15,10 @@
 import { state } from './state';
 import { changed } from './store';
 import type { EventType, TagEvent, TrackMark } from './types';
-import { CATALOGUE, def, liveAttrs, needsReview, openQuestions, playOnFor } from './catalogue';
+import { CATALOGUE, def, liveAttrs, needsReview, openQuestions, playOnFor, isRejected } from './catalogue';
 import { canSeek, playVideo, seekVideo } from './clock';
 import { offenceTime } from './track';
-import { acceptAll, acceptSuggestion, suggestFromTrack, suggestionWhy } from './infer';
+import { acceptAll, acceptSuggestion, suggestFromTrack, suggestionWhy } from './engines';
 import { isClickStep, pendingStep, syncGoalPoints } from './measure';
 import { shifted, type Span } from './clip';
 import { chooseField, detailFields, stageTodo, type FieldRow, type FieldSpec } from './fields';
@@ -49,7 +49,7 @@ export const reviewItems = () => listItems('review', state.currentHalf, reviewTo
 export function ordered(): TagEvent[] {
   const idx = new Map(state.events.map((e, i) => [e.id, i]));
   return state.events
-    .filter(e => state.currentHalf === 'all' || e.half === state.currentHalf)
+    .filter(e => (state.currentHalf === 'all' || e.half === state.currentHalf) && !isRejected(e))
     .sort((a, b) => a.half - b.half
       || (a.videoTime != null && b.videoTime != null ? a.videoTime - b.videoTime : idx.get(a.id)! - idx.get(b.id)!));
 }

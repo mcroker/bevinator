@@ -30,6 +30,16 @@ export interface TagEvent {
   // turnover came from. `moved`: its time was moved by hand, so the rules
   // leave the time alone.
   auto?: {outcome?: string; attrs?: Record<string, string>; from?: string; rule?: string; moved?: true};  // rule: which one in infer.ts
+  // What made it, kept for good: the engine that suggested it ('veo',
+  // 'rugby': src/engines). Absent: tagged by hand. Whether it's still a
+  // suggestion is `auto` (isSuggested); `auto.rule` names the rule.
+  by?: string;
+  // A suggestion decided: taken, or rejected and kept so its engine never
+  // makes it again (counted nowhere; Restore makes it a suggestion again).
+  verdict?: 'accepted' | 'rejected';
+  // The fill rules whose guesses were rejected on this event (src/engines),
+  // so they aren't guessed again.
+  declined?: string[];
   link?: string;                    // a goal kick's try or penalty; an auto scoring event's goal kick
   dur?: number;                     // Pass 4: seconds it lasted (a ruck, from going to ground to the ball out)
   videoTime?: number; // seconds into the recording, when tagged against a video
@@ -55,7 +65,8 @@ export interface TrackMark {
   half: HalfNum;
   time: string;         // as shown, like an event's
   t: number;            // seconds: video time against a recording, else the match clock
-  label?: string;       // only on marks lifted from Veo ("Try"), never stored
+  label?: string;       // only on marks lifted from Veo, or made from an event ("Try"), never stored
+  event?: string;       // made from this event (track.ts marksIn: a try's dead ball, a set piece's restart), never stored
   veoT?: number;        // the same: Veo's own time (with its delay), when Confirm has corrected `t` (state.veoTimes)
   // ball dead: why, who gets the restart, how they took it. Its penalty,
   // free kick or handling error is found by time (track.ts whistleEvent);

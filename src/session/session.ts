@@ -11,7 +11,7 @@ import type { TrackMark } from '../types';
 export const SESSION_KEYS = [
   'currentHalf', 'pendingKickId', 'tagMode', 'measureId', 'confirmId', 'checkId', 'placeId', 'openRuckId', 'reviewId', 'clip', 'clipMore',
   'myEventIds', 'myMarkIds', 'myMapItemIds', 'playerQuery', 'external', 'view',
-  'armed', 'pausedForAsk', 'heldJump', 'scan', 'nudge',
+  'armed', 'pausedForAsk', 'heldJump', 'scan', 'tracePick', 'nudge',
   'play', 'progress', 'teamProgress', 'controlOut', 'overlay', 'tagNames', 'hideTypes', 'allTags', 'share', 'account', 'msg',
 ] as const satisfies readonly (keyof State)[];
 

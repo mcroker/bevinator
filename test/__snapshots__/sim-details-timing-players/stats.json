@@ -115,9 +115,9 @@
     "scrumTotal": 0,
     "flow": {
       "tracked": true,
-      "total": 603,
+      "total": 543,
       "live": 355,
-      "livePct": 59,
+      "livePct": 65,
       "possSecs": {
         "us": 325,
         "opp": 30,
@@ -439,9 +439,9 @@
     "scrumTotal": 0,
     "flow": {
       "tracked": true,
-      "total": 608,
+      "total": 548,
       "live": 360,
-      "livePct": 59,
+      "livePct": 66,
       "possSecs": {
         "us": 325,
         "opp": 30,

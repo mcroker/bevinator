@@ -5,7 +5,7 @@
 
 import { state } from '../state';
 import { escapeXml } from '../maps/tools';
-import { CATALOGUE, EVENT_TYPES, eventLabel, needsReview, toneOf, type Tone } from '../catalogue';
+import { CATALOGUE, EVENT_TYPES, eventLabel, needsReview, toneOf, type Tone, isRejected } from '../catalogue';
 import { readTimeline } from './veo';
 
 const SHORT: Record<Tone, string> = {positive:'pos', negative:'neg', neutral:'neu'};
@@ -19,7 +19,7 @@ export function createTimelineRows(seek: (seconds: number) => void): { destroy()
   sideBox.className = 'livetag-tl-side';
 
   // Tagged against the video only; web-build tags have no place on it.
-  const placed = () => state.events.filter(e => e.videoTime != null);
+  const placed = () => state.events.filter(e => e.videoTime != null && !isRejected(e));
 
   let built = '';
   let pan: SVGGElement | null = null;
@@ -78,7 +78,7 @@ export function createTimelineRows(seek: (seconds: number) => void): { destroy()
     let hash = 0;
     const mix = (str: string) => { for(let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) | 0; };
     for(const e of state.events){
-      mix(e.id); mix(e.type); mix(e.outcome || '-');
+      mix(e.id); mix(e.verdict || '-'); mix(e.type); mix(e.outcome || '-');
       if(e.attrs) mix(JSON.stringify(e.attrs));
       hash = (hash * 31 + e.half * 4 + (e.videoTime != null ? 2 : 0)) | 0;
     }

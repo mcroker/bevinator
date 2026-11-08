@@ -6,13 +6,13 @@ import { state, type Tab } from './state';
 import { changed } from './store';
 import type { EventType, Half, HalfNum, KickOutcomeKey, TagEvent, TagMode, Workflow } from './types';
 import { canSeek, currentSeconds, currentTime, currentVideoSeconds, videoHalf } from './clock';
-import { CATALOGUE, eventLabel, isEventType, isSetPiece, isSuggested, roleKey, winnerOf, type PTagDef, type QuickDef } from './catalogue';
+import { CATALOGUE, eventLabel, isEventType, isOpenSuggestion, isSetPiece, isSuggested, roleKey, winnerOf, type PTagDef, type QuickDef } from './catalogue';
 import { ballLiveAt, contextAt, markLabel } from './track';
 import { copyEvent, lastUndo, noteUndo, onUndoChange, undo, type UndoEntry } from './undo';
 import { refreshObservationsIfUntouched } from './observations';
 import { newId } from './ids';
 import { cleanDate } from './sanitize';
-import { deleteEvent, deleteMapItems, deleteMark, isSharing, patchEvent, pushDismissed, pushObservations, pushDate, pushSettings, pushSummary, pushTeams, pushVeoTimes, putEvent, putMark } from './sync/sync';
+import { deleteEvent, deleteMapItems, deleteMark, isSharing, patchEvent, pushDismissed, pushObservations, pushDate, pushSettings, pushSummary, pushTeams, pushVeoTimes, putEvent } from './sync/sync';
 
 /** The team names, as typed. */
 export function setTeams(team: string, opp: string){
@@ -243,32 +243,23 @@ function setPieceAward(s: TagEvent){
   }
 }
 
-/** A suggestion made from one of Veo's markers (infer.ts veoEvents, its
-    `from`) is the marker's own decision: taking the suggestion accepts the
-    marker, rejecting it rejects the marker, wherever that's done (and
-    Confirm's Accept / Reject of the marker takes or drops the suggestion:
-    passes.ts veoConfirm, and the rules). */
-export function settleSource(e: TagEvent, ok: boolean){
-  const m = e.auto?.rule === 'veo' ? e.auto.from : undefined;
-  if(!m?.startsWith('veo-')) return;
-  state.accepted = state.accepted.filter(x => x !== m);
-  state.dismissed = state.dismissed.filter(x => x !== m);
-  (ok ? state.accepted : state.dismissed).push(m);
-  pushDismissed();
+/** A suggestion an engine made, rejected: kept, so it isn't made again
+    (src/engines), and counted nowhere. Undoable. */
+export function markRejected(e: TagEvent){
+  noteUndo({t: 'verdict', id: e.id});
+  e.verdict = 'rejected';
+  patchEvent(e.id, {verdict: 'rejected'});
 }
 
+/** Remove an event. An open suggestion isn't removed but rejected (kept,
+    so its engine never makes it again). */
 export function removeEvent(id: string){
   if(state.pendingKickId === id) state.pendingKickId = null;
   const gone = state.events.find(e => e.id === id);
+  if(gone && isOpenSuggestion(gone)){ markRejected(gone); changed(); return; }
   if(gone) noteUndo({t: 'event-', e: copyEvent(gone)});
-  // A suggested turnover dismissed: don't suggest it again.
-  const from = gone?.auto?.from;
-  const mark = from ? state.marks.find(m => m.id === from) : undefined;
-  if(mark){ mark.tv = 'no'; putMark(mark); }
-  // One the app made (infer.ts), suggested or accepted: not made again.
+  // One an engine made, accepted or rejected, deleted: not made again.
   if(gone && gone.id.startsWith('auto-') && !state.dismissed.includes(id)){ state.dismissed.push(id); pushDismissed(); }
-  // Still a suggestion from a Veo marker: the marker goes too.
-  if(gone?.auto) settleSource(gone, false);
   state.events = state.events.filter(e=>e.id!==id);
   deleteEvent(id);
   // A set piece's penalty or free kick goes with it.
@@ -334,6 +325,7 @@ function undoLabel(entry: UndoEntry): string {
     case 'mark-': return 'removing '+markLabel(entry.m);
     case 'mark=': return 'moving '+markLabel(entry.m);
     case 'event=': { const e = state.events.find(x => x.id === entry.e.id); return 'moving '+(e ? eventLabel(e) : 'a tag'); }
+    case 'verdict': { const e = state.events.find(x => x.id === entry.id); return 'rejecting '+(e ? eventLabel(e) : 'a suggestion'); }
     case 'group': return entry.label;
   }
 }

@@ -12,7 +12,7 @@ import { state } from '../state';
 import { changed, subscribe } from '../store';
 import { say } from '../flash';
 import { setDate, setTeams, setHalf, fixTagMode } from '../tagging';
-import { setCameraLook, suggestFromTrack, suggestLog } from '../infer';
+import { setCameraLook, suggestFromTrack, suggestLog } from '../engines';
 import { setExternalMarks } from '../track';
 import { flashShareMsg, isSharing, joinSharing, matchLoaded, startSharing, stopSharing, uploadSaved } from '../sync/sync';
 import { cleanCamera } from '../sanitize';
@@ -389,8 +389,9 @@ async function mount(slug: string){
   let burstAt = 0, burst = 0;
   const settleTimer = setTimeout(() => { veoSettled = true; autoSuggest(); }, 60_000);
 
-  /* Veo's set pieces and scores count straight away, provisionally; in
-     Track each is accepted (✓, Enter) or dismissed (✕, gone for good). */
+  /* Veo's markers: evidence for the events the rules suggest from them
+     (infer.ts veoEvents); its half starts and ends are Trace's halves. One
+     dismissed by an older build stays out, so no suggestion comes back. */
   let veoMarks: TrackMark[] = [];
   const applyVeo = () => setExternalMarks(veoMarks.filter(m => !state.dismissed.includes(m.id)));
 

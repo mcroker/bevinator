@@ -1,5 +1,5 @@
 /* What's drawn over the video on Trace: the zone's band, coloured by whose
-   ball, or BALL DEAD / CLOCK OFF. */
+   ball, or BALL DEAD / CLOCK OFF over a white band where it stopped. */
 
 import { expect, test } from 'vitest';
 import { trackBand } from '../../src/ext/passes';
@@ -16,7 +16,7 @@ test('Trace\'s band over the video', async () => {
   v.at(80).click('our22');
   expect(band(81)).toEqual(expect.objectContaining({y0: 880, y1: 1100, colour: '#F5D000'}));
   v.at(90).click('ourHalf', 'us').at(100).key('d');
-  expect(band(101)).toEqual({words: [{text: 'BALL DEAD'}]});
+  expect(band(101)).toEqual({y0: 600, y1: 880, colour: '#FFFFFF', words: [{text: 'BALL DEAD'}]});
   v.at(110).click('ourHalf', 'us').at(120).key('w');
-  expect(band(121)).toEqual({words: [{text: 'CLOCK OFF'}]});
+  expect(band(121)).toEqual({y0: 600, y1: 880, colour: '#FFFFFF', words: [{text: 'CLOCK OFF'}]});
 });

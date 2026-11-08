@@ -167,8 +167,9 @@ KICKING (from hand)
 
 -- EVENT LOG --
 [04:01] H1 — Lineout · to review
-[03:23] H2 — Lineout · thrown by them · won by us
+[06:01] H1 — Scrum · to review
 [07:21] H1 — Try · scored by us
+[03:23] H2 — Lineout · thrown by them · won by us
 [00:15] H1 — Turnover · to review
 [06:45] H1 — Turnover · to review
 [06:45] H1 — 22m Entry

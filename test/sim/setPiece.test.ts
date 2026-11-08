@@ -3,7 +3,8 @@
 
 import { expect, test } from 'vitest';
 import { state } from '../../src/state';
-import { suggestionWhy } from '../../src/infer';
+import { suggestionWhy } from '../../src/engines';
+import { chooseOn } from '../../src/review';
 import { simVeo } from './veo';
 
 test('with no click after it, the side putting in wins it', async () => {
@@ -12,9 +13,14 @@ test('with no click after it, the side putting in wins it', async () => {
   const sc = () => state.events.find(e => e.id === 'auto-sc-1-423')!;
   // Our ball at the whistle: their feed, guessed; nobody's ball next, so theirs.
   expect(sc().auto).toMatchObject({outcome: 'lost', attrs: {feed: 'opp'}});
-  // Our feed chosen in Confirm: ours, then.
-  v.view('confirm').confirm('veo-sc-4200', ['attr:feed:us'], false);
-  expect(state.events.find(e => e.id === 'auto-sc-1-423')).toBeUndefined();
+  // Our feed chosen in Confirm's box: won by us, then.
+  v.view('confirm');
+  chooseOn(sc(), 'attr:feed:us');
+  v.settle();
+  expect(sc()).toMatchObject({attrs: {feed: 'us'}, auto: {outcome: 'won'}});
+  // Rejected: kept, so it isn't made again, and counted nowhere.
+  v.confirm('veo-sc-4200', [], false);
+  expect(sc()).toMatchObject({verdict: 'rejected'});
 
   // A lineout with a click after it: whoever had the ball next.
   v.view('track').at(606).click('oppHalf', 'opp');

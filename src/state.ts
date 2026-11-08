@@ -1,5 +1,5 @@
 import type { UndoEntry } from './undo';
-import type { CameraSetup, EventType, Half, MatchCard, Observations, PitchMap, Player, TagEvent, TagMode, TimedList, TrackMark, Workflow } from './types';
+import type { CameraSetup, EventType, Half, MatchCard, Observations, PitchMap, Player, TagEvent, TagMode, TimedList, TrackMark, Workflow, ZoneKey } from './types';
 import { MAP_COLOURS } from './maps/tools';
 import { EVENT_TYPES, def } from './catalogue';
 
@@ -94,6 +94,10 @@ function initialState(){ return {
   // Scanning for the restart (Trace's ⏩ Restart): fast through the dead
   // spell, and the speed to go back to (ext/passes.ts scanRestart).
   scan: null as {rate: number} | null,
+  // Trace's pad after a dead ball or restart: a location or whose ball
+  // pressed, waiting for the other, the video paused for it (ext/passes.ts
+  // tracePad). t: the video's second it was pressed at; resume: it was playing.
+  tracePick: null as {zone?: ZoneKey; poss?: 'us' | 'opp' | 'none'; t: number; resume: boolean} | null,
   nudge: null as Nudge | null,
   // What each pass plays (play-filter.ts): all, game time, live time or its queue.
   play: {} as Partial<Record<View, PlayFilter>>,

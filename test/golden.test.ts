@@ -11,7 +11,7 @@ import { describe, test } from 'vitest';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { applySnapshot } from '../src/persistence';
-import { suggestFromTrack } from '../src/infer';
+import { suggestFromTrack } from '../src/engines';
 import { setExternalMarks } from '../src/track';
 import { snapshotOutputs } from './outputs';
 import type { TrackMark } from '../src/types';
