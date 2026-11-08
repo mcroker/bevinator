@@ -211,6 +211,17 @@ export function contextAt(t: number, half: HalfNum): Context {
   return c;
 }
 
+/** No position clicked since play last stopped or restarted (a dead ball,
+    a restart kick, a set piece, a half's kick-off): where the ball is and
+    whose are still to say. A set piece whose winner and place are known
+    has said both. */
+export function awaitingPlace(t: number, half: HalfNum): boolean {
+  const c = contextAt(t, half);
+  if(c.ball === 'dead') return true;
+  const last = marksIn(half).filter(m => m.t <= t && (m.kind === 'zone' || m.kind === 'ball' || m.kind === 'period')).pop();
+  return last?.kind !== 'zone' && !(c.zone && c.poss);
+}
+
 /** An event's moment on the same scale as the marks. */
 export function eventSeconds(e: TagEvent): number | null {
   if(e.videoTime != null) return e.videoTime;
@@ -376,11 +387,13 @@ function markZoneNow(zone: ZoneKey, poss?: 'us' | 'opp', p?: {x: number; y: numb
   const why = st && stoppageOf(st);
   if(st && !st.option && (why === 'penalty' || why === 'freeKick')) markTapped(st);
   else if(restart) awardedTap(currentSeconds(), videoHalf() ?? (state.currentHalf === 'all' ? 1 : state.currentHalf));
-  if(now.zone !== zone || now.poss !== poss || restart || said.length){
+  const half = videoHalf() ?? (state.currentHalf === 'all' ? 1 : state.currentHalf);
+  const tNow = currentSeconds();
+  // The first position after a restart kick is recorded even where the
+  // ball was before the score: it's where play starts.
+  if(now.zone !== zone || now.poss !== poss || restart || said.length || awaitingPlace(tNow, half)){
     // A click within a couple of seconds of a restart (a scrum or lineout
     // coming out, a restart kick) is that restart: possession starts there.
-    const half = videoHalf() ?? (state.currentHalf === 'all' ? 1 : state.currentHalf);
-    const tNow = currentSeconds();
     const rs = marksIn(half).filter(x => x.kind === 'ball' && x.value === 'live' && x.how && Math.abs(x.t - tNow) <= SNAP).pop();
     // No poss key at all for nobody's ball: Firestore won't store undefined.
     const m = addMark({kind: 'zone', value: zone, ...(poss ? {poss} : {}), ...(p ? {x: Math.round(p.x), y: Math.round(p.y)} : {})}, 0, rs ? rs.t + 0.05 : undefined);
