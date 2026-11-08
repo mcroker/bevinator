@@ -7,7 +7,7 @@ import { expect } from 'vitest';
 import { state } from '../src/state';
 import { computeStats } from '../src/stats';
 import { playerStats } from '../src/players';
-import { deadReasons } from '../src/infer';
+import { deadReasons, suggestionWhy } from '../src/infer';
 import { contextAt, marksIn } from '../src/track';
 import { buildExportText } from '../src/textExport';
 import { generatedMaps } from '../src/maps/generated';
@@ -29,6 +29,10 @@ export async function snapshotOutputs(name: string){
     events: byId(state.events), marks: byId(state.marks), external: state.external,
     dismissed: [...state.dismissed].sort(), accepted: [...state.accepted].sort(), veoTimes: state.veoTimes,
   })).toMatchFileSnapshot(snap('match.json'));
+
+  // Why each suggestion was made, as Review says it.
+  await expect(json(Object.fromEntries(byId(state.events).filter(e => e.auto).map(e => [e.id, suggestionWhy(e)]))))
+    .toMatchFileSnapshot(snap('reasons.json'));
 
   await expect(json({1: computeStats(1), 2: computeStats(2), all: computeStats('all')})).toMatchFileSnapshot(snap('stats.json'));
   await expect(json({1: playerStats(1), 2: playerStats(2), all: playerStats('all')})).toMatchFileSnapshot(snap('players.json'));
