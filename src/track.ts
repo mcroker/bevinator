@@ -15,7 +15,7 @@ import { canSeek, currentSeconds, currentTime, currentVideoSeconds, timeLabelAt,
 import { newId } from './ids';
 import { deleteMark, patchEvent, putMark } from './sync/sync';
 import { removeEvent, saveEdit, tagPlay } from './tagging';
-import { DEAD_REASONS, def, isSuggested, optionName, roleKey, winnerOf, type Restart } from './catalogue';
+import { DEAD_REASONS, def, isSuggested, optionName, roleKey, winnerOf, type Restart, isRejected } from './catalogue';
 import { copyMark, noteUndo, undoGroup } from './undo';
 
 /* Why the ball went dead, and what restarts it: the catalogue's
@@ -44,19 +44,46 @@ export interface Context {
   clock: 'on' | 'off';     // running until marked stopped
 }
 
-/* Marks from elsewhere, not stored with the match: in the extension,
-   Veo's own "Half start" and "Half end" markers, and its tries and
-   conversions (the ball is dead from a try until the restart). They count like ours
-   but can't be removed here (ids start "veo-"). */
+/* Veo's markers, not stored with the match. They're evidence: the rules
+   (infer.ts veoEvents) make the event each one stands for, a suggestion
+   until Confirm takes it, and from then on everything reads the event.
+   Only its "Half start" and "Half end" count in Trace's play themselves,
+   being marks (period), not events (ids start "veo-"). */
 export function setExternalMarks(ms: TrackMark[]){
   state.external = ms;
   changed();
 }
 export const isExternal = (m: TrackMark) => m.id.startsWith('veo-');
+/** A point of play made from an event (a try's dead ball, a set piece's restart): not a mark of Trace's. */
+export const fromEvent = (m: TrackMark) => !!m.event;
+/** A mark of Trace's own: stored, moved and removed as one. */
+export const isOwnMark = (m: TrackMark) => !isExternal(m) && !fromEvent(m);
 
-/** The marks in a half (or both), in time order. */
+/* An event is one record, however it was made (tagged, or suggested from
+   Veo or a rule): what it does to play is its type's in the catalogue
+   (`stops`, `restarts`), as a point of Trace's play at its time. So a try
+   tagged by hand is dead ball until the restart just as one from Veo's
+   marker is, and a lineout restarts play, the ball its winner's once
+   confirmed. Not marks of Trace's: lists leave them out (the event has its
+   own row), and they can't be moved or removed as marks. */
+function eventPoints(half: Half): TrackMark[] {
+  const out: TrackMark[] = [];
+  for(const e of state.events){
+    if((half !== 'all' && e.half !== half) || isRejected(e)) continue;
+    const d = def(e.type);
+    if(!d?.stops && !d?.restarts) continue;
+    const t = eventSeconds(e);
+    if(t === null) continue;
+    const at = {id: e.id, event: e.id, t, half: e.half, time: e.time};
+    out.push(d.stops ? {...at, kind: 'ball', value: 'dead', label: d.name} : {...at, kind: 'ball', value: 'live', how: d.restarts});
+  }
+  return out;
+}
+
+/** The marks of play in a half (or both), in time order: Trace's, Veo's
+    half starts and ends, and the points its events make (eventPoints). */
 export function marksIn(half: Half): TrackMark[] {
-  const all = [...state.marks, ...state.external]
+  const all = [...state.marks, ...state.external.filter(m => m.kind === 'period'), ...eventPoints(half)]
     .filter(m => half === 'all' || m.half === half)
     .sort((a, b) => a.half - b.half || a.t - b.t);
   // Against a video, where positions are tracked the restart is always a
@@ -65,6 +92,9 @@ export function marksIn(half: Half): TrackMark[] {
   const twin = twinStarts(all);
   return all.filter((m, i) => !(m.kind === 'ball' && m.value === 'live' && !m.how && clicked.has(m.half)) && !twin.has(m.id) && !redundant(all, i));
 }
+/** Trace's own marks and Veo's half markers, for a list: the points made
+    from events are left out, as each event is its own row. */
+export const listMarks = (half: Half) => marksIn(half).filter(m => !fromEvent(m));
 
 /* A half started twice: Track's own (a click that came before Veo's marker
    had loaded, or before the marker's time) and Veo's. One start is kept.
@@ -118,19 +148,12 @@ export function colourCause(t: number, half: HalfNum): string | null {
   return zone?.id ?? null;
 }
 
-/** Veo's lineout or scrum marker: play restarting, whose ball not yet known. */
-export const isSetPieceRestart = (m: TrackMark) => m.kind === 'ball' && m.value === 'live' && (m.how === 'throw' || m.how === 'feed') && isExternal(m);
+/** A set piece's restart (its event's point of play): whose ball not yet known. */
+export const isSetPieceRestart = (m: TrackMark) => m.kind === 'ball' && m.value === 'live' && fromEvent(m) && (m.how === 'throw' || m.how === 'feed');
 
-/* The set piece Veo's marker is: its own event (`auto-lo-<half>-<s>`, the
-   suggestion made from it), else a lineout or scrum tagged within 8 s. */
-const SP_NEAR = 8;
-export function setPieceEventFor(m: TrackMark): TagEvent | undefined {
-  const type = m.how === 'feed' ? 'scrum' : 'lineout';
-  const own = (type === 'lineout' ? 'auto-lo-' : 'auto-sc-')+m.half+'-'+Math.round(m.veoT ?? m.t);
-  return state.events.find(e => e.id === own)
-    ?? state.events.filter(e => e.type === type && e.half === m.half && Math.abs((eventSeconds(e) ?? -1e9) - m.t) <= SP_NEAR)
-      .sort((a, b) => Math.abs(eventSeconds(a)! - m.t) - Math.abs(eventSeconds(b)! - m.t))[0];
-}
+/** The set piece a restart is: the event it was made from. */
+export const setPieceEventFor = (m: TrackMark): TagEvent | undefined =>
+  isSetPieceRestart(m) ? state.events.find(e => e.id === m.event) : undefined;
 
 /** A set piece given a penalty or free kick (its Awarded, PK / FK): the
     whistle has gone, so from its restart the ball is dead until the next
@@ -253,11 +276,11 @@ export function liveSpans(duration: number): {start: number; end: number}[] {
   }
   if(from !== null) out.push({start: from, end: duration});
   const padded = out.map(s => ({start: Math.max(0, s.start - 2), end: Math.min(duration, s.end + 1)}));
-  // Kicks while the ball is dead (a penalty to touch, a shot at goal; and
-  // Veo's conversions) are played too, so Pass 2 can tag them.
-  for(const m of ms){
-    if(m.kind === 'kick' || (isExternal(m) && m.label === 'Conversion')) padded.push({start: Math.max(0, m.t - 3), end: Math.min(duration, m.t + 6)});
-  }
+  // Kicks while the ball is dead (a penalty to touch, a shot at goal; a
+  // conversion, its type's `deadKick`) are played too, so Pass 2 can tag them.
+  const kickAt = (t: number) => padded.push({start: Math.max(0, t - 3), end: Math.min(duration, t + 6)});
+  for(const m of ms) if(m.kind === 'kick') kickAt(m.t);
+  for(const e of state.events) if(def(e.type)?.deadKick && e.videoTime != null && !isRejected(e)) kickAt(e.videoTime);
   padded.sort((a, b) => a.start - b.start);
   const merged: {start: number; end: number}[] = [];
   for(const s of padded){
@@ -421,7 +444,7 @@ export function currentStoppage(): TrackMark | null {
    its whistle's why, and answering why tags one, at the whistle. */
 export const WHISTLE_BEFORE = 30, WHISTLE_AFTER = 3;
 const OFFENCE: Partial<Record<EventType, Stoppage>> = {penalty: 'penalty', freeKick: 'freeKick', handlingError: 'handling'};
-const isWhistle = (m: TrackMark) => m.kind === 'ball' && m.value === 'dead' && !isExternal(m);
+const isWhistle = (m: TrackMark) => m.kind === 'ball' && m.value === 'dead' && isOwnMark(m);
 
 /** The penalty, free kick or handling error a dead ball of Trace's was
     for: of its reason's type when it has one, else any of the three. */
@@ -561,7 +584,7 @@ export function markStoppage(reason: Stoppage, to?: 'us' | 'opp'): TrackMark | n
 function markStoppageNow(reason: Stoppage, to?: 'us' | 'opp'): TrackMark | null {
   const poss = nowContext().poss;
   const own = currentStoppage();
-  const m = own && !isExternal(own) ? own : addMark({kind: 'ball', value: 'dead'});
+  const m = own && isOwnMark(own) ? own : addMark({kind: 'ball', value: 'dead'});
   if(!m) return null;
   return giveReason(m, reason, to, poss);
 }
@@ -604,7 +627,7 @@ function awardedTap(t: number, half: HalfNum){
 }
 
 function markTapped(m: TrackMark){
-  if(isExternal(m)) return;
+  if(!isOwnMark(m)) return;
   m.option = 'tap';
   putMark(m);
   const e = whistleEvent(m);
@@ -629,8 +652,14 @@ export function restartTeam(m: TrackMark | null): 'us' | 'opp' | undefined {
   const ev = whistleEvent(m), k = ev && roleKey(ev.type, 'side'), by = k ? ev.attrs?.[k] : undefined;
   if(by === 'us' || by === 'opp') return other(by);
   if(m.to) return m.to;
-  // Veo's try or conversion: whoever had the ball scored; the other side restarts.
-  if(m.label){ const p = contextAt(m.t - 0.01, m.half).poss; return p ? other(p) : undefined; }
+  // A score: the other side restarts. Who scored is its event's side, once
+  // answered, else whoever had the ball.
+  if(m.label){
+    const e = m.event ? state.events.find(x => x.id === m.event) : undefined;
+    const k = e && roleKey(e.type, 'side'), s = k ? e.attrs?.[k] ?? e.auto?.attrs?.[k] : undefined;
+    if(s === 'us' || s === 'opp') return other(s);
+    const p = contextAt(m.t - 0.01, m.half).poss; return p ? other(p) : undefined;
+  }
   return undefined;
 }
 
@@ -660,7 +689,7 @@ function markRestartNow(how: string, team?: 'us' | 'opp'): TrackMark | null {
   const half = videoHalf() ?? (state.currentHalf === 'all' ? 1 : state.currentHalf);
   const st = currentStoppage();
   const why = st && stoppageOf(st);
-  if(st && !isExternal(st) && team && (why === 'penalty' || why === 'freeKick') && (how === 'throw' || how === 'feed')){
+  if(st && isOwnMark(st) && team && (why === 'penalty' || why === 'freeKick') && (how === 'throw' || how === 'feed')){
     st.to = team;
     putMark(st);
     const e = whistleEvent(st);

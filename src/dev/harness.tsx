@@ -11,7 +11,7 @@
 import { startApp } from '../app';
 import { state } from '../state';
 import { changed, subscribe } from '../store';
-import { suggestFromTrack } from '../infer';
+import { suggestFromTrack } from '../engines';
 import type { TimeSource, TrackMark } from '../types';
 import { setExternalMarks } from '../track';
 import { broadcastBus } from '../session/bus';

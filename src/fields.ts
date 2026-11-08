@@ -9,7 +9,7 @@
 
 import { state } from './state';
 import type { EventType, TagEvent } from './types';
-import { asks, def, US_THEM, isSuggested, isTimed, liveAttrs, needsReview, openQuestions, roleKey, winnerOf, winnerOutcome, type AskField, type Tone } from './catalogue';
+import { asks, def, US_THEM, isRejected, isSuggested, isTimed, liveAttrs, needsReview, openQuestions, roleKey, winnerOf, winnerOutcome, type AskField, type Tone } from './catalogue';
 import { offenderAtAdvantage } from './track';
 import { pendingStep, ruckDone } from './measure';
 import { getVideo } from './session/video';
@@ -116,8 +116,8 @@ export const stageFields = (e: TagEvent, stage: Stage) => STAGES[stage].fields(e
 export const stageNeeds = (e: TagEvent, stage: Stage) => STAGES[stage].needs(e);
 /** Still to do on a stage: something it asks is unanswered, or a
     suggestion it asks about isn't taken yet. */
-export const stageTodo = (e: TagEvent, stage: Stage) =>
-  stageNeeds(e, stage).length > 0 || (!!e.auto && stageFields(e, stage).length > 0);
+export const stageTodo = (e: TagEvent, stage: Stage) => !isRejected(e) &&
+  (stageNeeds(e, stage).length > 0 || (!!e.auto && stageFields(e, stage).length > 0));
 
 /** Awarded (PK / FK) shares the outcome's row: both shown, and a winner to read it with. */
 const awardInRow = (type: EventType, fields: AskField[]) =>

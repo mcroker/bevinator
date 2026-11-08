@@ -20,6 +20,8 @@ export type UndoEntry =
   | {t: 'mark='; m: TrackMark; e?: {id: string; time: string; videoTime?: number}}
   // an event moved in time (Track's ⇆ on an advantage): as it was
   | {t: 'event='; e: {id: string; time: string; videoTime?: number; moved?: boolean}}
+  // a suggestion rejected (engines/index.ts rejectSuggestion): reopened
+  | {t: 'verdict'; id: string}
   | {t: 'group'; label: string; items: UndoEntry[]};
 
 let group: UndoEntry[] | null = null;
@@ -100,6 +102,13 @@ function apply(entry: UndoEntry){
         e.auto = auto;
         patchEvent(e.id, {time: e.time, videoTime: e.videoTime ?? null, auto});
       } else patchEvent(e.id, {time: e.time, videoTime: e.videoTime ?? null});
+      return;
+    }
+    case 'verdict': {
+      const e = state.events.find(x => x.id === entry.id);
+      if(!e?.verdict) return;
+      delete e.verdict;
+      patchEvent(e.id, {verdict: null});
       return;
     }
     case 'group':

@@ -8,7 +8,7 @@
 import { changed, perVersion } from './store';
 import { state } from './state';
 import type { Half, TagEvent } from './types';
-import { CATALOGUE, PLAYER_TYPES, attrOf, isEventType, isSuggested } from './catalogue';
+import { CATALOGUE, PLAYER_TYPES, attrOf, isEventType, isSuggested, isRejected } from './catalogue';
 import { playVideo, seekVideo } from './clock';
 import { shifted } from './clip';
 import { offenceTime } from './track';
@@ -21,7 +21,7 @@ export const playerTag = (num: number) => '#'+num+(playerName(num) ? ' '+playerN
 /** The events to name players for, in match order (against the video). */
 export function playerList(): TagEvent[] {
   return state.events
-    .filter(e => e.videoTime != null && state.playerTypes.includes(e.type))
+    .filter(e => e.videoTime != null && state.playerTypes.includes(e.type) && !isRejected(e))
     .sort((a, b) => a.half - b.half || a.videoTime! - b.videoTime!);
 }
 

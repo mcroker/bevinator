@@ -69,8 +69,11 @@ service cloud.firestore {
         allow create, update: if isMember()
           // detail: a kick's outcome from devices older than v14.
           && data().keys().hasOnly(['id', 'type', 'half', 'time', 'detail', 'outcome', 'attrs',
-                                    'players', 'pos', 'end', 'dur', 'needs', 'auto', 'link', 'videoTime', 'at'])
+                                    'players', 'pos', 'end', 'dur', 'needs', 'auto', 'by', 'verdict', 'declined', 'link', 'videoTime', 'at'])
           && shortString(data().type, 40)
+          && (!('by' in data()) || shortString(data().by, 24))
+          && (!('verdict' in data()) || data().verdict in ['accepted', 'rejected'])
+          && (!('declined' in data()) || (data().declined is list && data().declined.size() <= 10))
           && data().half in [1, 2]
           && shortString(data().time, 8)
           && (!('outcome' in data()) || shortString(data().outcome, 24))

@@ -1,9 +1,12 @@
 /* Each tab's one list filter (Confirm, Trace, Check, Tag, Details,
    Timing, Players: ListFilter in ui/MatchList.tsx, under Events in
-   View ▾). Every row has a key: an
-   event's type, or a kind of Trace or Veo mark. Each tab shows its own
-   keys to start with, and any key can be shown or hidden on any of them;
-   "Only to do" leaves out what needs nothing. What passes it is the tab's
+   View ▾). Every row has a key: an event's type, or a kind of Trace or
+   Veo mark. A suggestion (an event an engine made, not yet taken) also
+   needs its engine's chip on (`by:veo`, `by:rugby`), and a rejected one
+   the Rejected chip: which suggestions a tab shows is by engine, never by
+   type. Each tab shows its own keys and engines to start with (its
+   `listKeys` in PASS_DEFS), and any chip can be turned on or off on any
+   of them; "Only to do" leaves out what needs nothing. What passes it is the tab's
    one list (`listItems`): the rows under the box, and what ‹ Prev / Next ›
    and Next to do step through. An event tagged on a tab is shown there
    (`reveal`), whatever its filter said. Per window, not kept. */
@@ -11,8 +14,10 @@
 import { state, type ListId, type View } from './state';
 import { changed } from './store';
 import type { Half, TagEvent, TrackMark } from './types';
-import { CATALOGUE, EVENT_TYPES, def, isEventType, playOnFor } from './catalogue';
-import { eventSeconds, marksIn, offenceTime } from './track';
+import { CATALOGUE, EVENT_TYPES, asks, def, isEventType, isRejected, isSuggested, playOnFor } from './catalogue';
+import { ENGINE_NAMES, type EngineId } from './engines/types';
+import { engineOf } from './engines';
+import { eventSeconds, listMarks, offenceTime } from './track';
 import type { Span } from './clip';
 
 export type { ListId };
@@ -25,16 +30,17 @@ const isMark = (x: Item): x is TrackMark => 'kind' in x;
 export const itemTime = (x: Item) => isMark(x) ? x.t : eventSeconds(x) ?? Infinity;
 
 /** Everything a list can show, in match order: the events, Trace's marks
-    and Veo's (even a Veo half start Trace's own stands in for). */
+    and Veo's half markers (even a Veo half start Trace's own stands in
+    for). Veo's other markers aren't rows: the events made from them are. */
 export function sources(half: Half): Item[] {
-  const marks = marksIn(half), seen = new Set(marks.map(m => m.id));
+  const marks = listMarks(half), seen = new Set(marks.map(m => m.id));
   const all: Item[] = [...state.events.filter(e => half === 'all' || e.half === half), ...marks,
-    ...state.external.filter(m => !seen.has(m.id) && (half === 'all' || m.half === half))];
+    ...state.external.filter(m => m.kind === 'period' && !seen.has(m.id) && (half === 'all' || m.half === half))];
   return all.sort((a, b) => a.half - b.half || itemTime(a) - itemTime(b));
 }
 /** Any row by id: an event, a Trace mark or a Veo marker. */
 export const sourceById = (id: string): Item | undefined =>
-  state.events.find(e => e.id === id) ?? state.marks.find(m => m.id === id) ?? state.external.find(m => m.id === id);
+  state.events.find(e => e.id === id) ?? state.marks.find(m => m.id === id) ?? state.external.find(m => m.id === id && m.kind === 'period');
 
 /** A row's clip when the tab has none of its own for it (a row that
     isn't the pass's own kind): 3 s before to 3 s after, plus an event's playOn. */
@@ -45,42 +51,79 @@ export function plainClip(x: Item): Span | null {
   return t == null || from == null ? null : {start: Math.max(0, from - 3), end: t + 3 + (isMark(x) ? 0 : playOnFor(x.type))};
 }
 
-/** A row's key: its event type; a Veo marker by what it marks; else the
-    kind of Trace mark. */
+/** A row's key: its event type; Veo's half marker; else the kind of Trace mark. */
 export function rowKey(x: Item): string {
   if(!isMark(x)) return x.type;
-  if(x.id.startsWith('veo-')) return 'veo:'+(x.id.startsWith('veo-lo-') ? 'lineout' : x.id.startsWith('veo-sc-') ? 'scrum'
-    : x.id.startsWith('veo-half-') ? 'half' : x.label === 'Conversion' ? 'conversion' : 'try');
+  if(x.id.startsWith('veo-')) return 'veo:half';
   return x.kind === 'zone' ? 'position' : x.kind === 'ball' ? (x.value === 'dead' ? 'dead' : 'restart') : x.kind;
 }
 
-const MARKS: [string, string][] = [
-  ['veo:half', 'Veo: half start / end'], ['veo:lineout', 'Veo: lineout'], ['veo:scrum', 'Veo: scrum'], ['veo:try', 'Veo: try'], ['veo:conversion', 'Veo: conversion'],
+const MARKS = [
+  ['veo:half', 'Veo: half start / end'],
   ['period', 'Half start / end'], ['dead', 'Ball dead'], ['restart', 'Restart'], ['kick', 'Kick (ball dead)'], ['position', 'Position'], ['clock', 'Clock'],
-];
-export const keyName = (k: string) => MARKS.find(([m]) => m === k)?.[1] ?? (isEventType(k) ? CATALOGUE[k].name : k);
+] as const;
+/** A row key that isn't an event type: a kind of Trace mark, or Veo's half marker. */
+export type MarkKey = typeof MARKS[number][0];
+export const keyName = (k: string) => MARKS.find(([m]) => m === k)?.[1] ?? (isEventType(k) ? CATALOGUE[k].name
+  : k === REJECTED ? 'Rejected' : isEngineKey(k) ? 'Suggested by '+ENGINE_NAMES[k.slice(3) as EngineId] : k);
 /** Keys in the filter's order: marks, then event types as the catalogue has them. */
 export const keyOrder = (k: string) => { const i = MARKS.findIndex(([m]) => m === k); return i >= 0 ? i : MARKS.length + EVENT_TYPES.indexOf(k as never); };
 
-/* Each list's keys to start with: Confirm Veo's markers (and half starts
-   and ends, which it can mark too); Trace its own
-   marks (and Advantage, which it marks); Check what Trace gave (dead
-   balls, turnovers, 22m entries, knock-ons); Tag every event, with Trace's
-   frame (halves, dead balls, restarts) between; Details every event and
-   Trace's frame round them, not each position (nor Veo's own markers,
-   which its events stand for); Timing the types it times; Players those
-   chosen in Setup. */
-const DEFAULTS: Record<ListId, (k: string) => boolean> = {
-  confirm: k => k.startsWith('veo:') || k === 'period',
-  track: k => !isEventType(k) || k === 'advantage',
-  check: k => ['dead', 'turnover', 'entry22', 'handlingError'].includes(k),
-  tag: k => isEventType(k) || ['period', 'dead', 'restart', 'veo:half', 'veo:try', 'veo:conversion'].includes(k),
-  review: k => !k.startsWith('veo:') && k !== 'position' && k !== 'clock',
-  rucks: k => isEventType(k) && !!def(k).timed,
-  players: k => isEventType(k) && state.playerTypes.includes(k),
-};
+/* Whose suggestions a tab shows: a chip per engine (`by:<engine>`), and
+   Rejected for those turned down (kept so they aren't made again). */
+export const REJECTED = 'rejected';
+export const engineKey = (g: EngineId) => 'by:'+g;
+export const isEngineKey = (k: string) => k.startsWith('by:');
+/** The suggestion chips that mean something in the match: each engine with a suggestion, and Rejected if any is. */
+export function suggestionKeys(half: Half): string[] {
+  const evs = sources(half).filter((x): x is TagEvent => !isMark(x) && isSuggested(x));
+  const engines = (Object.keys(ENGINE_NAMES) as EngineId[]).filter(g => evs.some(e => engineOf(e) === g));
+  return [...engines.map(engineKey), ...(evs.some(isRejected) ? [REJECTED] : [])];
+}
 
-export const shown = (list: ListId, k: string) => state.listOverride[list]?.[k] ?? DEFAULTS[list](k);
+/** Event types picked out by the catalogue: those with any of these flags,
+    that a stage asks something of (`ask.confirm` / `ask.check`), that
+    Setup offers players for, or named. A type passes if any part says so. */
+export interface TypeRule {
+  flags?: readonly ('stops' | 'restarts' | 'deadKick' | 'timed')[];
+  asks?: 'confirm' | 'check';
+  players?: true;
+  types?: readonly string[];
+}
+/** A tab's keys to start with, as data: each pass's `listKeys` in
+    PASS_DEFS (ext/passes.ts), given here by `setListDefaults`. */
+export interface ListSpec {
+  /** Kinds of mark shown: these, or every one but `except`. */
+  marks: readonly MarkKey[] | {except: readonly MarkKey[]};
+  /** Event types shown: every one, or those the rule picks. */
+  types: 'all' | TypeRule;
+  /** Of the types shown, those greyed out, as context for the tab's own rows. */
+  faint?: TypeRule;
+  /** Whose suggestions it shows (the rest of its events show by their type, however made). */
+  engines?: readonly EngineId[];
+}
+const picks = (r: TypeRule, k: string) => isEventType(k) && (
+  !!r.flags?.some(f => !!def(k)[f]) || (!!r.asks && asks(k, r.asks).length > 0)
+  || (!!r.players && state.playerTypes.includes(k)) || !!r.types?.includes(k));
+
+let SPECS: Partial<Record<ListId, ListSpec>> = {};
+export function setListDefaults(d: Partial<Record<ListId, ListSpec>>){ SPECS = d; }
+
+/** The tab's default for a key: shown, hidden, or shown faint. */
+function byDefault(list: ListId, k: string): boolean | 'faint' {
+  const s = SPECS[list];
+  if(!s || k === REJECTED) return false;
+  if(isEngineKey(k)) return !!s.engines?.includes(k.slice(3) as EngineId);
+  if(!isEventType(k)) return Array.isArray(s.marks) ? s.marks.includes(k as MarkKey) : !(s.marks as {except: readonly MarkKey[]}).except.includes(k as MarkKey);
+  if(s.types !== 'all' && !picks(s.types, k)) return false;
+  return s.faint && picks(s.faint, k) ? 'faint' : true;
+}
+
+export const shown = (list: ListId, k: string) => state.listOverride[list]?.[k] ?? !!byDefault(list, k);
+/** A key the tab shows greyed out, as context (its default says 'faint'). */
+export const faint = (list: ListId, k: string) => byDefault(list, k) === 'faint';
+/** The row's class for that. */
+export const faintCls = (list: ListId, x: Item) => faint(list, rowKey(x)) ? ' faint' : '';
 export function toggleShown(list: ListId, k: string){
   state.listOverride = {...state.listOverride, [list]: {...state.listOverride[list], [k]: !shown(list, k)}};
   changed();
@@ -102,7 +145,12 @@ export function showDefaults(list: ListId){ const o = {...state.listOverride}; d
 export const todoOnly = (list: ListId) => !!state.listTodo[list];
 export function setTodoOnly(list: ListId, on: boolean){ state.listTodo = {...state.listTodo, [list]: on}; changed(); }
 
-/** Passes the list's filter: its key shown, and with Only to do, still wanting something. */
-export const passes = (list: ListId, x: Item, todo: (x: Item) => boolean) => shown(list, rowKey(x)) && (!todoOnly(list) || todo(x));
+/** A suggestion's own chips: its engine's, and Rejected if it was. Anything else needs none. */
+const suggestionShown = (list: ListId, x: Item) => isMark(x) || !isSuggested(x)
+  || (shown(list, engineKey(engineOf(x) ?? 'rugby')) && (!isRejected(x) || shown(list, REJECTED)));
+/** Passes the list's filter: its key shown, a suggestion's engine (and
+    Rejected) too, and with Only to do, still wanting something. */
+export const passes = (list: ListId, x: Item, todo: (x: Item) => boolean) =>
+  shown(list, rowKey(x)) && suggestionShown(list, x) && (!todoOnly(list) || todo(x));
 /** The tab's one list: every row in match order that passes its filter. */
 export const listItems = (list: ListId, half: Half, todo: (x: Item) => boolean) => sources(half).filter(x => passes(list, x, todo));

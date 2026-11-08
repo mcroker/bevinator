@@ -8,7 +8,8 @@ import type { ReactNode } from 'react';
 import { state } from '../state';
 import { changed } from '../store';
 import type { Half, TrackMark } from '../types';
-import { eventLabel, toneOf } from '../catalogue';
+import { eventLabel, isRejected, toneOf } from '../catalogue';
+import { restoreSuggestion } from '../engines';
 import { eventSeconds, markLabel } from '../track';
 import { canSeek } from '../clock';
 import { Info } from './common';
@@ -16,11 +17,18 @@ import { LogList, type LogRow } from './LogList';
 import { ClipRow } from './PassCard';
 import type { Span } from '../clip';
 import {
-  keyName, keyOrder, listItems, rowKey, setTodoOnly, showAll, showDefaults, shown, sources, todoOnly, toggleShown, type Item, type ListId,
+  faintCls, keyName, keyOrder, listItems, rowKey, setTodoOnly, showAll, showDefaults, shown, sources, suggestionKeys, todoOnly, toggleShown, type Item, type ListId,
 } from '../listFilter';
 
 export type Source = Item;
 const isMark = (x: Source): x is TrackMark => 'kind' in x;
+
+/** A rejected suggestion's row, in any list (shown only with the filter's
+    Rejected chip): struck through, with Restore in place of the pass's buttons. */
+export const rejectedRow = (x: Source): Partial<LogRow> => isMark(x) || !isRejected(x) ? {} : {
+  cls: 'rv-ev rejected', badge: 'rejected',
+  buttons: <button onClick={() => { restoreSuggestion(x); changed(); }} title="Not rejected after all: a suggestion again, to take or reject">Restore</button>,
+};
 
 /** A row as every list shows it, before the pass adds its own. */
 function baseRow(x: Source): LogRow {
@@ -44,12 +52,16 @@ export function PlainItem({x, clip, play}: {x: Source; clip: Span | null; play: 
     picks the list under the box and what ‹ › step through. */
 export function ListFilter({list, half = 'all'}: {list: ListId; half?: Half}){
   const ordered = [...new Set(sources(half).map(rowKey))].sort((a, b) => keyOrder(a) - keyOrder(b));
+  const sug = suggestionKeys(half);
+  const chip = (k: string) => <button key={k} className={'lt-ltype'+(shown(list, k) ? '' : ' off')} onClick={() => toggleShown(list, k)}
+    title={(shown(list, k) ? 'Hide ' : 'Show ')+keyName(k).toLowerCase()+' on this tab'}>{keyName(k)}</button>;
   return <div className="lt-listfilter">
     <div className="lt-filters-gh">List <Info tip="What the list shows, and what ‹ Prev / Next ›, Next to do and the Queue go through. A type you tag on this tab is shown whatever this says."/></div>
-    <div className="lt-layers-types">
-      {ordered.map(k => <button key={k} className={'lt-ltype'+(shown(list, k) ? '' : ' off')} onClick={() => toggleShown(list, k)}
-        title={(shown(list, k) ? 'Hide ' : 'Show ')+keyName(k)+' on this tab'}>{keyName(k)}</button>)}
-    </div>
+    <div className="lt-layers-types">{ordered.map(chip)}</div>
+    {sug.length > 0 && <>
+      <div className="lt-filters-gh">Suggestions <Info tip="Whose suggestions this tab shows, by what made them (an event taken, or tagged, shows by its type above). Rejected ones are kept so they aren't suggested again: show them to Restore one."/></div>
+      <div className="lt-layers-types">{sug.map(chip)}</div>
+    </>}
     <div className="lt-listfilter-row">
       <button className="lt-lf-btn" onClick={() => showAll(list, ordered, true)}>All</button>
       <button className="lt-lf-btn" onClick={() => showAll(list, ordered, false)}>None</button>
@@ -93,7 +105,10 @@ export function MatchList({list, half = 'all', todo, openId, onOpen, decorate, f
   title: string; empty: string;
 }){
   const any = sources(half).length > 0;
-  const rows = listItems(list, half, todo).map(x => ({...baseRow(x), open: x.id === openId, todo: todo(x), onPick: () => onOpen(x), ...decorate(x)}));
+  const rows = listItems(list, half, todo).map(x => {
+    const r: LogRow = {...baseRow(x), open: x.id === openId, todo: todo(x), onPick: () => onOpen(x), ...decorate(x), ...rejectedRow(x)};
+    return {...r, cls: (r.cls ?? '')+faintCls(list, x)};
+  });
   return <>
     <div className="lt-track-head">
       <span>{title}</span>

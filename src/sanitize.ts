@@ -88,6 +88,13 @@ export function cleanEvent(raw: unknown, id?: string): TagEvent | null {
     // A `from` alone: the event itself is the suggestion (infer.ts).
     if(auto.outcome || auto.attrs || auto.from) e.auto = auto;
   }
+  const by = word(raw.by);
+  if(by) e.by = by;
+  if(raw.verdict === 'accepted' || raw.verdict === 'rejected') e.verdict = raw.verdict;
+  if(Array.isArray(raw.declined)){
+    const d = raw.declined.map(word).filter((k): k is string => !!k).slice(0, 10);
+    if(d.length) e.declined = d;
+  }
   const link = validId(raw.link);
   if(link) e.link = link;
   const dur = num(raw.dur, 0, 600);
