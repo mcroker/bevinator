@@ -21,6 +21,20 @@
     {
       "value": "try",
       "why": "Veo's try"
+    },
+    {
+      "value": "penalty",
+      "why": "play went on, by the side with the ball"
+    },
+    {
+      "value": "freeKick",
+      "why": "play went on, by the side with the ball"
+    }
+  ],
+  "veo-score-15000": [
+    {
+      "value": "try",
+      "why": "Veo's try"
     }
   ]
 }

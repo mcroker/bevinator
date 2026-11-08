@@ -89,6 +89,20 @@
       }
     },
     {
+      "id": "auto-try-1-1503",
+      "type": "try",
+      "half": 1,
+      "time": "24:01",
+      "videoTime": 1503,
+      "auto": {
+        "from": "veo-score-15000",
+        "attrs": {
+          "side": "us"
+        },
+        "rule": "veo"
+      }
+    },
+    {
       "id": "auto-try-1-503",
       "type": "try",
       "half": 1,
@@ -175,6 +189,17 @@
     {
       "id": "id0010",
       "kind": "zone",
+      "value": "opp22",
+      "poss": "us",
+      "x": 350,
+      "y": 160,
+      "half": 1,
+      "time": "04:10",
+      "t": 1450
+    },
+    {
+      "id": "id0011",
+      "kind": "zone",
       "value": "ourHalf",
       "poss": "opp",
       "x": 350,
@@ -184,7 +209,7 @@
       "t": 2705
     },
     {
-      "id": "id0011",
+      "id": "id0012",
       "kind": "zone",
       "value": "oppHalf",
       "poss": "opp",
@@ -222,6 +247,15 @@
       "half": 1,
       "t": 503,
       "time": "07:21"
+    },
+    {
+      "id": "veo-score-15000",
+      "kind": "ball",
+      "value": "dead",
+      "label": "Try",
+      "half": 1,
+      "t": 1503,
+      "time": "24:01"
     },
     {
       "id": "veo-half-27000",

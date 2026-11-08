@@ -35,12 +35,12 @@ SET PIECE
   Scrums won/lost: 0/0 (won against head: 0)
 
 MATCH FLOW (tracked)
-  Ball in play: 04:18 (58% of 07:21)
-  Possession: 68%
-  Territory (time in their half): 68%
-    Opp 22: 9% (our ball 100%)
-    Opp half: 59% (our ball 100%)
-    Our half: 32% (our ball 0%)
+  Ball in play: 05:11 (22% of 24:01)
+  Possession: 73%
+  Territory (time in their half): 74%
+    Opp 22: 24% (our ball 100%)
+    Opp half: 49% (our ball 100%)
+    Our half: 26% (our ball 0%)
     Our 22: 0%
   22m entries from position: 1 ours, 0 theirs
 
@@ -143,12 +143,12 @@ SET PIECE
   Scrums won/lost: 0/0 (won against head: 0)
 
 MATCH FLOW (tracked)
-  Ball in play: 07:44 (72% of 10:47)
-  Possession: 39%
-  Territory (time in their half): 38%
-    Opp 22: 5% (our ball 100%)
-    Opp half: 33% (our ball 100%)
-    Our half: 62% (our ball 1%)
+  Ball in play: 08:37 (31% of 27:27)
+  Possession: 45%
+  Territory (time in their half): 45%
+    Opp 22: 15% (our ball 100%)
+    Opp half: 30% (our ball 100%)
+    Our half: 55% (our ball 1%)
     Our 22: 0%
   22m entries from position: 1 ours, 0 theirs
 
@@ -172,5 +172,6 @@ KICKING (from hand)
 [00:15] H1 — Turnover · to review
 [06:45] H1 — Turnover · to review
 [06:45] H1 — 22m Entry
+[24:01] H1 — Try
 [05:51] H1 — Turnover · to review
 [07:21] H1 — Goal kick · to review · Conversion

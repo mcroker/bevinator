@@ -122,13 +122,15 @@ test('Details, Timing and Players', async () => {
 test('Veo corrected in Confirm', async () => {
   const v = await simVeo([
     {label: 'Half start', seconds: 75}, {label: 'Lineout', seconds: 300}, {label: 'Scrum', seconds: 420},
-    {label: 'Try', seconds: 500}, {label: 'Half start', seconds: 1200},
+    {label: 'Try', seconds: 500}, {label: 'Half start', seconds: 1200}, {label: 'Try', seconds: 1500},
     {label: 'Half start', seconds: 2700}, {label: 'Lineout', seconds: 2900},
   ]);
   v.view('track')
     // Trace's click before Veo's late half start: one of them is the kick-off (twinStarts).
     .at(62).click('ourHalf', 'opp').at(90).click('oppHalf', 'us').at(120).key('d')
     .at(306).click('oppHalf', 'us').at(426).click('ourHalf', 'opp').at(480).click('opp22', 'us')
+    // A try of Veo's left unconfirmed: its side from who had the ball before it.
+    .at(1450).click('opp22', 'us')
     .at(2705).click('ourHalf', 'opp').at(2906).click('oppHalf', 'opp');
   v.view('confirm')
     // Veo's half start was after the real kick-off: moved to the video's time.
