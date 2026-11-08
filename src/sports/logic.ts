@@ -6,7 +6,8 @@
 
 import { rugbyRules } from './rugby/rules';
 import { rugbyStats } from './rugby/stats';
+import { STAT_SECTIONS } from './rugby/statRows';
 
-const rugbyLogic = {rules: rugbyRules, stats: rugbyStats};
+const rugbyLogic = {rules: rugbyRules, stats: rugbyStats, statSections: STAT_SECTIONS};
 
 export const sportLogic = () => rugbyLogic;

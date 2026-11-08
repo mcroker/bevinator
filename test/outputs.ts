@@ -15,6 +15,7 @@ import { pitchSvg } from '../src/maps/pitch';
 import { generateObservations } from '../src/observations';
 import { addComparisonSlide, addObservationsSlide, addPeriodSlide } from '../src/deck/slides';
 import { fakePptx } from './fakePptx';
+import { STAT_SECTIONS } from '../src/statRows';
 import type { HalfNum } from '../src/types';
 
 const json = (v: unknown) => JSON.stringify(v, null, 2)+'\n';
@@ -36,6 +37,12 @@ export async function snapshotOutputs(name: string){
 
   await expect(json({1: computeStats(1), 2: computeStats(2), all: computeStats('all')})).toMatchFileSnapshot(snap('stats.json'));
   await expect(json({1: playerStats(1), 2: playerStats(2), all: playerStats('all')})).toMatchFileSnapshot(snap('players.json'));
+
+  // The stats views' rows (Report's tiles, the Stats window): what each shows, per half.
+  const rows = STAT_SECTIONS.map(sec => ({title: sec.title, rows: sec.rows.map(r => ({key: r.key, label: r.label,
+    ...Object.fromEntries((['all', 1, 2] as const).map(h => { const s = computeStats(h);
+      return [h, {value: r.value(s), sub: r.sub?.(s), bar: r.bar?.(s)}]; }))}))}));
+  await expect(json(rows)).toMatchFileSnapshot(snap('statRows.json'));
   await expect(buildExportText()).toMatchFileSnapshot(snap('export.txt'));
   await expect(json(generateObservations())).toMatchFileSnapshot(snap('observations.json'));
 
