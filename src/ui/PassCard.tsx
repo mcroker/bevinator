@@ -27,19 +27,18 @@ export function PassCard({className, title, tip, head, box, list}: {
 /** The box with the open item. `at` is its place in the list (-1: none
     open), `step` goes to the one before or after; with nothing open,
     `empty` says what to do. `todo` marks it as still wanting something.
-    `toDo`, if given, is Next to do ››: on to the next still wanting
-    something (`left` of them, the open one aside). */
-export function ItemBox({className = '', todo, at, count, noun, step, toDo, left = 0, empty, children}: {
+    No Next to do here: Accept already moves on to the next still to do,
+    so the box has one way to settle and move (Accept / Reject) and one to
+    browse (‹ Prev / Next ›). ›› stays on the video control. */
+export function ItemBox({className = '', todo, at, count, noun, step, empty, children}: {
   className?: string; todo?: boolean; at: number; count: number; noun: string;
-  step: (dir: 1 | -1) => void; toDo?: () => void; left?: number; empty: string; children?: ReactNode;
+  step: (dir: 1 | -1) => void; empty: string; children?: ReactNode;
 }){
   return <div className={'rv-current'+(className ? ' '+className : '')+(todo ? ' todo' : '')}>
     <div className="rv-nav">
       <button data-usage="prevItem" onClick={() => step(-1)} disabled={!count || at === 0} title={keyFor('prevItem')+' · the '+noun+' before'}>‹ Prev</button>
       <span className="rv-pos">{at >= 0 ? (at + 1)+' of '+count : count+' '+noun+(count === 1 ? '' : 's')}</span>
       <button data-usage="nextItem" onClick={() => step(1)} disabled={!count || at === count - 1} title={keyFor('nextItem')+' · the '+noun+' after'}>Next ›</button>
-      {toDo && <button data-usage="nextTodo" className="rv-nav-todo" onClick={toDo} disabled={!left}
-        title={left ? 'The next '+noun+' still to do ('+left+' left), round from the start if need be' : 'Nothing else to do'}>Next to do ››</button>}
     </div>
     {children ?? <div className="empty">{empty}</div>}
   </div>;

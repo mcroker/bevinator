@@ -54,7 +54,7 @@ function AcceptNext({e}: {e: TagEvent}){
   const tip = e.auto ? 'Take the suggestion ('+suggestionWhy(e)+')'+(next ? ', then go on to the next event still to review' : '')
     : next ? 'Go on to the next event still to review' : 'Nothing left to review';
   return <button data-usage="accept" className={'rv-next-todo'+(e.auto ? ' sug' : '')} onClick={reviewAcceptNext} disabled={!canAcceptNext()}
-    title={tip+' · '+keyFor('accept')}>{next ? 'Accept and move to next ››' : 'Accept'}</button>;
+    title={tip+' · '+keyFor('accept')}>Accept</button>;
 }
 
 const when = (half: number, time: string) => (state.currentHalf === 'all' ? 'H'+half+' ' : '')+time;
