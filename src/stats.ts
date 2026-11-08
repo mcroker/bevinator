@@ -11,7 +11,7 @@ import { state } from './state';
 import { perVersion } from './store';
 import { attrOf, fits, isSuggested } from './catalogue';
 import { awardedAt, ballTracked, isSetPieceRestart, marksIn, setPieceWinner, setPieceZone, trackedEntries, ZONES, type Context } from './track';
-import type { EventType, Half, HalfNum, TagEvent, ZoneKey } from './types';
+import type { EventType, Half, HalfNum, Stats, TagEvent, ZoneKey } from './types';
 import { sportLogic } from './sports/logic';
 
 const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : null;
@@ -19,7 +19,7 @@ const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : null;
 /* Time between Track's marks, attributed to what held, up to the half's
    end (marked in Track). Without an end, a half's last span has nothing
    to close it and isn't counted. */
-function flowStats(half: Half){
+export function flowStats(half: Half){
   const halves: HalfNum[] = half === 'all' ? [1, 2] : [half];
   let total = 0, live = 0, clockOff = 0;
   const poss = {us: 0, opp: 0, none: 0};
@@ -104,5 +104,5 @@ function counter(evs: TagEvent[]): Counter {
 }
 
 /** The sport's numbers for a half (sports/rugby/stats.ts), and Track's play. */
-export const computeStats = perVersion((half: Half) =>
+export const computeStats = perVersion((half: Half): Stats =>
   ({...sportLogic().stats(counter(inHalf(half))), flow: flowStats(half)}));

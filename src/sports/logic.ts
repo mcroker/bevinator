@@ -8,7 +8,18 @@ import { rugbyRules } from './rugby/rules';
 import { rugbyStats } from './rugby/stats';
 import { STAT_SECTIONS } from './rugby/statRows';
 import { rugbyObservations } from './rugby/observations';
+import { rugbyHalfText } from './rugby/report';
+import { DEFINITIONS, comparisonColumns, scoreDetail, statColumns } from './rugby/deck';
 
-const rugbyLogic = {rules: rugbyRules, stats: rugbyStats, statSections: STAT_SECTIONS, observations: rugbyObservations};
+const rugbyLogic = {
+  rules: rugbyRules,
+  stats: rugbyStats,
+  statSections: STAT_SECTIONS,
+  observations: rugbyObservations,
+  /** The text export's sections for one half. */
+  halfText: rugbyHalfText,
+  /** The deck's content: each period slide's columns, the H1 v H2 table, the glossary. */
+  deck: {scoreDetail, periodColumns: statColumns, comparisonColumns, glossary: DEFINITIONS},
+};
 
 export const sportLogic = () => rugbyLogic;
