@@ -21,7 +21,7 @@ import { savedMatchId, type StorageAdapter } from '../persistence';
 import { auth, memoryAuth } from '../sync/firebase';
 import { currentAccount, setSignIn, signIn, signInWithIdToken, signOut, subscribeAccount, watchAccount } from '../sync/account';
 import { signOut as firebaseSignOut } from 'firebase/auth';
-import type { TimeSource, TrackMark } from '../types';
+import type { HalfNum, TimeSource, TrackMark } from '../types';
 import { disconnect, onCommand, postVideo } from '../session/link';
 import { hubBus } from '../session/bus';
 import { getVideo, halfOf, halvesKnown, videoLabelAt, type VideoState } from '../session/video';
@@ -216,8 +216,22 @@ function veoAt(m: VeoMarker): number {
 
 /* Veo's "Half start" markers, less any rejected (✕): a stray one would
    otherwise set the halves; at their corrected time. */
-const halfStarts = (ms = readMarkers()) =>
+const veoHalfStarts = (ms: VeoMarker[]) =>
   ms.filter(m => /^half start$/i.test(m.label) && !state.dismissed.includes(veoIdOf(m)!)).map(veoAt).sort((a, b) => a - b);
+/** Trace's own Half start for a half (its button, or the half's first click). */
+const ownStart = (h: HalfNum) => state.marks.filter(m => m.kind === 'period' && m.value === 'start' && m.half === h).map(m => m.t).sort((a, b) => a - b)[0];
+/* Where the halves start: Veo's two Half start markers, else Trace's own
+   second-half start with whichever first-half start there is (Veo's
+   before it, else Trace's, else the video's start). Without it, every
+   one of Veo's markers counted as the first half's, so a second-half
+   try was read with the first half's attack and given to the wrong side. */
+function halfStarts(ms = readMarkers()): number[] {
+  const veo = veoHalfStarts(ms);
+  if(halvesKnown(veo)) return veo;
+  const h2 = ownStart(2);
+  if(h2 == null) return veo;
+  return [veo.find(t => t < h2) ?? ownStart(1) ?? 0, h2];
+}
 
 const veoTime: TimeSource = {
   seconds: () => findVideo()?.currentTime ?? 0,
@@ -441,7 +455,8 @@ async function mount(slug: string){
   let decisionsSig = '';
   const unsub = subscribe(() => {
     if(current !== entry) return;
-    const d = state.dismissed.join()+'#'+state.accepted.join()+'#'+JSON.stringify(state.veoTimes);
+    // Trace's own half starts set the halves when Veo has none (halfStarts).
+    const d = state.dismissed.join()+'#'+state.accepted.join()+'#'+JSON.stringify(state.veoTimes)+'#'+ownStart(1)+'/'+ownStart(2);
     // Read Veo's markers afresh: a half start rejected, restored or moved
     // moves the halves the others fall in.
     if(d !== decisionsSig){ decisionsSig = d; markerSig = ''; readVeo(); }

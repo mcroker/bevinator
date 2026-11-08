@@ -237,15 +237,40 @@ export const setCameraLook = (fn: typeof cameraLook) => { cameraLook = fn; };
    second half). Averaged over a few seconds round the marker, and only
    when it's clearly one end (outside the middle 40%). */
 const LOOK_FROM = -5, LOOK_TO = 2, LOOK_EDGE = 0.3;
-function cameraSide(half: HalfNum, t: number): 'us' | 'opp' | undefined {
+function cameraSide(half: HalfNum, t: number): Why<'us' | 'opp'> | undefined {
   if(!cameraLook || !state.camera.attack) return undefined;
   const at: number[] = [];
   for(let s = t + LOOK_FROM; s <= t + LOOK_TO; s += 0.5){ const f = cameraLook(s); if(f != null && isFinite(f)) at.push(f); }
   if(at.length < 4) return undefined;
   const f = at.reduce((a, b) => a + b, 0) / at.length;
   // 0 at the line we attack, 1 at the one we defend (maps' attack-up).
-  const up = attacksLeft(state.camera.attack === 'left', half) ? f : 1 - f;
-  return up < LOOK_EDGE ? 'us' : up > 1 - LOOK_EDGE ? 'opp' : undefined;
+  const left = attacksLeft(state.camera.attack === 'left', half);
+  const up = left ? f : 1 - f;
+  const value = up < LOOK_EDGE ? 'us' : up > 1 - LOOK_EDGE ? 'opp' : undefined;
+  if(!value) return undefined;
+  // Said in full, so a wrong side can be traced: the half it was read in is the usual culprit.
+  const cam = f < 0.5 ? 'left' : 'right';
+  const noH2 = half === 1 && !marksIn(2).some(m => m.kind === 'period' && m.value === 'start');
+  return {value, why: 'the camera faced its '+cam+' end, the end we '+(value === 'us' ? 'attack' : 'defend')+' in H'+half
+    +' (we attack camera-'+(left ? 'left' : 'right')+')'+(noH2 ? '; no H2 start is marked, so every marker counts as H1' : '')};
+}
+/** Whose a Veo try or conversion was, and why: the end the camera faced
+    at the marker, then at its try, else who had the ball before the try. */
+function scoreSide(half: HalfNum, m: TrackMark, ext: TrackMark[]): Why<'us' | 'opp'> | undefined {
+  const tr = m.label === 'Try' ? m : ext.filter(x => x.label === 'Try' && x.t < m.t && m.t - x.t < 300).pop();
+  const here = cameraSide(half, m.t);
+  if(here) return here;
+  if(!tr) return undefined;
+  const atTry = tr !== m ? cameraSide(half, tr.t) : undefined;
+  if(atTry) return {value: atTry.value, why: 'at its try, '+atTry.why};
+  const p = lastPoss(half, tr.t);
+  return p && {value: p, why: (p === 'us' ? 'we' : 'they')+' had the ball before the try (Trace\'s clicks; the camera didn\'t clearly face one end)'};
+}
+/** Why a Veo try or conversion has the side it was suggested with (its marker, `from`). */
+function scoreWhy(e: TagEvent): string | undefined {
+  if(e.type !== 'try' && e.type !== 'conversion') return undefined;
+  const ext = marksIn(e.half).filter(isExternal), m = ext.find(x => x.id === e.auto?.from);
+  return m && scoreSide(e.half, m, ext)?.why;
 }
 const made = (id: string, type: EventType, m: {half: HalfNum; time: string; t: number}, auto: Made['auto']): Made =>
   ({id, type, half: m.half, time: m.time, videoTime: m.t, auto});
@@ -323,10 +348,7 @@ function veoEvents(out: Made[]){
         if(g.team) e.auto.attrs = {[putInKey(type)!]: g.team};
         out.push(e);
       } else if(m.label === 'Try' || m.label === 'Conversion'){
-        const tr = m.label === 'Try' ? m : ext.filter(x => x.label === 'Try' && x.t < m.t && m.t - x.t < 300).pop();
-        // The end the camera faced, at the marker and then at its try,
-        // else whoever had the ball before the try.
-        const side = cameraSide(half, m.t) ?? (tr && (cameraSide(half, tr.t) ?? lastPoss(half, tr.t)));
+        const side = scoreSide(half, m, ext)?.value;
         if(!side) continue;
         if(m.label === 'Try'){
           if(taggedNear(['try'], half, m.t - 90, m.t + 90)) continue;
@@ -417,7 +439,9 @@ const MAKE: MakeRule[] = [
 /** Why it was suggested: its rule's reason. */
 export function suggestionReason(e: TagEvent): string {
   const r = e.auto?.rule && [...FILL, ...MAKE].find(x => x.id === e.auto!.rule);
-  return r ? r.why : 'from Track';
+  // A Veo score says which evidence gave its side.
+  const own = r && r.id === 'veo' ? scoreWhy(e) : undefined;
+  return own ? 'Veo\'s marker; '+own : r ? r.why : 'from Track';
 }
 export const suggestionWhy = (e: TagEvent) => 'Suggested: '+suggestionReason(e);
 

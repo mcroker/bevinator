@@ -106,6 +106,43 @@ function justReached<T>(items: T[], at: (x: T) => number): T | undefined {
 }
 // Only what playback has run past since the last seek (`armed`).
 export const veoNow = () => justReached(marksIn('all').filter(m => veoPending(m) && state.armed.includes(m.id)), m => m.t);
+/* ---- the halves (Confirm's head) ----
+   Which half a moment is in decides which way we attack, so whose every
+   try, conversion and set piece is. Veo doesn't always mark the halves:
+   Confirm asks for any whistle missing, before the rest, and marks it
+   where the video is (Trace's period marks, as its half button). */
+export type HalfWhistle = {half: HalfNum; value: 'start' | 'end'; name: string};
+const WHISTLES: HalfWhistle[] = [
+  {half: 1, value: 'start', name: 'H1 start'}, {half: 1, value: 'end', name: 'Half-time'},
+  {half: 2, value: 'start', name: 'H2 start'}, {half: 2, value: 'end', name: 'Full-time'},
+];
+/** Each whistle, with its mark (Veo's, to confirm, or Trace's) if there is one, and roughly where to look if not. */
+export function halfWhistles(){
+  const ws = WHISTLES.map(w => ({...w, mark: marksIn(w.half).find(m => m.kind === 'period' && m.value === w.value), near: whistleNear(w)}));
+  // Not before the whistle before it: the video must be past it to mark this one.
+  return ws.map((w, i) => ({...w, after: ws.slice(0, i).map(x => x.mark?.t).filter((t): t is number => t != null).pop()}));
+}
+export const halvesMissing = () => halfWhistles().some(w => !w.mark);
+export function markWhistle(w: HalfWhistle){
+  const m = markPeriod(w.value, w.half);
+  if(m) say('confirm', markLabel(m));
+}
+/* Where to look: round Veo's other markers. Half-time is the longest gap
+   between them (over 5 min), the match round them; a kick-off comes a
+   while before the first set piece, so 2 min before. */
+const BREAK = 300;
+function whistleNear(w: HalfWhistle): number | undefined {
+  const ts = state.external.filter(m => m.kind !== 'period').map(m => m.t).sort((a, b) => a - b);
+  if(ts.length < 2) return undefined;
+  let gap = 0, at = 0;
+  for(let i = 1; i < ts.length; i++) if(ts[i] - ts[i - 1] > gap){ gap = ts[i] - ts[i - 1]; at = i; }
+  const brk = gap > BREAK;
+  if(w.half === 1 && w.value === 'start') return Math.max(0, ts[0] - 120);
+  if(w.half === 2 && w.value === 'end') return ts[ts.length - 1] + 30;
+  if(!brk) return undefined;
+  return w.value === 'end' ? ts[at - 1] + 30 : Math.max(0, ts[at] - 120);
+}
+
 export const suggestedLabel = (e: TagEvent) => eventLabel(e.auto ? {...e, outcome: e.outcome ?? e.auto.outcome, attrs: {...e.auto.attrs, ...e.attrs}} : e);
 
 /* ---- Confirm (pass 1): one marker at a time ----
@@ -303,7 +340,7 @@ export function markerSpec(m: TrackMark): FieldSpec | null {
   const type = markerType(m);
   if(!type) return null;
   const e = markerEventFor(m);
-  return {type, e, fields: asks(type, 'confirm'), choose: k => confirmChoose(m, k), guess: confirmGuess(m), sugTitle: 'Suggested',
+  return {type, e, fields: asks(type, 'confirm'), choose: k => confirmChoose(m, k), guess: confirmGuess(m), sugTitle: e?.auto ? 'Suggested: '+suggestionReason(e) : 'Suggested',
     where: markerPlaced(m) ? {label: m.label === 'Conversion' ? 'Kicked from' : undefined, locate: () => placeMarker(m),
       placing: placingOn(e), later: skipPlace, noCamera: !canPlace()} : undefined};
 }
@@ -730,21 +767,25 @@ function halfButton(half: HalfNum, msg: MsgKey): AddBtn {
 /** What can be added on each pass, at the video's time. */
 export const addButtons = (view: View): AddBtn[] => PASS_DEFS[view].add?.() ?? [];
 
-/** The tag pad on a pass: every one of Tag's buttons, the pass's own
-    types big and the rest in the small row (`bigTags`; Tag keeps the
-    catalogue's rows). Without whose ball it is, they still tag: whose is
-    a question. */
+/** The tag pad on a pass: everything that can be added there, in one
+    box. The pass's own add buttons first (big), then every one of Tag's
+    buttons (but one the pass already has, such as Trace's Kick): its
+    `bigTags` big and the rest in the small row; with no `bigTags`, all
+    small beside its own buttons, else the catalogue's rows (Tag's).
+    Without whose ball it is, they still tag: whose is a question. */
 export function tagButtons(view: View): AddBtn[] {
-  const big = PASS_DEFS[view].bigTags?.();
-  return ALL_PTAGS.map(b => ({...ptagBtn(b), row: big ? (big.includes(b.type) ? 'main' : 'minor') : b.row}));
+  const own = addButtons(view), big = PASS_DEFS[view].bigTags?.();
+  const has = new Set(own.map(b => b.usage ?? b.id));
+  const tags = ALL_PTAGS.filter(b => !has.has(b.key))
+    .map(b => ({...ptagBtn(b), row: big ? (big.includes(b.type) ? 'main' : 'minor') : own.length ? 'minor' : b.row}));
+  return [...own, ...tags];
 }
 const ptagBtn = (b: PTag): AddBtn => ({id: b.id, usage: b.key, label: b.label, hint: keyFor(b.key), title: b.title, run: () => ptag(b)});
-const tagAdds = () => tagButtons('tag');
-/* Confirm: the half's whistles, as on Trace, for a recording whose
-   half starts or ends Veo hasn't marked. */
-const confirmAdds = () => [halfButton(halfNow(), 'confirm')];
+/* Setup and Confirm: the half's whistles, as on Trace, for a recording
+   whose half starts or ends Veo hasn't marked. */
+const halfAdds = (msg: MsgKey) => () => [halfButton(halfNow(), msg)];
 
-function rucksAdds(): AddBtn[] {
+export function rucksChoices(): AddBtn[] {
   const open = !!state.measureId && ruckList().some(e => e.id === state.measureId);
   return [
     {id: 'ballOut', label: 'Ball out', hint: keyFor('ballOut'), disabled: !open, run: () => say('ruck', timeRuck(false)), title: 'The ball comes out of the ruck'},
@@ -843,40 +884,44 @@ function whereKey(f: FieldSpec): AddBtn | null {
 }
 
 /** The open item's choices on a discrete pass: the pass's own (its own
-    rows), its fields (its own, else the shared box's), its add buttons
-    that mean something just now (on the pad, the rest are left off). */
+    rows) and its fields (its own, else the shared box's), nothing else,
+    so the pad is all about the item being looked at. With nothing open:
+    its add buttons that mean something just now, then its `bigTags`. */
 function openChoices(view: View): AddBtn[] {
   const d = discreteOf(view)!, id = d.openId(), x = id ? d.get(id) : undefined;
-  const adds = addButtons(view).filter(b => !b.disabled);
-  if(!x) return adds;
+  // The tag pad's big buttons: its own adds first, then its bigTags.
+  if(!x) return (PASS_DEFS[view].bigTags ? tagButtons(view).filter(b => b.row !== 'minor') : addButtons(view)).filter(b => !b.disabled);
   const own = d.own(x);
   const spec = own ? d.fields?.(x) : isMark(x) ? null : eventSpec(view, x);
-  return [...(own ? d.choices?.(x) ?? [] : []), ...(spec ? fieldKeys(spec) : []), ...adds];
+  return [...(own ? d.choices?.(x) ?? [] : []), ...(spec ? fieldKeys(spec) : [])];
 }
 
 /* More than fit: the last key pages through them. The page is the pad's
    own (the host's), and starts again when another item opens. */
 let padPage = 0, padPageOf: string | null = null;
 
-const PAD_CHOICES = 8;
-/** A discrete pass's: the open item's choices (More › pages), then Esc
-    and Enter (what they do on this view just now, blank when nothing). */
+const PAD_CHOICES = PAD_OWN;
+/** A discrete pass's: the open item's choices (More › pages) on the top
+    two rows, then its own bottom row: ‹ Prev, Play, Next ›, then Esc and
+    Enter (what they do on this view just now, blank when nothing), so
+    Accept is always the bottom-right key with Reject beside it, wherever
+    the choices end. −5 / +5 give way: a discrete pass plays clips. */
 function discretePad(view: View): PadKey[] {
   const open = discreteOf(view)!.openId();
   if(open !== padPageOf){ padPageOf = open; padPage = 0; }
   const all = openChoices(view);
   let keys: PadKey[];
-  if(all.length <= PAD_CHOICES){
-    // Room left: the pass's own tag buttons (its `bigTags`).
-    const big = PASS_DEFS[view].bigTags ? tagButtons(view).filter(b => b.row === 'main') : [];
-    keys = [...all, ...big].slice(0, PAD_CHOICES);
-  } else {
+  if(all.length <= PAD_CHOICES) keys = all;
+  else {
     const per = PAD_CHOICES - 1, pages = Math.ceil(all.length / per), p = padPage % pages;
     const page = all.slice(p * per, p * per + per);
     keys = [...page, ...Array(per - page.length).fill(null),
       {id: 'more', label: 'More ›', hint: (p + 1)+'/'+pages, title: 'The rest of the choices', run: () => { padPage = p + 1; changed(); }}];
   }
-  return [...keys, ...Array(PAD_CHOICES - keys.length).fill(null), keyBtn(view, 'reject'), keyBtn(view, 'accept')];
+  const playing = getVideo()?.paused === false, play = keyBtn(view, 'playPause', {label: playing ? 'Pause' : 'Play'});
+  return [...keys, ...Array(PAD_CHOICES - keys.length).fill(null),
+    keyBtn(view, 'prevItem', {label: '‹ Prev'}), play && {...play, on: playing}, keyBtn(view, 'nextItem', {label: 'Next ›'}),
+    keyBtn(view, 'reject'), keyBtn(view, 'accept')];
 }
 
 /* Trace's pad: where the ball is and whose, the rest of Trace's buttons,
@@ -1033,6 +1078,8 @@ export interface Discrete {
   clip: (x: Item) => Segment | null;
   /** ‹ › go to the previous / next still to do, not just the next. */
   stepTodo?: boolean;
+  /** Done before the rest: Next to do and Accept's move to next take these first (Confirm's half markers). */
+  first?: (x: Item) => boolean;
   /** Its own rows offer ▶ Play advantage when one may still have been in play (itemAdvantage). */
   advantage?: boolean;
   /** Events its own rows bring up that its list doesn't show (a Veo marker's, a whistle's offence). */
@@ -1071,6 +1118,8 @@ export interface PassDef {
   /** The tag pad's big buttons: these types (the rest are the small row
       under them). Without it, the catalogue's own rows (Tag's). */
   bigTags?: () => EventType[];
+  /** The tag pad starts folded away (Confirm: adding is rare there); its keys still work. */
+  padFolded?: boolean;
   /** The video control: the filter it starts on, the queue's windows (a
       span round each thing still to do), and `stopAfterClip`: playback
       stops at the end of each clip (the item opened, or a Queue window)
@@ -1087,7 +1136,8 @@ export interface PassDef {
       added after them on every pass, and the video's (Space, ← →, ⇧← ⇧→)
       on a discrete or continuous one. */
   keys?: Binding[];
-  /** The panel's add buttons (AddPad). */
+  /** Its own add buttons: the first, big, in its tag pad (tagButtons),
+      the one box every event and mark is added from. */
   add?: () => AddBtn[];
   /** The StreamDock pad's top two rows (padKeys; the video's row is under
       them), or all fifteen (Trace's). A discrete pass has the open item's
@@ -1171,7 +1221,7 @@ export function stepItem(view: View, dir: 1 | -1){
 export function nextTodo(view: View, from: Item): Item | undefined {
   const d = discreteOf(view);
   if(!d) return undefined;
-  const rest = d.items().filter(x => d.todo(x) && x.id !== from.id), t = d.at(from) ?? -1;
+  const rest = firstOnes(d, d.items().filter(x => d.todo(x) && x.id !== from.id)), t = d.at(from) ?? -1;
   return rest.find(x => (d.at(x) ?? -1) > t) ?? rest[0];
 }
 
@@ -1182,8 +1232,13 @@ export function nextToDo(view: View){
   if(!d) return;
   const id = d.openId(), open = id ? d.get(id) : undefined;
   if(open) return openItem(view, nextTodo(view, open));
-  const t = now(), todo = d.items().filter(d.todo);
+  const t = now(), todo = firstOnes(d, d.items().filter(d.todo));
   openItem(view, todo.find(x => (d.at(x) ?? -1) > t) ?? todo[0]);
+}
+/** Those to do first (`first`), while there are any; else all. */
+function firstOnes(d: DiscreteFull, todo: Item[]){
+  const f = d.first ? todo.filter(d.first) : [];
+  return f.length ? f : todo;
 }
 
 /** The box's position: the open item, its place in the list, the list. */
@@ -1252,7 +1307,8 @@ const timedOwn = (x: Item) => !isMark(x) && isTimed(x) && !isSuggested(x);
 const playersOwn = (x: Item) => !isMark(x) && state.playerTypes.includes(x.type);
 
 const DEFS: Record<View, PassSpec> = {
-  setup: {kind: 'special', n: '0', name: 'Setup', title: 'Pass 0 · teams, calibration, attack direction, squad, timing', keepHalf: true},
+  setup: {kind: 'special', n: '0', name: 'Setup', title: 'Pass 0 · teams, calibration, attack direction, squad, timing', keepHalf: true,
+    add: halfAdds('setup')},
 
   /* Veo's markers, one at a time, in the panel: nothing over the video
      but the click for where a set piece was. */
@@ -1261,17 +1317,20 @@ const DEFS: Record<View, PassSpec> = {
     discrete: {noun: 'marker', stage: 'confirm', list: 'confirm', markTodo: confirmMarkTodo, own: x => isMark(x) && veoChoice(x),
       openId: confirmOpenId, open: (x, play) => openMarker(x, play), clip: confirmClip,
       reaches: e => confirmList().some(m => markerEventFor(m)?.id === e.id),
+      // The halves first: every try's and set piece's side reads its half's attack.
+      first: x => isMark(x) && x.kind === 'period',
       fields: x => markerSpec(x as TrackMark),
       // A half's start or end: only its time to put right.
       choices: x => markerType(x as TrackMark) ? [] : [{id: 'setVideoTime', label: 'Set to video time', run: () => setVeoTime(x as TrackMark, videoNow())}]},
     bigTags: () => ['lineout', 'scrum', 'try', 'conversion'],
+    padFolded: true,
     keys: [
       bind('accept', {label: 'Accept and move to next (a set piece: as chosen)', group: 'The open marker', when: () => !placing() && !!confirmOpen() && veoPending(confirmOpen()!), run: () => confirmDecide(confirmOpen(), true)}),
       bind('reject', {label: 'Reject', group: 'The open marker', when: () => !placing() && !!confirmOpen(), run: () => confirmDecide(confirmOpen(), false)}),
       click('Click', 'On the video: where the set piece was', 'Where'),
       bind('reject', {label: 'Later: leave where it was for Details', group: 'Where', when: placing, run: skipPlace}),
     ],
-    add: confirmAdds,
+    add: halfAdds('confirm'),
     question: confirmQuestion},
 
   // `track` in code. ⇧← ⇧→ jump between Veo's events (D, then ⇧→, and there's the scrum).
@@ -1323,7 +1382,6 @@ const DEFS: Record<View, PassSpec> = {
     // A suggestion's ⇆ (Tagged so far). Nothing is asked over the video:
     // every letter is a tag.
     keys: NUDGE_BINDINGS,
-    add: tagAdds,
     pad: tagPad},
 
   // `review` in code: Review and Locate, on review.ts's own stepping and
@@ -1340,13 +1398,14 @@ const DEFS: Record<View, PassSpec> = {
   // `rucks` in code.
   rucks: {kind: 'discrete', n: '6', name: 'Timing', full: true, title: 'Pass 6 · ruck speed: '+keyFor('ballOut')+' when the ball comes out',
     discrete: {noun: 'tackle', stage: 'timing', list: 'rucks', own: timedOwn,
-      openId: () => state.measureId, open: openMeasured('rucks', selectRuck, timedOwn), clip: x => ruckClip(asEvent(x)), stepTodo: true},
+      openId: () => state.measureId, open: openMeasured('rucks', selectRuck, timedOwn), clip: x => ruckClip(asEvent(x)), stepTodo: true,
+      // The open tackle's ruck: in its box, not the tag pad (they add nothing).
+      choices: rucksChoices},
     bigTags: () => ['tackle'],
     keys: [
       bind('ballOut', {show: keyFor('ballOut')+'  ⇧'+keyFor('ballOut'), label: 'Ball out (⇧: the ruck formed, if later than the tackle)', group: 'Timing', run: e => say('ruck', timeRuck(e.shift))}),
       bind('noRuck', {label: 'No ruck', group: 'Timing', run: () => say('ruck', noRuck())}),
-    ],
-    add: rucksAdds},
+    ]},
 
   players: {kind: 'discrete', n: '7', name: 'Players', full: true, title: 'Pass 7 · who was involved',
     discrete: {noun: 'event', stage: 'players', list: 'players', own: playersOwn,
