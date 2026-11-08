@@ -120,6 +120,8 @@ export function PlayBar(){
   const jump = jumpOf(state.view);
   const todo = PASS_DEFS[state.view].kind === 'discrete' ? itemNav(state.view).left : null;
   const rate = v?.rate ?? 1;
+  // −5 / +5 grey out at the video's start / end (the host clamps them too).
+  const t = v ? videoNow() : 0, atStart = !v || t < 0.5, atEnd = !v || (v.duration > 0 && t > v.duration - 0.5);
   const jumpTip = jump ? jump[0]+' ('+keyFor('prevItem')+' '+keyFor('nextItem')+')' : '';
   return <div className="lt-vc">
     <div className="lt-play">
@@ -128,10 +130,10 @@ export function PlayBar(){
       {jump && <button data-usage="nextItem" className="lt-jump" onClick={() => jumpItem(state.view, 1)} title={jumpTip} aria-label="Next">›</button>}
       {todo !== null && <button data-usage="nextTodo" className="lt-jump lt-todo" disabled={!todo} onClick={() => nextToDo(state.view)}
         title={todo ? 'Next to do ('+todo+' left), round from the start if need be' : 'Nothing else to do'} aria-label="Next to do">››</button>}
-      <button data-usage="back5" onClick={() => command('skip', -5)} title={'Back 5 s ('+keyFor('back5')+')'}>−5</button>
+      <button data-usage="back5" disabled={atStart} onClick={() => command('skip', -5)} title={'Back 5 s ('+keyFor('back5')+')'}>−5</button>
       <button data-usage="playPause" className="lt-pp" onClick={() => command('togglePlay')} aria-label={playing ? 'Pause' : 'Play'}
         title={(playing ? 'Pause' : 'Play')+' ('+keyFor('playPause')+')'}>{playing ? <Pause/> : <Play/>}</button>
-      <button data-usage="on5" onClick={() => command('skip', 5)} title={'On 5 s ('+keyFor('on5')+')'}>+5</button>
+      <button data-usage="on5" disabled={atEnd} onClick={() => command('skip', 5)} title={'On 5 s ('+keyFor('on5')+')'}>+5</button>
       <button data-usage="toEnd" className="lt-end" onClick={() => bookend(state.view, 1)} title="On to a half's start, or as far as you've played this pass" aria-label="On to a start or how far you've got"><ToEnd/></button>
       <button data-usage="mute" className={'lt-mute'+(v?.muted ? ' active' : '')} onClick={() => command('toggleMute')} aria-label={v?.muted ? 'Unmute' : 'Mute'}
         title={v?.muted ? 'Unmute' : 'Mute'}>{v?.muted ? <Muted/> : <Sound/>}</button>

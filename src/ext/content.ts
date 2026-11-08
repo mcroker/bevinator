@@ -352,7 +352,12 @@ async function mount(slug: string){
   onCommand('pause', () => veoTime.pause!());
   onCommand('togglePlay', () => { const v = findVideo(); if(v){ if(v.paused) v.play().catch(() => {}); else v.pause(); } });
   onCommand('toggleMute', () => { const v = findVideo(); if(v) v.muted = !v.muted; });
-  onCommand('skip', (d: number) => { const v = findVideo(); if(v) v.currentTime = Math.max(0, v.currentTime + (Number(d) || 0)); });
+  // Kept within the video: past its end would end it (and Veo's player with it).
+  onCommand('skip', (d: number) => {
+    const v = findVideo(); if(!v) return;
+    const end = Number.isFinite(v.duration) ? v.duration : Infinity;
+    v.currentTime = Math.min(end, Math.max(0, v.currentTime + (Number(d) || 0)));
+  });
   onCommand('rate', (r: number) => { rate = Number(r) || 1; const v = findVideo(); if(v) v.playbackRate = rate; sendVideo(); });
   onCommand('nextVeoEvent', (d: number) => nextVeoEvent(Number(d) || 1));
   onCommand('togglePlace', () => videoPlace?.togglePlace());

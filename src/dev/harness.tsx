@@ -35,8 +35,8 @@ const control = follower && location.search.includes('control');
 const stats = follower && location.search.includes('stats');
 const fake = {t: 0, paused: true, rate: 1, muted: false, at: Date.now()};
 const now = () => fake.paused ? fake.t : fake.t + (Date.now() - fake.at) / 1000 * fake.rate;
-const set = (t: number) => { fake.t = Math.max(0, t); fake.at = Date.now(); };
 const DURATION = 5400;
+const set = (t: number) => { fake.t = Math.min(DURATION, Math.max(0, t)); fake.at = Date.now(); };
 // The halves as the Veo tab has them: H1's start as corrected in Confirm.
 const starts = () => [state.veoTimes['veo-half-600'] ?? 60, 2700];
 const send = () => postVideo({t: now(), at: Date.now(), paused: fake.paused, rate: fake.rate, muted: fake.muted, duration: DURATION,
