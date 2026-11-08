@@ -52,6 +52,28 @@ export function setView(next: View){
   changed();
 }
 
+/** Where a recording opens, once what it reads has loaded: Setup while
+    Setup isn't done; else Confirm, on its first marker still to confirm
+    (the halves first, as Next to do), while anything is left to confirm;
+    else Tag. The first marker's clip is cued, not played. */
+export function openingPass(setupDone: boolean){
+  if(!setupDone) return setView('setup');
+  const d = discreteOf('confirm');
+  if(d && passesShown().includes('confirm')){
+    const first = firstOnes(d, d.items().filter(d.todo))[0];
+    if(first || halvesMissing()){
+      setView('confirm');
+      if(first){
+        openItem('confirm', first, false);
+        const c = itemClip('confirm', first);
+        if(c) seekVideo(shifted(first.id, c).start);
+      }
+      return;
+    }
+  }
+  setView('tag');
+}
+
 /** The passes on show in this workflow, in order. */
 export const passesShown = (): View[] => PASS_ORDER.filter(v => state.workflow === 'full' || !PASS_DEFS[v].full);
 
@@ -480,6 +502,15 @@ const whyReason = (m: TrackMark) => stoppageGuess(m)?.why;
    playback reaches it again. On each time update, in the Veo tab. */
 let lastSeen = -1;
 export function watchWhistles(t: number){
+  // A scan ends, back to the speed from before, as soon as the score is no
+  // longer the last thing: it ran past an event or mark (anything but the
+  // conversion, the dead ball or clock round it), play is on again (the
+  // restart marked, a click on the ball), the final whistle; or off its pass.
+  if(state.scan && (!scanDef() || afterScore() === null)){
+    const rate = state.scan.rate;
+    endScan(false);
+    say('track', 'Scan stopped: something happened after the score. Back at '+rate+'×.');
+  }
   const prev = lastSeen;
   lastSeen = t;
   if(prev < 0 || t === prev) return;
@@ -496,6 +527,68 @@ export function watchWhistles(t: number){
     const m = marksIn('all').filter(x => veoPending(x) && passed(x.t)).pop();
     if(m && m.id !== state.confirmId){ state.confirmId = m.id; changed(); }
   }
+}
+
+/* ---- Scan for the restart (Trace) ----
+   After a score the restart kick is a minute or two off, so with the ball
+   dead ⏩ Restart (the video control, the pad) plays on fast to find it:
+   from a few seconds after the score, or after Veo's conversion when
+   there's one (still to come after a try), fast. Restart then means "seen
+   it": back a few seconds at the speed from before, to press Restart on
+   the kick itself and click who has the ball, and where. ⏩ again stops
+   the scan where it is. The numbers are the pass's `scanRestart`. */
+/** How a pass scans for the restart, from its `scanRestart` (PASS_DEFS). */
+const scanDef = () => PASS_DEFS[state.view].scanRestart;
+
+/* Only after a score and before whatever comes next: Veo's Try or
+   Conversion, or a scoring event (the catalogue's `scoring` section: a
+   try, a conversion, a goal kick, a drop goal) is the last thing at the
+   video's time. What goes on round a score without restarting play (the
+   ball dead, the clock, a dead-ball kick) doesn't count as next. Returns
+   that score's time. */
+const SCORE_MARK = /^(Try|Conversion)$/;
+function afterScore(): number | null {
+  const half = halfNow(), t = now() + 0.05;
+  if(contextAt(now(), half).ball !== 'dead') return null;
+  const items = [
+    ...marksIn(half).filter(m => m.t <= t && !(m.kind === 'kick' || m.kind === 'clock' || (m.kind === 'ball' && m.value === 'dead' && !m.label)))
+      .map(m => ({t: m.t, score: isExternal(m) && SCORE_MARK.test(m.label ?? '')})),
+    ...state.events.filter(e => e.half === half && e.videoTime != null && e.videoTime <= t)
+      .map(e => ({t: e.videoTime!, score: def(e.type).section === 'scoring'})),
+  ].sort((a, b) => a.t - b.t);
+  const last = items[items.length - 1];
+  return last?.score ? last.t : null;
+}
+export const canScan = () => !!state.scan || afterScore() !== null;
+
+export function scanRestart(){
+  if(state.scan){ endScan(false); say('track', 'Scan stopped'); return; }
+  const sc = scanDef();
+  if(!sc) return;
+  const half = halfNow(), t = now();
+  const score = afterScore();
+  if(score === null){ say('track', 'Scan for the restart is for after a score, before anything else happens.'); return; }
+  // Veo's conversion of this score, if it has one (this score itself, or still to come).
+  const conv = marksIn(half).find(m => isExternal(m) && m.label === 'Conversion' && m.t >= score && m.t - score < 240);
+  const from = (conv?.t ?? score) + sc.from;
+  state.scan = {rate: getVideo()?.rate ?? 1};
+  if(from > t) seekVideo(from);
+  command('rate', sc.rate);
+  playVideo();
+  say('track', 'Scanning for the restart at '+sc.rate+'×'+(conv ? ', from after the conversion' : '')+': press Restart when you see it.');
+  changed();
+}
+
+/** Back to the speed from before the scan; `back`: Restart seen, so a few
+    seconds back to see the kick. */
+export function endScan(back: boolean){
+  const s = state.scan;
+  if(!s) return;
+  state.scan = null;
+  command('rate', s.rate);
+  const sc = scanDef();
+  if(back && sc){ seekVideo(Math.max(0, now() - sc.back)); say('track', 'Back '+sc.back+' s at '+s.rate+'×: press Restart on the kick, then click who has the ball.'); }
+  changed();
 }
 
 /* What's being asked holds playback: only when the play filter would skip
@@ -663,7 +756,7 @@ export function trackBand(): Overlay {
   const c = contextAt(now(), halfNow());
   // Stopped: say so over the picture, no band.
   if(c.clock === 'off') return {words: [{text: 'CLOCK OFF'}]};
-  if(c.ball === 'dead') return {words: [{text: 'BALL DEAD'}]};
+  if(c.ball === 'dead') return {words: [{text: state.scan ? 'RESTART? · '+(getVideo()?.rate ?? 1)+'×' : 'BALL DEAD'}]};
   if(!c.zone) return null;
   const z = zoneDef(c.zone);
   if(!z) return null;
@@ -732,7 +825,7 @@ export type AddBtn = {
   /** The key, shown in the button's corner. */
   hint?: string; title?: string;
   /** Lit: what holds now (the ball dead, the clock stopped). */
-  on?: boolean; off?: boolean; tone?: Team;
+  on?: boolean; off?: boolean; tone?: Team | 'none';
   /** Greyed out: it means nothing just now (a restart with the ball live). */
   disabled?: boolean;
   /** Suggested, not chosen: dashed, as the box's chip. */
@@ -759,6 +852,10 @@ function halfEnd(msg: MsgKey){
    video is play on; Veo's lineouts and scrums restart it by themselves.
    The buttons stay put, greyed out when they mean nothing just now, so a
    tap at speed lands where it did last time. */
+/** Restart (R, the button, the pad): while scanning, "seen it" (endScan);
+    else the restart kick. */
+const restartKey = () => state.scan ? endScan(true) : track(markRestartKick)();
+
 function trackAdds(): AddBtn[] {
   const half = halfNow();
   const c = contextAt(now(), half);
@@ -770,8 +867,9 @@ function trackAdds(): AddBtn[] {
       title: 'Stops and starts the clock (the whistle)'},
     {id: 'kick', label: 'Kick', hint: keyFor('kick'), run: () => ptag(ptagFor('kick')),
       title: 'A kick: from hand while the ball is live (as in Tag); while it\'s dead, a penalty to touch or a shot at goal, which Tag plays.'},
-    {id: 'restart', label: 'Restart', hint: keyFor('restart'), disabled: !dead, run: track(markRestartKick),
-      title: 'The restart kick (after a conversion or penalty goal, a drop-out). Ball live; click whose after.'},
+    {id: 'restart', label: state.scan ? 'Restart seen' : 'Restart', on: !!state.scan, hint: keyFor('restart'), disabled: !dead, run: restartKey,
+      title: state.scan ? 'Seen the restart: back a few seconds at the speed from before, to press Restart on the kick'
+        : 'The restart kick (after a conversion or penalty goal, a drop-out). Ball live; click whose after.'},
     {id: 'advantage', label: 'Advantage', hint: keyFor('advantage'), disabled: dead, run: () => ptag(ptagFor('advantage')),
       title: 'The referee is playing advantage: to the side with the ball (as in Tag)'},
     halfButton(half, 'track'),
@@ -960,18 +1058,23 @@ function discretePad(view: View): PadKey[] {
     keyBtn(view, 'reject'), keyBtn(view, 'accept')];
 }
 
-/* Trace's pad: where the ball is and whose, the rest of Trace's buttons,
-   and the video's row under them.
+/* Trace's pad: where the ball is, and whose, as two groups of keys; the
+   rest of Trace's buttons, and the video's row under them.
    - Four location keys, laid out as the pitch is on the video (our end
      red, theirs blue, left to right the way we attack on screen just now:
      it swaps at half-time). One moves the ball there, still whoever's it
-     was; after a dead ball it's the restart, nobody's until the ball key.
-   - The turnover key: Turnover Blue→Red / Red→Blue, coloured for the
-     side it goes to; a press gives the ball to them where it is. With
-     nobody's ball, Ball → Blue gives it to us.
-   - Ball dead, Clock, Kick and Restart (the ball dead), Advantage (live).
+     was; after a dead ball it's the restart, nobody's. The ball dead
+     leaves the place lit (it hasn't moved).
+   - Three possession keys: Blue (us), Red (them), None (yellow, nobody's),
+     each giving the ball to that side where it is (the location now, else
+     the last pressed in the half). The ball dead clears them, so none is
+     lit: a press on the restart is the restart, with that side's ball.
+     With the ball dead None is Restart (R: the restart kick, nobody's).
+   - Ball dead; Clock; Advantage while live, Kick while dead (Scan for
+     the restart in its place after a score).
    A key that means nothing just now is blank, in its place. */
 const ZONE_WORD: Record<string, string> = {our22: 'Red 22', ourHalf: 'Red half', oppHalf: 'Blue half', opp22: 'Blue 22'};
+const POSS_WORD = {us: 'Blue', opp: 'Red'};
 function tracePad(): PadKey[] {
   const half = halfNow(), c = contextAt(now(), half), dead = c.ball === 'dead';
   const h1 = state.camera.attack;
@@ -980,20 +1083,27 @@ function tracePad(): PadKey[] {
   const order = h1 && attacksLeft(h1 === 'left', half) ? [...ends].reverse() : ends;
   const mark = (z: ZoneKey, poss?: 'us' | 'opp') => { const said = markZoneKey(z, poss); if(said) say('track', said); };
   const poss = dead ? undefined : c.poss;
-  const zones: AddBtn[] = order.map(z => ({id: 'zone-'+z, label: ZONE_WORD[z], tone: z.startsWith('our') ? 'opp' : 'us',
-    on: !dead && c.zone === z, title: zoneName(z)+(poss ? ', still '+(poss === 'us' ? 'our' : 'their')+' ball' : ''), run: () => mark(z, poss)}));
-  const to = poss === 'us' ? 'opp' : 'us';
-  // Named and coloured for where the ball goes (blue us, red them).
   // Where: the ball's zone now, else the last one clicked in this half
-  // (a restart Veo marked, with no location given since). With none yet
-  // it stays in its place, greyed.
+  // (the ball dead, or a restart Veo marked with no location given since).
+  // A dead ball keeps its place lit: only whose ball is cleared. With none
+  // yet the possession keys stay in their place, greyed.
   const at = c.zone ?? marksIn(half).filter(m => m.kind === 'zone' && m.t <= now()).pop()?.value as ZoneKey | undefined;
-  const ball: PadKey = {id: 'possSwap', label: poss === 'us' ? 'Turnover Blue→Red' : poss === 'opp' ? 'Turnover Red→Blue' : 'Ball → Blue', tone: to,
-    disabled: !at, title: !at ? 'Press a location first' : (poss ? 'Turnover: ' : 'Nobody\'s ball: ')+'give it to '+(to === 'us' ? 'us' : 'them')+' here',
-    run: () => { if(at) mark(at, to); }};
+  const zones: AddBtn[] = order.map(z => ({id: 'zone-'+z, label: ZONE_WORD[z], tone: z.startsWith('our') ? 'opp' : 'us',
+    on: at === z, title: zoneName(z)+(poss ? ', still '+(poss === 'us' ? 'our' : 'their')+' ball' : dead ? ', the restart' : ''), run: () => mark(z, poss)}));
+  const side = (p: 'us' | 'opp'): AddBtn => ({id: 'poss-'+p, label: POSS_WORD[p], tone: p, usage: 'poss-'+p,
+    on: !dead && c.poss === p, disabled: !at,
+    title: !at ? 'Press a location first' : (dead ? 'The restart: ' : '')+(p === 'us' ? 'our' : 'their')+' ball here',
+    run: () => { if(at) mark(at, p); }});
   const add = (id: string, show = true) => { const b = trackAdds().find(x => x.id === id); return show && b ? {...b, disabled: false} : null; };
+  const restart = add('restart');
+  const none: PadKey = dead ? restart && {...restart, tone: 'none'}
+    : {id: 'poss-none', label: 'None', tone: 'none', on: c.ball === 'live' && !!c.zone && !c.poss, disabled: !at,
+      title: !at ? 'Press a location first' : 'Nobody\'s ball here (a loose ball)', run: () => { if(at) mark(at); }};
+  // After a score, the dead spell's key is Scan rather than Kick.
+  const scan: PadKey = {id: 'scan', label: state.scan ? 'Scanning '+(scanDef()?.rate ?? '')+'×' : 'Scan for restart', on: !!state.scan, run: scanRestart,
+    title: state.scan ? 'Stop scanning, back to the speed from before' : 'Play on fast to find the restart (past the conversion after a try)'};
   return [...zones, add('dead'),
-    ball, add('clock'), add('kick', dead), add('restart', dead), add('advantage', !dead)];
+    side('us'), side('opp'), none, add('clock'), !dead ? add('advantage') : canScan() ? scan : add('kick')];
 }
 
 /** All fifteen, row by row: the pass's own, and the video's under them
@@ -1184,6 +1294,11 @@ export interface PassDef {
   /** It marks the ball dead and live (Trace): a tag with a `whistle`
       (P, F, E, l) stops play there while the ball is live. */
   whistles?: boolean;
+  /** ⏩ Restart in its video control and pad: scan a dead spell fast for
+      the restart (scanRestart): from `from` seconds after the score (or
+      Veo's conversion of it) at `rate`×; Restart while scanning goes `back`
+      seconds at the speed from before. */
+  scanRestart?: {rate: number; from: number; back: number};
   /** On the video: Locate's prompt, and clicks (taken
       only while `clicksWhen`, else the click is Veo's own). A discrete
       pass shows nothing over the video: everything is in its box. */
@@ -1377,7 +1492,7 @@ const DEFS: Record<View, PassSpec> = {
       ...NUDGE_BINDINGS,
       bind('dead', {label: 'Ball dead (on a dead ball: restart where it was)', group: 'Trace', run: track(markDead)}),
       bind('clock', {label: 'Clock stopped / running (whistle)', group: 'Trace', run: track(toggleMatchClock)}),
-      bind('restart', {label: 'Restart kick: ball live, nobody\'s', group: 'Trace', run: track(markRestartKick)}),
+      bind('restart', {label: 'Restart kick: ball live, nobody\'s (scanning: seen it, back at the speed from before)', group: 'Trace', run: restartKey}),
       click('Click', 'The ball: position, our ball', 'Trace'),
       click('⇧ Click', 'Their ball', 'Trace'),
       click('Ctrl Click', 'Nobody\'s ball', 'Trace'),
@@ -1385,6 +1500,7 @@ const DEFS: Record<View, PassSpec> = {
     add: trackAdds,
     pad: tracePad,
     whistles: true,
+    scanRestart: {rate: 10, from: 10, back: 6},
     // A click on the ball is counted as the pad's zone key for the same thing.
     video: {clicks: (p, side) => { use('mouse', 'zone-'+zoneAt(p.y)); return markZone(p, side ?? undefined); }}},
 

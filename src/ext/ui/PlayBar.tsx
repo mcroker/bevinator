@@ -17,7 +17,7 @@ import { getVideo, halvesKnown, videoNow } from '../../session/video';
 import { clockLabel } from '../../clock';
 import { useStore, useVideo } from '../../ui/hooks';
 import { keyFor } from '../../keys';
-import { PASS_DEFS, halfNow, itemNav, jumpItem, jumpOf, nextToDo, passName, pickHalf } from '../passes';
+import { PASS_DEFS, canScan, halfNow, itemNav, jumpItem, jumpOf, nextToDo, passName, pickHalf, scanRestart } from '../passes';
 import { PLAY_FILTERS, filterSpans, passProgress, playFilter, setPlayFilter, spanLength } from '../play';
 import { contextAt, gameSpans, zoneName } from '../../track';
 import { mountWindow } from './Panel';
@@ -139,6 +139,9 @@ export function PlayBar(){
         title={v?.muted ? 'Unmute' : 'Mute'}>{v?.muted ? <Muted/> : <Sound/>}</button>
       <button data-usage="rate" className={'lt-rate'+(rate !== 1 ? ' active' : '')} onClick={() => command('rate', RATES[(RATES.indexOf(rate) + 1) % RATES.length])}
         title={'Speed: '+RATES.map(r => r+'×').join(' · ')+' (click for the next)'}>{rate}×</button>
+      {PASS_DEFS[state.view].scanRestart && canScan() && <button data-usage="scan" className={'lt-scan'+(state.scan ? ' active' : '')} onClick={scanRestart}
+        title={state.scan ? 'Scanning for the restart: click to stop, back to the speed from before (Restart: seen it, back a few seconds)'
+          : 'After a score: play on fast to find the restart (past Veo\'s conversion after a try)'}>⏩ Restart</button>}
     </div>
   </div>;
 }

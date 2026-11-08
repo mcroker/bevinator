@@ -172,6 +172,7 @@
 .lt-add .tagbtn.on .kb{ color: var(--ink); }
 .lt-add .tagbtn.us{ border-color: #2F80ED; }
 .lt-add .tagbtn.opp{ border-color: var(--negative); }
+.lt-add .tagbtn.none{ border-color: #F5D000; }
 /* Tag's set pieces and scores: Veo and Track usually have them already. */
 .lt-add-minor{ display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .lt-add-minor .tagbtn{ padding: 4px 2px; font-size: 11px; min-height: 0; color: var(--muted); }
@@ -213,6 +214,9 @@
 .lt-vc .lt-play .lt-pp{ flex-grow: 1.4; }
 .lt-vc .lt-play .lt-jump{ padding: 3px 6px; font-size: 15px; }
 .lt-vc .lt-play .lt-rate{ margin-left: 0; }
+/* ⏩ Restart (Trace, after a score): wider for its word, amber while scanning. */
+.lt-vc .lt-play .lt-scan{ flex-grow: 2.2; white-space: nowrap; }
+.lt-play .lt-scan.active{ background: var(--amber); color: var(--ink); border-color: var(--amber); }
 /* The match bar (PlayBar.tsx NowBar), under the stepper on every pass:
    time, half and whose ball over the video control. */
 .lt-nowbar{ position: relative; padding: 8px 10px 2px; margin-bottom: 10px; }

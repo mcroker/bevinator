@@ -14,7 +14,7 @@ import { use } from '../usage';
 
 /* The panel's colours (styles.css, ext.css .lt-add). */
 const INK = '#0F131A', BUTTON = '#1C2230', LINE = '#2D333F', AMBER = '#F5A623', TEXT = '#E6E8EC', MUTED = '#9AA3B2';
-const TONE = {us: '#2F80ED', opp: '#E8452C'};
+const TONE = {us: '#2F80ED', opp: '#E8452C', none: '#F5D000'};
 const COLS = 5, SIZE = 144, FONT = 'Helvetica, Arial, sans-serif';
 
 /** The label in lines of about nine letters, at most three. */

@@ -91,6 +91,9 @@ function initialState(){ return {
   armed: [] as string[],                 // Veo's markers playback has run past since the last seek
   pausedForAsk: false,
   heldJump: null as number | null,
+  // Scanning for the restart (Trace's ⏩ Restart): fast through the dead
+  // spell, and the speed to go back to (ext/passes.ts scanRestart).
+  scan: null as {rate: number} | null,
   nudge: null as Nudge | null,
   // What each pass plays (play-filter.ts): all, game time, live time or its queue.
   play: {} as Partial<Record<View, PlayFilter>>,

@@ -90,10 +90,16 @@ export function setPieceGuess(e: TagEvent): {team?: 'us' | 'opp'; winner?: 'us' 
   if(t === null) return {};
   const dead = deadMarkAt(e.half, t) ?? marksIn(e.half).filter(m => m.t <= t + NEAR && isDead(m)).pop() ?? null;
   const team = dead ? restartingTeam(dead, e.type === 'scrum' ? 'scrum' : 'lineout') : undefined;
-  const winner = nextPosition(e.half, t)?.poss;
+  const next = nextPosition(e.half, t)?.poss;
+  // With nothing to say otherwise, the side putting in wins it: the throw
+  // or feed as chosen, else as guessed.
+  const chosen = e.attrs?.[putInKey(e.type) ?? ''] as 'us' | 'opp' | undefined;
+  const putIn = chosen === 'us' || chosen === 'opp' ? chosen : team?.value;
+  const winner = next ?? putIn;
   const side = (s: 'us' | 'opp') => s === 'us' ? 'ours' : 'theirs';
-  const why = [team && def(e.type).attrs.find(a => a.key === putInKey(e.type))?.name+' '+side(team.value)+', '+team.why,
-    winner && 'won by '+(winner === 'us' ? 'us' : 'them')+', with the ball next'].filter(Boolean).join(' · ');
+  const by = (s: 'us' | 'opp') => s === 'us' ? 'us' : 'them';
+  const why = [team && !chosen && def(e.type).attrs.find(a => a.key === putInKey(e.type))?.name+' '+side(team.value)+', '+team.why,
+    winner && 'won by '+by(winner)+(next ? ', with the ball next' : ', who put it in')].filter(Boolean).join(' · ');
   return {team: team?.value, winner, ...(why ? {why} : {})};
 }
 
@@ -234,7 +240,8 @@ function veoEvents(out: Made[]){
         const lo = m.id.startsWith('veo-lo-'), type: EventType = lo ? 'lineout' : 'scrum';
         if(taggedNear([type], half, m.t - 8, m.t + 8)) continue;
         const e = made('auto-'+(lo ? 'lo' : 'sc')+'-'+at, type, m, {from: m.id});
-        const g = setPieceGuess(e);
+        // The throw or feed as already chosen on it, for the winner's guess.
+        const g = setPieceGuess({...e, attrs: state.events.find(x => x.id === e.id)?.attrs});
         if(g.winner) e.auto.outcome = winnerOutcome(type, g.winner);
         if(g.team) e.auto.attrs = {[putInKey(type)!]: g.team};
         out.push(e);
@@ -284,7 +291,7 @@ const REAL: RealRule[] = [
 ];
 
 const FILL: FillRule[] = [
-  {id: 'setPiece', why: 'the throw or feed from the whistle, won by whoever had the ball next',
+  {id: 'setPiece', why: 'the throw or feed from the whistle, won by whoever had the ball next, else whoever put it in',
     applies: e => isSetPiece(e.type) && !e.outcome, guess: setPiece},
   {id: 'kick', why: 'where the ball was next, and whose',
     applies: e => e.type === 'kick' && !e.outcome && e.attrs?.by !== 'opp', guess: kick},
