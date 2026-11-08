@@ -12,6 +12,7 @@ import { optionName } from './catalogue';
 import { fmtClock } from './clock';
 import { ZONES } from './track';
 import type { Stats } from './types';
+import type { BarTone } from './sports';
 
 export interface StatRow {
   key: string;
@@ -26,11 +27,8 @@ export interface StatRow {
 }
 
 /** Ours blue, theirs red; the lighter ones the halves outside the 22s. */
-export type BarTone = 'us' | 'us-light' | 'opp-light' | 'opp';
+export type { BarTone };
 export interface BarPart { pct: number; tone: BarTone; label: string; }
-
-/* Where the ball was, our attack first: blue in their 22 through red in ours. */
-const ZONE_TONES: Record<string, BarTone> = {opp22: 'us', oppHalf: 'us-light', ourHalf: 'opp-light', our22: 'opp'};
 
 export interface StatSection { title: string; note?: string; rows: StatRow[]; }
 
@@ -51,7 +49,7 @@ export const STAT_SECTIONS: StatSection[] = [
     // Where the ball was, whoever had it: each zone's share of ball-in-play time.
     {key: 'territory', label: 'Territory (their half)', value: s => pc(s.flow.territoryPct),
       sub: s => s.flow.territoryPct !== null ? ZONES.map(z => z.name+' '+pc(s.flow.zones[z.key].pct)).join(' · ') : flowHint,
-      bar: s => s.flow.territoryPct !== null ? ZONES.map(z => ({pct: s.flow.zones[z.key].pct ?? 0, tone: ZONE_TONES[z.key], label: z.name})) : null},
+      bar: s => s.flow.territoryPct !== null ? ZONES.map(z => ({pct: s.flow.zones[z.key].pct ?? 0, tone: z.tone, label: z.name})) : null},
     {key: 'inPlay', label: 'Ball in Play', value: s => s.flow.tracked && s.flow.total ? fmtClock(s.flow.live) : '—',
       sub: s => s.flow.tracked && s.flow.total ? s.flow.livePct+'% of '+fmtClock(s.flow.total)+' tracked' : flowHint},
     {key: 'entriesTracked', label: '22m Entries (tracked)', value: s => s.flow.tracked ? s.flow.entries+' / '+s.flow.oppEntries : '—', sub: () => 'ours / theirs, from the ball\'s position'},

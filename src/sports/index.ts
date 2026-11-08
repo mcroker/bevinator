@@ -4,7 +4,7 @@
 
 import { rugby } from './rugby';
 
-export type { Sport } from './types';
+export type { BarTone, Sport, ZoneDef } from './types';
 export type { RugbyType } from './rugby/catalogue';
 export type { RugbyStoppage } from './rugby/deadReasons';
 

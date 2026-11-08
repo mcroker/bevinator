@@ -20,7 +20,7 @@ import { pushDismissed, pushVeoTimes } from '../sync/sync';
 import { undoGroup } from '../undo';
 import {
   STOPPAGES, advantageInPlay, contextAt, halfOver, isExternal, isSetPieceRestart, markDead, markDeadKick, markLabel, markPeriod, markRestartKick,
-  markStoppage, markZone, markZoneKey, marksIn, moveEvent, moveMark, offenceTime, restartOf, setMarkPoss, setPieceEventFor, setStoppageReason, stoppageOf, toggleMatchClock, whistleEvent, whistleOf, ZONES, attacksLeft, zoneAt, zoneName,
+  markStoppage, markZone, markZoneKey, marksIn, moveEvent, moveMark, offenceTime, restartOf, setMarkPoss, setPieceEventFor, setStoppageReason, stoppageOf, toggleMatchClock, whistleEvent, whistleOf, ZONES, attacksLeft, zoneAt, zoneDef, zoneName,
 } from '../track';
 import { currentStep, isClickStep, measureClick, noRuck, pendingStep, replace, ruckClip, ruckList, selectRuck, timeRuck } from '../measure';
 import { addPlayer, nextPlayerEvent, playerClip, selectPlayerEvent } from '../players';
@@ -657,7 +657,6 @@ export const detailsClick = (p: {x: number; y: number}): string | null => { use(
 /* Track's band on the video: the ball's zone (try line to 22, 22 to
    halfway, …), coloured by what holds: clock stopped yellow, then ball
    dead grey, else blue for our ball and red for theirs. */
-const BANDS: Record<string, [number, number]> = {opp22: [100, 320], oppHalf: [320, 600], ourHalf: [600, 880], our22: [880, 1100]};
 export type Overlay = {y0?: number; y1?: number; colour?: string; words?: {text: string; tone?: Team}[]} | null;
 
 export function trackBand(): Overlay {
@@ -666,7 +665,9 @@ export function trackBand(): Overlay {
   if(c.clock === 'off') return {words: [{text: 'CLOCK OFF'}]};
   if(c.ball === 'dead') return {words: [{text: 'BALL DEAD'}]};
   if(!c.zone) return null;
-  const [y0, y1] = BANDS[c.zone];
+  const z = zoneDef(c.zone);
+  if(!z) return null;
+  const y0 = z.from, y1 = z.to;
   // Live with nobody's ball (a Ctrl-click, or a set piece before the
   // click says whose): yellow.
   const colour = c.poss === 'opp' ? '#E8452C' : c.poss === 'us' ? '#2F80ED' : '#F5D000';

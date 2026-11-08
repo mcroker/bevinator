@@ -68,7 +68,8 @@ function flowStats(half: Half){
     possPct: pct(poss.us, poss.us + poss.opp),
     oppPossPct: pct(poss.opp, poss.us + poss.opp),
     zones, zoneUnknownSecs: zoneUnknown,
-    territoryPct: pct(zone.opp22.us + zone.opp22.opp + zone.opp22.none + zone.oppHalf.us + zone.oppHalf.opp + zone.oppHalf.none, placed),
+    // Time in the zones that count as territory (rugby: their half), whoever had the ball.
+    territoryPct: pct(ZONES.filter(z => z.territory).reduce((n, z) => n + zone[z.key].us + zone[z.key].opp + zone[z.key].none, 0), placed),
     clockOff,
     entries: ent.filter(x => x.side === 'us').length,
     oppEntries: ent.filter(x => x.side === 'opp').length,

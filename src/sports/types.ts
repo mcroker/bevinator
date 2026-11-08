@@ -4,6 +4,26 @@
    (sports/index.ts). One module per sport (sports/rugby/, …). */
 
 import type { DeadReason, Def, Section } from '../catalogue';
+import type { ZoneKey } from '../types';
+
+/** How a share is coloured in a bar (statRows.ts): ours, theirs, lighter. */
+export type BarTone = 'us' | 'us-light' | 'opp-light' | 'opp';
+
+/** A stretch of the pitch Trace's position is given in, in order from the
+    end we attack (map units, our attack up). */
+export interface ZoneDef {
+  key: ZoneKey;
+  name: string;
+  /** Its stretch of the pitch: the band drawn over the video. A click
+      belongs to the first zone it's short of `to` (the last takes the rest). */
+  from: number; to: number;
+  /** Its colour in the territory bar. */
+  tone: BarTone;
+  /** Counts as territory (the opposition's half). */
+  territory?: true;
+  /** Getting the ball into it is an entry for this side (rugby's 22s). */
+  entry?: 'us' | 'opp';
+}
 
 export interface Sport<T extends string = string, S extends string = string> {
   key: string;
@@ -19,4 +39,6 @@ export interface Sport<T extends string = string, S extends string = string> {
   /** Why the ball goes dead, and how play restarts after each by the laws,
       most likely first (Check, infer.ts deadReasons). */
   deadReasons: Record<S, DeadReason>;
+  /** Trace's zones along the pitch, from the end we attack. */
+  zones: ZoneDef[];
 }
