@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { startApp } from './app';
+import { webListDefaults } from './listFilter';
 import { joinSharing } from './sync/sync';
 import { validId } from './ids';
 import { state } from './state';
@@ -12,6 +13,9 @@ import { StatsWindow } from './ui/StatsWindow';
 import { SignInGate } from './ui/SignIn';
 import { Home, setOpening } from './ui/Matches';
 import { currentAccount, subscribeAccount, watchAccount } from './sync/account';
+
+// No Confirm or Check here: Review shows every engine's suggestions to start with.
+webListDefaults();
 
 /* A shared match lives in the address as #m=<code>, so reloading the page
    (or opening a link someone sent) follows it again. */

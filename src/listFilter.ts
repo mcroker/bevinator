@@ -101,6 +101,9 @@ export interface ListSpec {
   faint?: TypeRule;
   /** Whose suggestions it shows (the rest of its events show by their type, however made). */
   engines?: readonly EngineId[];
+  /** The same on the web build, where there's no Confirm or Check: its
+      Review is the only place a suggestion is taken. */
+  webEngines?: readonly EngineId[];
 }
 const picks = (r: TypeRule, k: string) => isEventType(k) && (
   !!r.flags?.some(f => !!def(k)[f]) || (!!r.asks && asks(k, r.asks).length > 0)
@@ -108,12 +111,15 @@ const picks = (r: TypeRule, k: string) => isEventType(k) && (
 
 let SPECS: Partial<Record<ListId, ListSpec>> = {};
 export function setListDefaults(d: Partial<Record<ListId, ListSpec>>){ SPECS = d; }
+/** The web build (main.tsx) takes each list's `webEngines` where it has them. */
+let web = false;
+export function webListDefaults(){ web = true; }
 
 /** The tab's default for a key: shown, hidden, or shown faint. */
 function byDefault(list: ListId, k: string): boolean | 'faint' {
   const s = SPECS[list];
   if(!s || k === REJECTED) return false;
-  if(isEngineKey(k)) return !!s.engines?.includes(k.slice(3) as EngineId);
+  if(isEngineKey(k)) return !!((web && s.webEngines) || s.engines)?.includes(k.slice(3) as EngineId);
   if(!isEventType(k)) return Array.isArray(s.marks) ? s.marks.includes(k as MarkKey) : !(s.marks as {except: readonly MarkKey[]}).except.includes(k as MarkKey);
   if(s.types !== 'all' && !picks(s.types, k)) return false;
   return s.faint && picks(s.faint, k) ? 'faint' : true;

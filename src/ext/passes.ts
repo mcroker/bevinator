@@ -21,7 +21,7 @@ import { pushDismissed, pushVeoTimes } from '../sync/sync';
 import { undoGroup } from '../undo';
 import {
   STOPPAGES, advantageInPlay, contextAt, halfOver, isOwnMark, markDead, markDeadKick, markLabel, markPeriod, markRestartKick,
-  markStoppage, markZone, markZoneKey, marksIn, moveEvent, moveMark, offenceTime, restartOf, setMarkPoss, setStoppageReason, stoppageOf, toggleMatchClock, whistleEvent, whistleOf, ZONES, attacksLeft, zoneAt, zoneName,
+  awaitingPlace, markStoppage, markZone, markZoneKey, marksIn, moveEvent, moveMark, offenceTime, restartOf, setMarkPoss, setStoppageReason, stoppageOf, toggleMatchClock, whistleEvent, whistleOf, ZONES, attacksLeft, zoneAt, zoneName,
 } from '../track';
 import { currentStep, isClickStep, measureClick, noRuck, pendingStep, replace, ruckClip, ruckList, selectRuck, timeRuck } from '../measure';
 import { addPlayer, nextPlayerEvent, playerClip, selectPlayerEvent } from '../players';
@@ -678,16 +678,18 @@ export const detailsClick = (p: {x: number; y: number}): string | null => { use(
 /* ---- Track on the video ---- */
 
 /* Track's band on the video: the ball's zone (try line to 22, 22 to
-   halfway, …), coloured by what holds: clock stopped yellow, then ball
-   dead grey, else blue for our ball and red for theirs. */
+   halfway, …), coloured by what holds: blue for our ball, red for theirs,
+   yellow live with nobody's; with the ball dead or the clock stopped,
+   white under BALL DEAD / CLOCK OFF, so where it stopped still shows. */
 const BANDS: Record<string, [number, number]> = {opp22: [100, 320], oppHalf: [320, 600], ourHalf: [600, 880], our22: [880, 1100]};
 export type Overlay = {y0?: number; y1?: number; colour?: string; words?: {text: string; tone?: Team}[]} | null;
 
 export function trackBand(): Overlay {
   const c = contextAt(now(), halfNow());
-  // Stopped: say so over the picture, no band.
-  if(c.clock === 'off') return {words: [{text: 'CLOCK OFF'}]};
-  if(c.ball === 'dead') return {words: [{text: state.scan ? 'RESTART? · '+(getVideo()?.rate ?? 1)+'×' : 'BALL DEAD'}]};
+  const at = c.zone ? {y0: BANDS[c.zone][0], y1: BANDS[c.zone][1]} : {};
+  // Stopped: say so over the picture, over a white band where it stopped.
+  if(c.clock === 'off') return {...at, colour: '#FFFFFF', words: [{text: 'CLOCK OFF'}]};
+  if(c.ball === 'dead') return {...at, colour: '#FFFFFF', words: [{text: state.scan ? 'RESTART? · '+(getVideo()?.rate ?? 1)+'×' : 'BALL DEAD'}]};
   if(!c.zone) return null;
   const [y0, y1] = BANDS[c.zone];
   // Live with nobody's ball (a Ctrl-click, or a set piece before the
@@ -991,48 +993,81 @@ function discretePad(view: View): PadKey[] {
    rest of Trace's buttons, and the video's row under them.
    - Four location keys, laid out as the pitch is on the video (our end
      red, theirs blue, left to right the way we attack on screen just now:
-     it swaps at half-time). One moves the ball there, still whoever's it
-     was; after a dead ball it's the restart, nobody's. The ball dead
-     leaves the place lit (it hasn't moved).
+     it swaps at half-time). In play one moves the ball there, still
+     whoever's it was.
    - Three possession keys: Blue (us), Red (them), None (yellow, nobody's),
-     each giving the ball to that side where it is (the location now, else
-     the last pressed in the half). The ball dead clears them, so none is
-     lit: a press on the restart is the restart, with that side's ball.
-     With the ball dead None is Restart (R: the restart kick, nobody's).
+     each giving the ball to that side where it is.
+   - After a dead ball or a restart (a restart kick, a set piece, a half's
+     kick-off) nothing is lit, not even None, until a position is given
+     (`awaitingPlace`): both are to say. The first key pressed, of either
+     group, is held (`state.tracePick`, lit) and the video pauses for the
+     other; that one records the position and plays on if it was playing.
+     A seek drops what's held. With the ball dead and nothing held, None is
+     Restart (R: the restart kick, nobody's).
    - Ball dead; Clock; Advantage while live, Kick while dead (Scan for
      the restart in its place after a score).
    A key that means nothing just now is blank, in its place. */
 const ZONE_WORD: Record<string, string> = {our22: 'Red 22', ourHalf: 'Red half', oppHalf: 'Blue half', opp22: 'Blue 22'};
 const POSS_WORD = {us: 'Blue', opp: 'Red'};
+type Pick = NonNullable<typeof state.tracePick>;
 function tracePad(): PadKey[] {
-  const half = halfNow(), c = contextAt(now(), half), dead = c.ball === 'dead';
+  const half = halfNow(), t = now(), c = contextAt(t, half), dead = c.ball === 'dead';
   const h1 = state.camera.attack;
   // Left to right on screen: our end first when we attack right.
   const ends = ZONES.map(z => z.key).reverse();
   const order = h1 && attacksLeft(h1 === 'left', half) ? [...ends].reverse() : ends;
   const mark = (z: ZoneKey, poss?: 'us' | 'opp') => { const said = markZoneKey(z, poss); if(said) say('track', said); };
-  const poss = dead ? undefined : c.poss;
-  // Where: the ball's zone now, else the last one clicked in this half
-  // (the ball dead, or a restart Veo marked with no location given since).
-  // A dead ball keeps its place lit: only whose ball is cleared. With none
-  // yet the possession keys stay in their place, greyed.
-  const at = c.zone ?? marksIn(half).filter(m => m.kind === 'zone' && m.t <= now()).pop()?.value as ZoneKey | undefined;
+  const fresh = awaitingPlace(t, half);
+  const pick = fresh && state.tracePick && Math.abs(state.tracePick.t - t) < 1 ? state.tracePick : null;
+  // Half of a fresh position: held until the other half comes.
+  const choose = (p: Partial<Pick>) => {
+    const v = getVideo();
+    const next: Pick = {...(pick ?? {t, resume: !!v && !v.paused}), ...p};
+    if(next.zone && next.poss){
+      state.tracePick = null;
+      mark(next.zone, next.poss === 'none' ? undefined : next.poss);
+      if(next.resume) playVideo();
+    } else {
+      state.tracePick = next;
+      pauseVideo();
+    }
+    changed();
+  };
+  const word = (p: 'us' | 'opp') => p === 'us' ? 'our' : 'their';
+  if(fresh){
+    const then = (what: string) => pick ? '' : ' (then '+what+')';
+    const zones: AddBtn[] = order.map(z => ({id: 'zone-'+z, label: ZONE_WORD[z], tone: z.startsWith('our') ? 'opp' : 'us',
+      on: pick?.zone === z, title: zoneName(z)+then('whose ball'), run: () => choose({zone: z})}));
+    const side = (p: 'us' | 'opp'): AddBtn => ({id: 'poss-'+p, label: POSS_WORD[p], tone: p, usage: 'poss-'+p,
+      on: pick?.poss === p, title: word(p)+' ball'+then('where'), run: () => choose({poss: p})});
+    const restart = add('restart');
+    const none: PadKey = dead && !pick ? restart && {...restart, tone: 'none'}
+      : {id: 'poss-none', label: 'None', tone: 'none', on: pick?.poss === 'none', title: 'Nobody\'s ball (a loose ball)'+then('where'), run: () => choose({poss: 'none'})};
+    return [...zones, add('dead'), side('us'), side('opp'), none, add('clock'), lastKey(dead)];
+  }
+  // In play: the ball's zone now, and whose it is.
+  const at = c.zone;
+  const poss = c.poss;
   const zones: AddBtn[] = order.map(z => ({id: 'zone-'+z, label: ZONE_WORD[z], tone: z.startsWith('our') ? 'opp' : 'us',
-    on: at === z, title: zoneName(z)+(poss ? ', still '+(poss === 'us' ? 'our' : 'their')+' ball' : dead ? ', the restart' : ''), run: () => mark(z, poss)}));
+    on: at === z, title: zoneName(z)+(poss ? ', still '+word(poss)+' ball' : ''), run: () => mark(z, poss)}));
   const side = (p: 'us' | 'opp'): AddBtn => ({id: 'poss-'+p, label: POSS_WORD[p], tone: p, usage: 'poss-'+p,
-    on: !dead && c.poss === p, disabled: !at,
-    title: !at ? 'Press a location first' : (dead ? 'The restart: ' : '')+(p === 'us' ? 'our' : 'their')+' ball here',
+    on: poss === p, disabled: !at, title: !at ? 'Press a location first' : word(p)+' ball here',
     run: () => { if(at) mark(at, p); }});
-  const add = (id: string, show = true) => { const b = trackAdds().find(x => x.id === id); return show && b ? {...b, disabled: false} : null; };
-  const restart = add('restart');
-  const none: PadKey = dead ? restart && {...restart, tone: 'none'}
-    : {id: 'poss-none', label: 'None', tone: 'none', on: c.ball === 'live' && !!c.zone && !c.poss, disabled: !at,
-      title: !at ? 'Press a location first' : 'Nobody\'s ball here (a loose ball)', run: () => { if(at) mark(at); }};
-  // After a score, the dead spell's key is Scan rather than Kick.
-  const scan: PadKey = {id: 'scan', label: state.scan ? 'Scanning '+(scanDef()?.rate ?? '')+'×' : 'Scan for restart', on: !!state.scan, run: scanRestart,
+  const none: PadKey = {id: 'poss-none', label: 'None', tone: 'none', on: !!at && !poss, disabled: !at,
+    title: !at ? 'Press a location first' : 'Nobody\'s ball here (a loose ball)', run: () => { if(at) mark(at); }};
+  return [...zones, add('dead'), side('us'), side('opp'), none, add('clock'), lastKey(dead)];
+}
+/** One of Trace's own buttons, always pressable on the pad. */
+function add(id: string): AddBtn | null {
+  const b = trackAdds().find(x => x.id === id);
+  return b ? {...b, disabled: false} : null;
+}
+/** The last key: Advantage while live, Kick while dead, Scan after a score. */
+function lastKey(dead: boolean): PadKey {
+  if(!dead) return add('advantage');
+  if(!canScan()) return add('kick');
+  return {id: 'scan', label: state.scan ? 'Scanning '+(scanDef()?.rate ?? '')+'×' : 'Scan for restart', on: !!state.scan, run: scanRestart,
     title: state.scan ? 'Stop scanning, back to the speed from before' : 'Play on fast to find the restart (past the conversion after a try)'};
-  return [...zones, add('dead'),
-    side('us'), side('opp'), none, add('clock'), !dead ? add('advantage') : canScan() ? scan : add('kick')];
 }
 
 /** All fifteen, row by row: the pass's own, and the video's under them
@@ -1484,7 +1519,7 @@ const DEFS: Record<View, PassSpec> = {
   review: {kind: 'discrete', n: '5', name: 'Details', title: 'Pass 5 · what still needs an outcome, a detail or a place on the pitch', wholeMatch: true,
     // Every event and Trace's frame round them, not each position (nor
     // Veo's own markers, which its events stand for).
-    listKeys: {marks: {except: ['veo:half', 'position', 'clock']}, types: 'all'},
+    listKeys: {marks: {except: ['veo:half', 'position', 'clock']}, types: 'all', webEngines: ['veo', 'rugby']},
     discrete: {noun: 'event', stage: 'details', list: 'review', own: x => !isMark(x), items: reviewItems,
       openId: () => state.reviewId, open: (x, play) => { if(play) reviewOpenEvent(x.id); else state.reviewId = x.id; },
       clip: x => reviewClipOf(asEvent(x)), fields: x => detailsSpec(asEvent(x))},
