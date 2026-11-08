@@ -49,7 +49,25 @@ Outstanding work lives in `TODO.md`. Add anything left undone, untested or defer
 
 One definition, one component, used everywhere it applies. Before adding something, look for the thing that already does it and extend that; if two places do the same job, consolidate them.
 
-- **Config in code, not branches.** What varies goes in a definition table: event types, outcomes, details, what each pass asks, and which types are located, timed or named go in the catalogue (`src/catalogue.ts`). Passes go in `PASS_DEFS`. Keys go in `KEY`. Suggestion rules go in `FILL` / `MAKE` / `REAL`. A new type, pass or behaviour is an entry or a field there, never an `if` on a type name or `state.view` elsewhere.
+- **The sport is config.** Everything about the game is the sport's, in `src/sports/<sport>/` (only `rugby/` so far), and the rest of the app is the same for every sport. Where a rule names a rugby type, zone or reason, it belongs there. Two ways in:
+  - **Data, `sport()`** (`sports/index.ts`, the `Sport` interface in `sports/types.ts`):
+    - the catalogue (`rugby/catalogue.ts`: types, `LEGACY`, sections, `MEASURED`)
+    - the dead-ball reasons (`rugby/deadReasons.ts`)
+    - the zones (`rugby/zones.ts`: their stretch of the pitch, which is the band over the video, plus colour, `territory` and `entry`)
+
+    `catalogue.ts` and `track.ts` read these (`CATALOGUE`, `DEAD_REASONS`, `ZONES`, `zoneAt`, …) and say what the fields mean.
+  - **Code, `sportLogic()`** (`sports/logic.ts`):
+    - the suggestion rules (`rugby/rules.ts`, run by `infer.ts` over `evidence.ts`)
+    - the numbers (`rugby/stats.ts`, which `computeStats` wraps with Track's play)
+    - the stat sections (`rugby/statRows.ts`)
+    - the observations (`rugby/observations.ts`)
+    - the text export's sections (`rugby/report.ts`)
+    - the deck's content (`rugby/deck.ts`)
+
+    It's apart from `sport()` because this code reads `track.ts` and `catalogue.ts`, which read the sport's data. In one object they would make an import cycle, and the data would be read before it was made (`test/unit/load.test.ts` loads each build's modules fresh to catch that).
+
+  For now `sport()` is always rugby. The plan (`~/.claude/plans/i-want-to-also-flickering-teacup.md`) adds the match's sport, then football.
+- **Config in code, not branches.** What varies goes in a definition table: event types, outcomes, details, what each pass asks, and which types are located, timed or named go in the sport's catalogue (`sports/rugby/catalogue.ts`; `src/catalogue.ts` is what its fields mean and the code reading them). Passes go in `PASS_DEFS`. Keys go in `KEY`. Suggestion rules go in the sport's `FILL` / `MAKE` / `REAL` (`sports/rugby/rules.ts`). A new type, pass or behaviour is an entry or a field there, never an `if` on a type name or `state.view` elsewhere.
 - **Passes follow a template.** Each pass is a kind (discrete, continuous, special) and gets its behaviour from it. Every discrete pass is one card, `DiscreteCard` (`ext/ui/Cards.tsx`), differing only by its row in `DISCRETE_UI` (how its own kind of item shows, its list's decoration, words) and its definition. A new pass that works one item at a time is a row there and an entry in `PASS_DEFS`, not a card of its own.
 - **What each stage asks is config.** `STAGES` in `src/fields.ts` says, per stage (confirm, check, details, timing, players), what its box shows of an event (`stageFields`) and what of that is still unanswered (`stageNeeds`, one rule for blanks: `missing`), read from the catalogue (`ask.confirm` / `ask.check`, outcomes and required details and `locate` for Details, `timed`) and Setup's player types. `stageTodo` is what Next to do, Accept and move to next, the Queue and each tab's count go by. A detail with `optional` (Awarded) is never wanted.
 - **One component per screen element, shared by every pass and both builds:**
@@ -61,10 +79,10 @@ One definition, one component, used everywhere it applies. Before adding somethi
 
   A pass that needs something different gets an option on the component, not a copy.
 - **One set of shortcuts.** Every key is chosen in `KEY`, and a letter means one thing on every pass. Never give a letter to two actions.
-- **One way to guess.** Guessers and suggestions share one architecture: pure guessers returning `Why<T>`, and named rules in `infer.ts`. A new guess is a rule, not a one-off.
+- **One way to guess.** Guessers and suggestions share one architecture: pure guessers returning `Why<T>` (`evidence.ts`), and the sport's named rules (`sports/rugby/rules.ts`), run by `infer.ts`. A new guess is a rule, not a one-off.
 - **One app, many windows.** Every window runs the same code on the same state. A detached window or the timeline is just another window, not a separate build.
 - **Don't duplicate Veo.** In the extension, take whatever Veo already has (time, halves, markers, team names, camera) rather than asking for it or storing a copy.
-- **One data layer for reports.** `computeStats` is the only place the team's numbers come from, and `playerStats` (`players.ts`) the players'. Each number is worked out there once; views, the deck, the text export and the observations only format them (a percentage or average a report wants is a field there, never arithmetic in the report). What the stats views show is `STAT_SECTIONS` in `src/statRows.ts`. Planned: every report (the current stats and deck, shorter ones for parents and players, per-player, match-to-match and season trends) is a template over that layer, never its own calculation.
+- **One data layer for reports.** `computeStats` is the only place the team's numbers come from, and `playerStats` (`players.ts`) the players'. Each number is worked out there once; views, the deck, the text export and the observations only format them (a percentage or average a report wants is a field there, never arithmetic in the report). What the stats views show is `STAT_SECTIONS` (the sport's, `sports/rugby/statRows.ts`; row types in `src/statRows.ts`). Planned: every report (the current stats and deck, shorter ones for parents and players, per-player, match-to-match and season trends) is a template over that layer, never its own calculation.
 
 ## Architecture
 
