@@ -26,6 +26,7 @@ import { hubBus } from '../session/bus';
 import { getVideo, halfOf, halvesKnown, type VideoState } from '../session/video';
 import { clearOldFirestoreKeys, findVideo, loadCameraData, matchDate, matchSlug, matchTeams, readMarkers } from './veo';
 import { halfStarts, ownStart, rehalveEvents, veoAt, veoTime, veoTrackMarks, veoWindowMarkers } from './veoMarks';
+import { movePlace } from '../measure';
 import { createVideoPlace, type VideoPlace } from './video-place';
 import { createTimelineRows } from './timeline-rows';
 import { createPlayFollower } from './play';
@@ -33,7 +34,7 @@ import { mountPanel } from './ui/Panel';
 import { startPad } from './pad';
 import type { FromPad, PadLink } from '../padLink';
 import {
-  PASS_DEFS, halfNow, passKey, videoOverlay, watchWhistles,
+  PASS_DEFS, halfNow, passKey, videoOverlay, videoPins, watchWhistles,
 } from './passes';
 
 /* ---- the club: Google sign-in, and every recording saved ----
@@ -330,6 +331,9 @@ async function mount(slug: string){
     if(sig === clicksSig || !videoPlace) return;
     clicksSig = sig;
     videoPlace.setOverlay(state.overlay || state.tagNames ? videoOverlay : null);
+    // Where located events were: the open item's on a discrete pass, and
+    // each as it comes up with Position & possession on.
+    videoPlace.setPins(PASS_DEFS[view].kind === 'discrete' || state.overlay ? videoPins : null, movePlace);
     // What the pass puts on the video (PASS_DEFS): adding is in the panel (AddPad).
     videoPlace.setControls(v.prompt ?? null);
     videoPlace.setClicks(clicks ? v.clicks! : null);

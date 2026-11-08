@@ -691,6 +691,36 @@ export function videoOverlay(): Overlay {
   return words.length ? {...band, words: words.map(({text, tone}) => ({text, tone}))} : band;
 }
 
+/* ---- where located events were: pins on the video ----
+   On a discrete pass, the open item's event (a Veo marker's, a dead
+   ball's offence, or the event itself), draggable to move it; with
+   Position & possession on, every located event for a few seconds from
+   its moment, as the names show. */
+export type Pin = {id: string; half: HalfNum; pos?: {x: number; y: number}; end?: {x: number; y: number}; label: string; tone?: Team; open?: boolean};
+const PIN_FOR = 4; // seconds a located event's pin stays up while playing through
+
+function openPlaced(): TagEvent | null {
+  const d = discreteOf(state.view);
+  if(!d) return null;
+  const placing = state.placeId ? state.events.find(e => e.id === state.placeId) : undefined;
+  if(placing) return placing;
+  const id = d.openId(), x = id ? d.get(id) : undefined;
+  if(!x) return null;
+  return isMark(x) ? markerEventFor(x) ?? whistleEvent(x) ?? null : x;
+}
+
+export function videoPins(): Pin[] {
+  const pin = (e: TagEvent, open: boolean): Pin => ({id: e.id, half: e.half, pos: e.pos, end: e.end, label: shortName(e), tone: eventSide(e), open});
+  const open = openPlaced();
+  const out = open && (open.pos || open.end) ? [pin(open, true)] : [];
+  if(state.overlay){
+    const t = now();
+    for(const e of state.events)
+      if(e !== open && (e.pos || e.end) && e.videoTime != null && e.videoTime <= t + 0.3 && t - e.videoTime <= PIN_FOR) out.push(pin(e, false));
+  }
+  return out;
+}
+
 /* ---- adding events and marks: the panel's buttons, every pass ----
    One list per pass of what can be added at the video's time, drawn by
    one component (ext/ui/AddPad.tsx). The key hint comes from KEY, and the

@@ -49,6 +49,9 @@ export interface VideoPlace {
   setClicks(fn: ClickFn | null): void;
   /** Pass 1: a faint band over the pitch, redrawn every frame while set. */
   setOverlay(fn: OverlayFn | null): void;
+  /** Located events as pins on the grass, redrawn every frame while set;
+      an open one's can be dragged, and letting go calls `move`. */
+  setPins(fn: PinsFn | null, move?: PinMove): void;
   /** Pass 4: Locate's prompt and choices over the video's top-right
       corner. `fn` says what to show (and which are lit) each frame. */
   setControls(fn: ControlsFn | null, press?: (key: string) => void): void;
@@ -86,6 +89,13 @@ export type ClickFn = (p: PitchPoint, side: 'us' | 'opp' | null) => string | nul
 export type OverlayWord = {text: string; tone?: 'us' | 'opp'};
 export type OverlayFn = () => {y0?: number; y1?: number; colour?: string; words?: OverlayWord[]} | null;
 
+/** A located event: where it was (and, a kick, where it landed), in map
+    units with our attack up, as stored; its half says which end that is.
+    `open`: the item open on a discrete pass, ringed and draggable. */
+export type VideoPin = {id: string; half: 1 | 2; pos?: PitchPoint; end?: PitchPoint; label: string; tone?: 'us' | 'opp'; open?: boolean};
+export type PinsFn = () => VideoPin[];
+export type PinMove = (id: string, which: 'pos' | 'end', p: PitchPoint) => void;
+
 /** Buttons for the video's top-right corner, in rows; tone colours one as
     ours (blue) or theirs (red). */
 export type ControlsFn = () => {key: string; label: string; on: boolean; title?: string; row?: number; tone?: 'us' | 'opp'; info?: boolean}[];
@@ -96,6 +106,8 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   kickOff: () => number | null = () => null): VideoPlace {
   let onClick: ClickFn | null = null;
   let overlay: OverlayFn | null = null;
+  let pins: PinsFn | null = null;
+  let movePin: PinMove = () => {};
   let controls: ControlsFn | null = null;
   let pressControl: (key: string) => void = () => {};
   let controlsSig = '';
@@ -235,9 +247,9 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   /* The band and the buttons follow the video, so while either is set the
      layer shows (Tag takes no clicks, but has both) and redraws each frame. */
   function refresh(){
-    layer.style.display = (mode !== 'off' || lines || overlay || controls) ? 'block' : 'none';
+    layer.style.display = (mode !== 'off' || lines || overlay || controls || pins) ? 'block' : 'none';
     cancelAnimationFrame(raf);
-    if(overlay || controls){ const loop = () => { raf = requestAnimationFrame(loop); layout(); }; raf = requestAnimationFrame(loop); }
+    if(overlay || controls || pins){ const loop = () => { raf = requestAnimationFrame(loop); layout(); }; raf = requestAnimationFrame(loop); }
     else layout();
   }
   /* The calibration and which end we attack depend on the camera, so they
@@ -266,6 +278,11 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
   layer.appendChild(canvas);
+  // The open pin's handles, over the canvas, taking presses while the
+  // rest of the layer lets them through to Veo.
+  const grips = document.createElement('div');
+  grips.style.cssText = 'position:absolute;inset:0;pointer-events:none;';
+  layer.appendChild(grips);
   layer.appendChild(ctl);
   layer.appendChild(banner);
   document.body.appendChild(layer);
@@ -311,7 +328,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   function paint(){
     const taking = mode !== 'off';
     layer.style.pointerEvents = taking ? 'auto' : 'none';
-    layer.style.display = (taking || lines || overlay || controls) ? 'block' : 'none';
+    layer.style.display = (taking || lines || overlay || controls || pins) ? 'block' : 'none';
     paintBanner();
     layout();
     onChange();
@@ -388,6 +405,128 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     g.globalAlpha = 1;
   }
 
+  /* Pins: where each located event was, kept on the grass as the camera
+     pans. A dot in its side's colour (blue ours, red theirs) with its
+     name; a kick's landing a ring, joined to it along the ground. The
+     open one is ringed amber and has a grip per place to drag. */
+  let drag: {id: string; which: 'pos' | 'end'; p: PitchPoint | null} | null = null;
+  const gripEls: HTMLDivElement[] = [];
+  function drawPins(g: CanvasRenderingContext2D, v: HTMLVideoElement){
+    const list = pins && firstHalfLeft !== null ? pins() : [];
+    const dpr = window.devicePixelRatio || 1, W = canvas.width, H = canvas.height, t = v.currentTime, c = calibration();
+    const toVideo = (pin: VideoPin, p: PitchPoint) => {
+      const q = groundToVideo(data, t, pitchToGround(data, c, attacksLeft(firstHalfLeft!, pin.half) ? p : turnRound(p)));
+      return q && q.u > -0.1 && q.u < 1.1 && q.v > -0.1 && q.v < 1.1 ? q : null;
+    };
+    const grip: {id: string; which: 'pos' | 'end'; u: number; v: number}[] = [];
+    for(const pin of list){
+      const at = (which: 'pos' | 'end') => drag && drag.id === pin.id && drag.which === which && drag.p ? drag.p : pin[which];
+      const pos = at('pos'), end = at('end');
+      const colour = pin.tone === 'us' ? '#2F80ED' : pin.tone === 'opp' ? '#E8452C' : '#8A93A3';
+      if(pos && end){
+        g.beginPath();
+        let pen = false;
+        for(let i = 0; i <= 24; i++){
+          const q = toVideo(pin, {x: pos.x + (end.x - pos.x) * i / 24, y: pos.y + (end.y - pos.y) * i / 24});
+          if(!q){ pen = false; continue; }
+          if(pen) g.lineTo(q.u * W, q.v * H); else g.moveTo(q.u * W, q.v * H);
+          pen = true;
+        }
+        g.setLineDash([6 * dpr, 4 * dpr]);
+        g.strokeStyle = colour;
+        g.lineWidth = 2.5 * dpr;
+        g.stroke();
+        g.setLineDash([]);
+      }
+      for(const which of ['pos', 'end'] as const){
+        const p = which === 'pos' ? pos : end;
+        const q = p && toVideo(pin, p);
+        if(!q) continue;
+        const x = q.u * W, y = q.v * H, r = (which === 'pos' ? 8 : 7) * dpr;
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        if(which === 'pos'){ g.fillStyle = colour; g.fill(); }
+        g.strokeStyle = which === 'pos' ? '#FFFFFF' : colour;
+        g.lineWidth = (which === 'pos' ? 2 : 3) * dpr;
+        g.stroke();
+        if(pin.open){
+          g.beginPath();
+          g.arc(x, y, r + 4 * dpr, 0, Math.PI * 2);
+          g.strokeStyle = '#F5A623';
+          g.lineWidth = 2.5 * dpr;
+          g.stroke();
+          grip.push({id: pin.id, which, u: q.u, v: q.v});
+        }
+        if(which === 'pos' || !pos){
+          g.font = '700 '+Math.round(14 * dpr)+'px Barlow, sans-serif';
+          g.textAlign = 'center';
+          g.textBaseline = 'bottom';
+          g.lineWidth = 3 * dpr;
+          g.strokeStyle = '#0F131A';
+          g.strokeText(pin.label, x, y - r - 5 * dpr);
+          g.fillStyle = pin.open ? '#F5A623' : '#FFFFFF';
+          g.fillText(pin.label, x, y - r - 5 * dpr);
+        }
+      }
+    }
+    // One grip per open place, laid where its pin is drawn.
+    while(gripEls.length < grip.length){
+      const el = document.createElement('div');
+      el.style.cssText = 'position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;pointer-events:auto;cursor:grab;touch-action:none;';
+      el.title = 'Drag to move where it was';
+      el.addEventListener('pointerdown', onGripDown);
+      el.addEventListener('pointermove', onGripMove);
+      el.addEventListener('pointerup', onGripUp);
+      el.addEventListener('pointercancel', () => { drag = null; });
+      for(const ty of ['click', 'dblclick', 'mousedown', 'mouseup']) el.addEventListener(ty, e => e.stopPropagation());
+      grips.appendChild(el);
+      gripEls.push(el);
+    }
+    gripEls.forEach((el, i) => {
+      const gp = grip[i];
+      el.style.display = gp ? 'block' : 'none';
+      if(!gp) return;
+      el.dataset.id = gp.id;
+      el.dataset.which = gp.which;
+      el.style.left = (gp.u * 100)+'%';
+      el.style.top = (gp.v * 100)+'%';
+    });
+  }
+
+  /* Map point (attack up) under a spot on the video, for the pin's half. */
+  function mapAt(uv: {u: number; v: number}, half: 1 | 2): PitchPoint | null {
+    const v = findVideo();
+    const g = v && firstHalfLeft !== null ? videoToGround(data, v.currentTime, uv.u, uv.v) : null;
+    if(!g) return null;
+    const p = groundToPitch(data, calibration(), g);
+    return attacksLeft(firstHalfLeft!, half) ? p : turnRound(p);
+  }
+  const pinHalf = (id: string) => pins?.().find(p => p.id === id)?.half ?? halfNow();
+  function onGripDown(e: PointerEvent){
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.currentTarget as HTMLDivElement;
+    const which = el.dataset.which === 'end' ? 'end' : 'pos';
+    drag = {id: el.dataset.id!, which, p: null};
+    findVideo()?.pause();
+    el.style.cursor = 'grabbing';
+    el.setPointerCapture(e.pointerId);
+  }
+  function onGripMove(e: PointerEvent){
+    if(!drag) return;
+    e.stopPropagation();
+    drag.p = mapAt(uvOf(e), pinHalf(drag.id)) ?? drag.p;
+    drawLines();
+  }
+  function onGripUp(e: PointerEvent){
+    e.preventDefault();
+    e.stopPropagation();
+    (e.currentTarget as HTMLDivElement).style.cursor = 'grab';
+    const d = drag;
+    drag = null;
+    if(d?.p) movePin(d.id, d.which, d.p);
+  }
+
   function drawLines(){
     const g = canvas.getContext('2d');
     if(!g) return;
@@ -395,6 +534,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     const v = findVideo();
     if(!v || !isStandardView(v)) return;
     drawBand(g, v);
+    drawPins(g, v);
     paintControls();
     drawCalMarks(g, v);
     // While playing the picture runs ahead of the last drawn frame.
@@ -726,6 +866,11 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     },
     setOverlay(fn){
       overlay = fn;
+      refresh();
+    },
+    setPins(fn, move){
+      pins = fn;
+      movePin = move ?? (() => {});
       refresh();
     },
     setClicks(fn){
