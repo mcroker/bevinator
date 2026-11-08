@@ -20,7 +20,12 @@ Either build can have several windows open on one match (a **session**): they st
 - `npm run build:pad` — typecheck and build the StreamDock plugin (`streamdock/plugin.ts` → `streamdock/com.twrfc.livetag.sdPlugin/plugin/index.js`, `vite.pad.config.ts`); `npm run install:pad` builds it and copies the plugin folder into StreamDock's plugins folder (then quit and reopen StreamDock). It also writes `streamdock/Live Tag.streamDockProfile`, a scene to import in StreamDock with the Live Tag key on all 15 keys (`streamdock/scene.mjs`). See `streamdock/README.md`.
 - `ASDF_NODEJS_VERSION=22.22.0 firebase deploy --only firestore:rules` — deploy `firestore.rules` to the `livetag-4fe27` project (the Firebase CLI needs the newer Node). Ask the user before deploying.
 
-There are no tests; verify changes by running the app in a browser.
+`npm test` (Vitest, standalone: no browser, Veo, Chrome or Firebase; happy-dom for the page) runs:
+- **Unit tests** (`test/unit/`): pure pieces such as the sanitiser and legacy files, the catalogue and keys, Veo's markers as Trace's marks.
+- **Whole matches against a simulated Veo** (`test/sim/`): `simVeo` builds Veo's page (a `<video>` in `section.player`, the progress-bar markers) and runs the Veo tab's own code over it (`readMarkers`, `ext/veoMarks.ts`: `veoTrackMarks`, `veoTime`, `rehalveEvents`; the rules after each change). A match is scripted as an analyst works: `.at(t)`, `.click(zone, poss)` on Trace, `.key('P')` on any pass, `.confirm(id, ['attr:throw:us', 'out:won'])`, `.why(markId, reason)`, `.accept(eventId)`. Ids are counted (`test/setup.ts`), so runs repeat exactly. No camera data, so no placing by a click.
+- **Match files** (`test/golden.test.ts`): each in `test/fixtures/` (Veo's marks, if any, beside it as `<name>.veo.json`), loaded and run through the rules.
+
+Simulated and file matches both end in `snapshotOutputs` (`test/outputs.ts`): the match after the rules, stats, players, the text export, observations, Trace's play every 5 s, dead-ball reasons, generated maps and the deck's words, compared with `test/__snapshots__/<name>/`. A change meant to keep behaviour must leave them as they are; one meant to change it updates them with `npx vitest run -u`, and the diff shows what changed (review it). A new rule or pass gets a line in a scripted match. `npm run typecheck` checks the tests too (`test/tsconfig.json`, which adds Node's types for them only). The tests cover the logic, not the UI: verify UI changes in the browser (`/harness.html`).
 
 Outstanding work lives in `TODO.md`. Add anything left undone, untested or deferred there, and tick items off when they're finished.
 

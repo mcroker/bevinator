@@ -12,7 +12,9 @@ import { startApp } from '../app';
 import { state } from '../state';
 import { changed, subscribe } from '../store';
 import { suggestFromTrack } from '../infer';
-import type { TimeSource, TrackMark } from '../types';
+import type { TimeSource } from '../types';
+import type { VeoMarker } from '../ext/veo';
+import { veoTrackMarks } from '../ext/veoMarks';
 import { setExternalMarks } from '../track';
 import { broadcastBus } from '../session/bus';
 import { onCommand, postVideo } from '../session/link';
@@ -103,12 +105,9 @@ startApp({timeSource: follower ? remoteTime : fakeTime, storage: {load: async ()
     stats: () => { window.open('/harness.html?follower&stats', '_blank', 'popup,width=760,height=900'); }});
   // The fake markers as Veo's marks (content.ts readVeo), so Confirm has
   // something to ask about. Dismissed ones go, as in the Veo tab.
-  const veo: TrackMark[] = [
-    {id: 'veo-half-600', kind: 'period', value: 'start', half: 1, t: 60, time: '00:00'},
-    {id: 'veo-lo-3000', kind: 'ball', value: 'live', how: 'throw', half: 1, t: 303, time: '04:03'},
-    {id: 'veo-sc-4200', kind: 'ball', value: 'live', how: 'feed', half: 1, t: 423, time: '06:03'},
-    {id: 'veo-score-5000', kind: 'ball', value: 'dead', label: 'Try', half: 1, t: 503, time: '07:23'},
-    {id: 'veo-score-5600', kind: 'ball', value: 'dead', label: 'Conversion', half: 1, t: 563, time: '08:23'},
+  const veo: VeoMarker[] = [
+    {label: 'Half start', seconds: 60}, {label: 'Lineout', seconds: 300}, {label: 'Scrum', seconds: 420},
+    {label: 'Try', seconds: 500}, {label: 'Conversion', seconds: 560},
   ];
   // Corrected in Confirm as the Veo tab does (state.veoTimes), keeping Veo's own time.
   let dis: string | null = null;
@@ -116,8 +115,7 @@ startApp({timeSource: follower ? remoteTime : fakeTime, storage: {load: async ()
     const sig = state.dismissed.join()+JSON.stringify(state.veoTimes);
     if(sig === dis) return;
     dis = sig;
-    setExternalMarks(veo.filter(m => !state.dismissed.includes(m.id))
-      .map(m => state.veoTimes[m.id] == null ? m : {...m, t: state.veoTimes[m.id], veoT: m.t}));
+    setExternalMarks(veoTrackMarks(veo).filter(m => !state.dismissed.includes(m.id)));
     send();
   };
   if(!follower){ applyVeo(); changed(); }

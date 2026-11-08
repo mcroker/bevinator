@@ -8,7 +8,7 @@ import { fmtClock, fmtDate } from './clock';
 import { ZONES } from './track';
 import { eventLabel, optionName } from './catalogue';
 
-function buildExportText(): string {
+export function buildExportText(): string {
   const team = teamName() || 'Team';
   const opp = oppName() || 'Opposition';
   const events = state.events;

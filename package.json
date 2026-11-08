@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "deploy": "npm run build && ASDF_NODEJS_VERSION=22.22.0 firebase deploy --only hosting",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p streamdock",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p streamdock && tsc --noEmit -p test",
     "build:ext": "tsc --noEmit && rm -rf dist-ext && vite build -c vite.ext.config.ts && vite build -c vite.ext-pages.config.ts",
     "dev:ext": "vite build -c vite.ext.config.ts --watch & vite build -c vite.ext-pages.config.ts --watch",
     "build:pad": "tsc --noEmit -p streamdock && vite build -c vite.pad.config.ts && node streamdock/scene.mjs",
@@ -26,9 +27,11 @@
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^4.7.0",
+    "happy-dom": "^18.0.1",
     "typescript": "^5.9.3",
     "vite": "^6.4.3",
     "vite-plugin-singlefile": "^2.3.3",
+    "vitest": "^3.2.4",
     "ws": "^8.22.0"
   }
 }

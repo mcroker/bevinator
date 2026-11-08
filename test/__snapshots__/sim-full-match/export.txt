@@ -1,0 +1,212 @@
+MATCH TAGGING SUMMARY
+Team vs Opposition
+================================
+
+-- HALF 1 --
+
+(6 events still to review: percentages count reviewed events only)
+
+SCORING
+  Score: 7 — 0
+  Team: 1 tries, 1 conversions, 0 penalties
+  Opposition: 0 tries, 0 conversions, 0 penalties
+
+DEFENCE
+  Tackle success: 50% (1/2)
+  Opposition PAPDA: 0.0
+  Penalties conceded: 0
+  Turnovers won/lost: 3/0
+  Opposition carries: 0
+  Gainline conceded: n/a
+  Opposition line breaks: 0
+  Opposition 22m entries: 0
+
+ATTACK
+  Gainline success: 0% (0 of 0 carries)
+  Carries: 0
+  Line break %: n/a
+  Handling errors: 1
+  22m entries: 2 (2 carry, 0 kick)
+  Points per 22m entry: 3.5
+  Team PAPDA: n/a
+
+SET PIECE
+  Lineouts won/lost: 1/1 (50% retained)
+  Scrums won/lost: 0/0 (won against head: 0)
+
+MATCH FLOW (tracked)
+  Ball in play: 31:55 (80% of 40:03)
+  Possession: 84%
+  Territory (time in their half): 30%
+    Opp 22: 11% (our ball 92%)
+    Opp half: 19% (our ball 65%)
+    Our half: 10% (our ball 13%)
+    Our 22: 60% (our ball 100%)
+  22m entries from position: 2 ours, 0 theirs
+
+KICKING (from hand)
+  KPAO % (Kick with Positive Attacking Outcome): n/a
+  Kicks from hand: 0
+  No advantage: 0
+  Outcomes
+    22m Entry: 0
+    Territorial Gain: 0
+    Turnover Won: 0
+    Points: 0
+    Penalty For: 0
+    Opposition Error: 0
+    Ball Retained: 0
+
+-- HALF 2 --
+
+(2 events still to review: percentages count reviewed events only)
+
+SCORING
+  Score: 0 — 5
+  Team: 0 tries, 0 conversions, 0 penalties
+  Opposition: 1 tries, 0 conversions, 0 penalties
+
+DEFENCE
+  Tackle success: 50% (1/2)
+  Opposition PAPDA: 0.0
+  Penalties conceded: 0
+  Turnovers won/lost: 1/0
+  Opposition carries: 0
+  Gainline conceded: n/a
+  Opposition line breaks: 0
+  Opposition 22m entries: 1 (5.0 pts conceded per entry)
+
+ATTACK
+  Gainline success: 0% (0 of 0 carries)
+  Carries: 0
+  Line break %: n/a
+  Handling errors: 0
+  22m entries: 1 (1 carry, 0 kick)
+  Points per 22m entry: 0.0
+  Team PAPDA: 0.0
+
+SET PIECE
+  Lineouts won/lost: 1/0 (100% retained)
+  Scrums won/lost: 0/0 (won against head: 1)
+
+MATCH FLOW (tracked)
+  Ball in play: 37:28 (94% of 40:03)
+  Possession: 87%
+  Territory (time in their half): 73%
+    Opp 22: 65% (our ball 100%)
+    Opp half: 8% (our ball 100%)
+    Our half: 13% (our ball 100%)
+    Our 22: 13% (our ball 0%)
+  22m entries from position: 1 ours, 1 theirs
+
+KICKING (from hand)
+  KPAO % (Kick with Positive Attacking Outcome): n/a
+  Kicks from hand: 0
+  No advantage: 0
+  Outcomes
+    22m Entry: 0
+    Territorial Gain: 0
+    Turnover Won: 0
+    Points: 0
+    Penalty For: 0
+    Opposition Error: 0
+    Ball Retained: 0
+
+-- FULL MATCH --
+
+(8 events still to review: percentages count reviewed events only)
+
+SCORING
+  Score: 7 — 5
+  Team: 1 tries, 1 conversions, 0 penalties
+  Opposition: 1 tries, 0 conversions, 0 penalties
+
+DEFENCE
+  Tackle success: 50% (2/4)
+  Opposition PAPDA: 0.0
+  Penalties conceded: 0
+  Turnovers won/lost: 4/0
+  Opposition carries: 0
+  Gainline conceded: n/a
+  Opposition line breaks: 0
+  Opposition 22m entries: 1 (5.0 pts conceded per entry)
+
+ATTACK
+  Gainline success: 0% (0 of 0 carries)
+  Carries: 0
+  Line break %: n/a
+  Handling errors: 1
+  22m entries: 3 (3 carry, 0 kick)
+  Points per 22m entry: 2.3
+  Team PAPDA: 3.0
+
+SET PIECE
+  Lineouts won/lost: 2/1 (67% retained)
+  Scrums won/lost: 0/0 (won against head: 1)
+
+MATCH FLOW (tracked)
+  Ball in play: 69:23 (87% of 80:06)
+  Possession: 85%
+  Territory (time in their half): 54%
+    Opp 22: 40% (our ball 99%)
+    Opp half: 13% (our ball 77%)
+    Our half: 12% (our ball 66%)
+    Our 22: 35% (our ball 79%)
+  22m entries from position: 3 ours, 1 theirs
+
+KICKING (from hand)
+  KPAO % (Kick with Positive Attacking Outcome): n/a
+  Kicks from hand: 0
+  No advantage: 0
+  Outcomes
+    22m Entry: 0
+    Territorial Gain: 0
+    Turnover Won: 0
+    Points: 0
+    Penalty For: 0
+    Opposition Error: 0
+    Ball Retained: 0
+
+-- EVENT LOG --
+[04:03] H1 — Lineout · thrown by us · won by us
+[06:03] H1 — Scrum · fed by them · won by them
+[14:03] H1 — Lineout · thrown by us · won by them
+[05:03] H2 — Scrum · fed by them · won by us · Penalty
+[15:03] H2 — Lineout · thrown by us · won by us
+[09:03] H1 — Try · scored by us
+[10:03] H1 — Conversion · Made · kicked by us
+[00:20] H1 — Tackle · Made · by us
+[00:25] H1 — Tackle · Missed · by us
+[00:35] H1 — Turnover · won by us
+[00:40] H1 — Team Pass
+[00:45] H1 — Carry · to review
+[00:50] H1 — Kick from Hand · to review · kicked by us
+[01:05] H1 — Advantage · to them
+[01:20] H1 — Penalty
+[04:06] H1 — 22m Entry · entered by us · carried
+[04:30] H1 — Carry · to review
+[04:40] H1 — Team Pass
+[05:00] H1 — Handling Error · by us
+[06:20] H1 — Turnover · won by us
+[06:40] H1 — 22m Entry · entered by us · carried
+[08:20] H1 — Carry · to review
+[11:30] H1 — Advantage · to them
+[11:40] H1 — Free Kick · Tap
+[15:40] H1 — Turnover · won by us
+[15:50] H1 — Turnover · to review
+[10:03] H2 — Try · scored by them
+[00:20] H2 — Carry · to review
+[00:30] H2 — Tackle · Made · by them
+[05:06] H2 — 22m Entry · entered by them · carried
+[05:50] H2 — Tackle · Made · by us
+[06:40] H2 — Tackle · Missed · by us
+[15:06] H2 — 22m Entry · entered by us · carried
+[21:40] H2 — Penalty · Tap
+[18:10] H1 — Team Pass
+[18:15] H1 — Carry · to review
+[18:20] H1 — Tackle · Made
+[18:25] H1 — Maul
+[05:50] H2 — Turnover · won by us
+[08:20] H2 — Follow up · to review
+[10:03] H1 — Goal kick · to review · Conversion
+[05:03] H2 — Penalty · conceded by them · Scrum

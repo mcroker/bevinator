@@ -1,0 +1,115 @@
+/* A simulated Veo, for playing a whole match through the app standalone.
+
+   Veo is mocked only at its edge: a page with Veo's player (a <video> in
+   `section.player`) and its progress-bar markers, as veo.ts reads them.
+   Everything past that is the app's own code, as the Veo tab runs it:
+   readMarkers → veoTrackMarks (Trace's marks from Veo's), veoTime (the
+   video as the clock), rehalveEvents and the half from the video, and the
+   suggestion rules after every change (content.ts's readVeo / onTime /
+   autoSuggest, without the page's timers).
+
+   The match is then played as an analyst would: seek, click the ball's
+   zone on Trace, press Tag's keys, answer Confirm and Check. There is no
+   camera data, so nothing is placed by a click on the video. */
+
+import { state } from '../../src/state';
+import { changed } from '../../src/store';
+import { startApp } from '../../src/app';
+import { suggestFromTrack, acceptSuggestion } from '../../src/infer';
+import { markZone, setExternalMarks } from '../../src/track';
+import { setHalf } from '../../src/tagging';
+import { halfOf, halvesKnown } from '../../src/session/video';
+import { readMarkers, type VeoMarker } from '../../src/ext/veo';
+import { rehalveEvents, veoHalfStarts, veoTime, veoTrackMarks } from '../../src/ext/veoMarks';
+import { checkWhy, confirmChoose, confirmDecide, passKey, setVeoTime, setView } from '../../src/ext/passes';
+import type { Stoppage } from '../../src/catalogue';
+import type { TrackMark, ZoneKey } from '../../src/types';
+import type { View } from '../../src/state';
+
+/** Veo's page: the player and the markers on its progress bar. */
+function veoPage(markers: VeoMarker[], duration: number): HTMLVideoElement {
+  document.body.innerHTML = '<section class="player"><video></video></section><div class="progress-bar-markers"></div>';
+  const video = document.querySelector('video')!;
+  let t = 0, paused = true;
+  Object.defineProperties(video, {
+    duration: {get: () => duration},
+    currentTime: {get: () => t, set: (v: number) => { t = Math.min(Math.max(0, v), duration); }},
+    paused: {get: () => paused},
+    play: {value: () => { paused = false; return Promise.resolve(); }},
+    pause: {value: () => { paused = true; }},
+  });
+  const bar = document.querySelector('.progress-bar-markers')!;
+  for(const m of markers){
+    const el = document.createElement('div');
+    el.className = 'marker';
+    el.setAttribute('aria-label', m.label);
+    el.style.left = (m.seconds / duration * 100)+'%';
+    bar.appendChild(el);
+  }
+  return video;
+}
+
+/** Where to click for each zone: the middle of it, mid-pitch (map units,
+    our attack up). */
+const ZONE_Y: Record<ZoneKey, number> = {opp22: 160, oppHalf: 460, ourHalf: 740, our22: 1040};
+
+export async function simVeo(markers: VeoMarker[], duration = 5400){
+  const video = veoPage(markers, duration);
+  await startApp({timeSource: veoTime, storage: {load: async () => null, save: () => {}, clear: () => {}}});
+  state.storageArmed = true;
+
+  /* What the Veo tab does after anything changes. */
+  function settle(){
+    setExternalMarks(veoTrackMarks(readMarkers()).filter(m => !state.dismissed.includes(m.id)));
+    const starts = veoHalfStarts();
+    if(halvesKnown(starts)){
+      rehalveEvents(starts);
+      const h = halfOf(video.currentTime, starts);
+      if(state.currentHalf !== 'all' && state.view !== 'stats' && h !== state.currentHalf) setHalf(h, true);
+    }
+    for(let i = 0; i < 10 && suggestFromTrack(); i++);
+    changed();
+  }
+  const did = <T>(r: T) => { settle(); return r; };
+  const mark = (id: string): TrackMark => {
+    const m = [...state.external, ...state.marks].find(x => x.id === id);
+    if(!m) throw new Error('No mark '+id+' (marks: '+[...state.external, ...state.marks].map(x => x.id).join(', ')+')');
+    return m;
+  };
+
+  settle();
+  return {
+    video,
+    settle,
+    mark,
+    /** The video to this second (paused). */
+    at(t: number){ video.pause(); video.currentTime = t; return did(this); },
+    view(v: View){ setView(v); return did(this); },
+    /** A click on the ball on Trace: ours, theirs (Shift) or nobody's (Ctrl). */
+    click(zone: ZoneKey, poss?: 'us' | 'opp'){ markZone({x: 350, y: ZONE_Y[zone]}, poss); return did(this); },
+    /** A key on the pass on show, as typed: 'P' is Shift+p, '⇧ArrowRight' Shift+→. */
+    key(k: string){
+      const shift = k.startsWith('⇧') || (k.length === 1 && k !== k.toLowerCase());
+      const key = k.startsWith('⇧') ? k.slice(1) : k;
+      if(!passKey({key, shift, repeat: false, down: true, inField: false, onNudge: false})) throw new Error('Key '+k+' did nothing on '+state.view);
+      return did(this);
+    },
+    /** Confirm's box for one of Veo's markers: its choices, then Accept or Reject. */
+    confirm(id: string, choices: string[], ok = true){
+      for(const c of choices) confirmChoose(mark(id), c);
+      confirmDecide(mark(id), ok);
+      return did(this);
+    },
+    /** Confirm's Time row: a Veo marker moved to where the video is. */
+    veoTime(id: string, t: number | null){ setVeoTime(mark(id), t); return did(this); },
+    /** Check's why for a dead ball. */
+    why(id: string, r: Stoppage | 'other'){ checkWhy(mark(id), r); return did(this); },
+    /** ✓ on a suggestion. */
+    accept(eventId: string){
+      const e = state.events.find(x => x.id === eventId);
+      if(!e) throw new Error('No event '+eventId);
+      acceptSuggestion(e);
+      return did(this);
+    },
+  };
+}

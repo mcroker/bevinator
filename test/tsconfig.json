@@ -1,0 +1,8 @@
+{
+  // The tests: as the app, plus Node's types (fs, __dirname) kept out of src.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "chrome", "node"]
+  },
+  "include": [".", "../src", "../vitest.config.ts"]
+}
