@@ -303,8 +303,9 @@ export function markRestartKick(): TrackMark | null {
 
 /* ---- marking ---- */
 
-function addMark(m: Omit<TrackMark, 'id' | 'half' | 'time' | 't'>, lead = 0, at?: number): TrackMark | null {
-  const half = videoHalf() ?? (state.currentHalf === 'all' ? null : state.currentHalf);
+function addMark(m: Omit<TrackMark, 'id' | 'half' | 'time' | 't'>, lead = 0, at?: number, inHalf?: HalfNum): TrackMark | null {
+  // inHalf: a half's whistle marked for a given half (Confirm's Halves), before the video can tell.
+  const half = inHalf ?? videoHalf() ?? (state.currentHalf === 'all' ? null : state.currentHalf);
   if(!half) return null;
   // lead: a hair earlier, so a mark implied by this one sorts before it.
   // at: a set moment instead of now (a click snapped to its restart).
@@ -693,8 +694,8 @@ export function toggleMatchClock(): TrackMark | null {
 }
 
 /** The start or end of a half: the end is the final whistle. */
-export function markPeriod(value: 'start' | 'end'): TrackMark | null {
-  return addMark({kind: 'period', value});
+export function markPeriod(value: 'start' | 'end', half?: HalfNum): TrackMark | null {
+  return addMark({kind: 'period', value}, 0, undefined, half);
 }
 
 export function removeMark(id: string){

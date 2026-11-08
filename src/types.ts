@@ -156,7 +156,10 @@ export interface Snapshot {
     the first half, camera-relative. On the match, so everyone tagging the
     recording shares it. */
 export interface CameraSetup {
-  cal?: {halfX: number; halfZ: number; angle: number; perMetre: number};
+  cal?: {halfX: number; halfZ: number; angle: number; perMetre: number; near?: number};
+  /** The calibration's clicks on Veo's ground (projection.ts CalPoint), so
+      they can be shown and dragged later. Older builds have only `cal`. */
+  pts?: Partial<Record<'halfNear' | 'halfFar' | 'left22' | 'right22' | 'touch', {x: number; z: number}>>;
   attack?: 'left' | 'right';
 }
 

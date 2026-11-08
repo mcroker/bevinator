@@ -292,6 +292,9 @@
   font-family: 'Barlow'; font-size: 13px; padding: 4px 6px; border-radius: 6px;
 }
 .lt-chk-mode .mode-toggle{ margin-left: auto; }
+.lt-check li > button.lt-setup-video{ flex: 1; font-size: 14px; padding: 8px 12px; }
+.lt-check li > button.lt-setup-video.needed{ border-color: var(--amber); color: var(--amber); }
+.lt-check li > button.lt-setup-video.active{ background: var(--amber); border-color: var(--amber); color: var(--ink); }
 .lt-check input[type="number"]{
   width: 52px; background: var(--ink); border: 1px solid var(--line); color: var(--text);
   font-family: 'Barlow'; font-size: 13px; padding: 5px 6px; border-radius: 6px;
@@ -368,3 +371,12 @@
 .lt-keys-window{ padding: 12px 16px; overflow-y: auto; font-size: 13px; border-left: none; }
 .lt-keys-window .lt-key{ grid-template-columns: 96px 1fr; }
 .lt-reset{ display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+
+/* Confirm's head: the halves, while one is missing (HalvesHead). */
+.lt-halves{ border: 1px solid var(--amber); border-radius: 8px; padding: 6px 10px 2px; margin: 0 0 8px; }
+.lt-halves h4{ margin: 2px 0 4px; font-size: 13px; }
+.lt-halves .lt-check li:last-child{ border-bottom: 0; }
+/* The tag pad folded away (a pass's padFolded: Confirm). */
+.lt-tagpad-fold{ margin: 0 0 8px; }
+.lt-tagpad-fold > summary{ cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 0; }
+.lt-tagpad-fold[open] > summary{ margin-bottom: 6px; }

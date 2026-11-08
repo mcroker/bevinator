@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { state } from '../../src/state';
-import { veoHalfStarts, veoIdOf, veoTrackMarks, veoWindowMarkers } from '../../src/ext/veoMarks';
+import { halfStarts, veoHalfStarts, veoIdOf, veoTrackMarks, veoWindowMarkers } from '../../src/ext/veoMarks';
 import { halfOf, videoLabelAt } from '../../src/session/video';
 
 const MS = [
@@ -39,6 +39,24 @@ describe('Veo markers', () => {
     state.dismissed = ['veo-half-27000'];
     expect(veoHalfStarts(MS)).toEqual([60]);
     state.dismissed = [];
+  });
+
+  test('with one Veo half start, Trace\'s own second-half start sets the halves', () => {
+    state.veoTimes = {}; state.dismissed = [];
+    const one = MS.filter(m => m.seconds !== 2700);
+    const h2 = {id: 'h2', kind: 'period' as const, value: 'start', half: 2 as const, t: 2690, time: '00:00'};
+    state.marks = [];
+    expect(halfStarts(one)).toEqual([60]);
+    state.marks = [h2];
+    expect(halfStarts(one)).toEqual([60, 2690]);
+    // So Veo's second-half scrum is the second half's.
+    expect(veoTrackMarks(one).find(m => m.id === 'veo-sc-30000')).toMatchObject({half: 2, time: '05:13'});
+    // Veo's start after Trace's H2 isn't H1's: Trace's own H1 start, else the video's.
+    state.marks = [h2, {...h2, id: 'h1', half: 1, t: 50}];
+    expect(halfStarts([{label: 'Half start', seconds: 2800}])).toEqual([50, 2690]);
+    state.marks = [h2];
+    expect(halfStarts([{label: 'Half start', seconds: 2800}])).toEqual([0, 2690]);
+    state.marks = [];
   });
 
   test('match time within the half', () => {

@@ -95,7 +95,7 @@ export interface CameraData {
 }
 
 /* Veo indexes camera directions at NTSC 29.97fps, one frame behind. */
-const CAM_FPS = 30000 / 1001;
+export const CAM_FPS = 30000 / 1001;
 
 export function cameraDirAt(d: CameraData, seconds: number): CameraDir {
   const n = d.dirs.length / 3;

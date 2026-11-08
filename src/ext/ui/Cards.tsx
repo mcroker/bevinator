@@ -31,7 +31,7 @@ import {
   closeNudge, openNudge, setView, suggestedLabel, tagAccept, toggleHideType, toggleOverlay, toggleTagNames,
   unconfirmed, VEO_WHY, veoAcceptAll, veoChoice, veoConfirm, veoPending,
   whyChoices, markerSpec, offenceSpec, eventSpec, checkEvent, checkGuess, checkGuessWhy, checkWhy, decideEvent, isMark, itemAdvantage, itemClip, markerEventFor, playAdvantage, markerType,
-  askedOn, passName, setVeoTime, veoShift, confirmDecide, confirmList, itemNav, nextToDo, openItem, stepItem, veoName,
+  askedOn, passName, setVeoTime, halfWhistles, halvesMissing, markWhistle, veoShift, confirmDecide, confirmList, itemNav, nextToDo, openItem, stepItem, veoName, rucksChoices,
 } from '../passes';
 import { PlaybackOptions } from './PlayBar';
 import { listOf, passes } from '../../listFilter';
@@ -87,14 +87,17 @@ export function SetupCard(){
   const [squad, setSquad] = useState<string | null>(null);
   return <div className="card lt-details">
     <h3>Setup</h3>
+    <TagPad view="setup"/>
     <div className="meta-inputs lt-names"><NameInputs/></div>
     <ul className="lt-check">
       <Check ok={named} title="Team names" text={named ? state.team+' v '+state.opp : 'Fill in both above'}/>
-      <Check ok={halves} title="Halves" text={halves ? 'From Veo\'s Half start markers' : 'No Half start markers in Veo: pick H1 / H2 while tagging'}/>
+      <Check ok={halves} title="Halves" text={halves ? 'From the Half start markers' : 'Veo hasn\'t marked both half starts: mark them at the head of Confirm'}/>
       <Check ok={!!state.date} title="Date" text={state.date ? fmtDate(state.date) : 'Not set'}>
         <input type="date" className="lt-date" value={state.date} onChange={e => setDate(e.target.value)} title="The match's date. Taken from Veo's recording; change it if the recording was another day."/></Check>
-      <Check ok={!!cam?.calibrated} title="Pitch calibration" text={cam?.calibrated ? 'Done' : cam ? 'Click halfway, then a 22, on the video' : noCam ? 'Not available: Veo gives no camera data for this recording' : 'Waiting for Veo\'s camera data…'}>
-        <button disabled={!cam} onClick={() => command('calibrate')}>Calibrate</button></Check>
+      <li className="lt-chk-video"><button className={'lt-setup-video'+(cam?.calibrating ? ' active' : cam && (!cam.calibrated || !cam.attack) ? ' needed' : '')} disabled={!cam} onClick={() => command('calibrate')}>
+        {cam?.calibrating ? 'Close video setup' : 'Setup video'}</button>
+        <Info tip="Steps through the video: shows a view of halfway (near and far side), each 22 and the near touchline for you to click on, then asks which way we attack. Each click is a marker you can drag, or clear, later; open it again any time."/></li>
+      <Check ok={!!cam?.calibrated} title="Pitch calibration" text={cam?.calibrated ? 'Done'+(cam.points ? ' · '+cam.points+' of 5 points' : '') : cam ? 'Setup video: halfway, a 22, the touchline' : noCam ? 'Not available: Veo gives no camera data for this recording' : 'Waiting for Veo\'s camera data…'}/>
       <Check ok={!!cam?.attack} title="H1 attack direction" text={cam?.attack ? 'Towards the camera\'s '+cam.attack : cam ? 'Not set' : 'Needs Veo\'s camera data'}>
         <button disabled={!cam} onClick={() => command('toggleAttack')}>Swap</button></Check>
       <li className="lt-chk-mode"><span className="ck">·</span><span className="ct">Workflow</span>
@@ -278,12 +281,15 @@ const sharedRow = (view: View) => (x: Source): Partial<LogRow> => isMark(x) ? {}
 
 function ConfirmOwn({x}: {x: Item}){
   const m = x as TrackMark, p = veoPending(m);
+  // Why its event's suggestion says what it does (a score: which end the camera faced, in which half).
+  const e = markerEventFor(m), why = e?.auto && isSuggested(e) ? suggestionReason(e) : undefined;
   return <>
     <div className="rv-line">
       <span className="rv-t">H{m.half} {m.time}</span>
       <span className="rv-l">{veoName(m)}</span>
       <span className={p ? 'rv-badge' : 'rv-ctx'}>{p ? 'To confirm' : 'Accepted'}</span>
     </div>
+    {why && <div className="rv-why">Suggested: {why}</div>}
     <PlayItem view="confirm" x={m}/>
     <TimeRow m={m}/>
     {markerType(m) && <MarkerRows m={m}/>}
@@ -335,7 +341,7 @@ function TimingOwn({x}: {x: Item}){
       <span className={ruckDone(e) ? 'rv-ctx' : 'rv-badge'}>{e.dur != null ? 'Ruck '+e.dur.toFixed(1)+' s' : e.attrs?.ruck === 'none' ? 'No ruck' : 'To time'}</span>
     </div>
     <PlayItem view="rucks" x={e}/>
-    <AddPad view="rucks"/>
+    <AddPad view="rucks" buttons={rucksChoices()}/>
   </>;
 }
 
@@ -377,6 +383,8 @@ type DiscreteUi = {
   Own: (p: {x: Item}) => ReactNode;
   /** What the list adds to the pass's own rows. */
   own?: () => (x: Source) => Partial<LogRow>;
+  /** At the head of the card, above the box. */
+  Head?: () => ReactNode;
   /** In the list's head, and above it. */
   Actions?: () => ReactNode;
   Above?: () => ReactNode;
@@ -387,9 +395,7 @@ type DiscreteUi = {
 };
 
 const DISCRETE_UI: Record<DiscreteView, DiscreteUi> = {
-  confirm: {className: 'lt-confirm', tip: CONFIRM_TIP, what: 'no markers from Veo yet', Own: ConfirmOwn, own: () => confirmRow, Actions: ConfirmActions, msg: 'confirm',
-    // The half's whistles, for a recording Veo hasn't marked them on.
-    Above: () => <AddPad view="confirm"/>,
+  confirm: {className: 'lt-confirm', tip: CONFIRM_TIP, what: 'no markers from Veo yet', Own: ConfirmOwn, own: () => confirmRow, Actions: ConfirmActions, msg: 'confirm', Head: HalvesHead,
     listTitle: 'Veo\'s markers', empty: 'Veo\'s lineouts, scrums, tries, conversions and half starts and ends show here once it has drawn them.'},
   check: {className: 'lt-checkpass', tip: CHECK_TIP, what: 'what Trace gave', Own: CheckOwn, own: () => x => ({badge: needsWhy(x as TrackMark) ? 'why?' : ''}),
     listTitle: 'From Trace', empty: 'Nothing from Trace yet: its dead balls, and the turnovers and 22m entries worked out from its clicks, show here.'},
@@ -403,6 +409,27 @@ const DISCRETE_UI: Record<DiscreteView, DiscreteUi> = {
     listTitle: 'To name', empty: 'Nothing to name yet: events of the kinds chosen in Setup show here.'},
 };
 
+/* Confirm's head: the halves, before anything else, while one is
+   missing or Veo's still wants confirming. Which half a moment is in
+   says which way we attack, so whose every try and set piece is. */
+function HalvesHead(){
+  const ws = halfWhistles();
+  if(!halvesMissing() && !ws.some(w => w.mark && veoPending(w.mark))) return null;
+  return <div className="lt-halves">
+    <h4>Halves first <Info tip={'Which half a moment is in says which way we attack, so whose every try, conversion and set piece is. Veo hasn\'t marked them all: find each missing one on the video (Go near jumps to roughly where it should be) and press Mark here at the kick-off or the final whistle. Veo\'s own are confirmed first.'}/></h4>
+    <ul className="lt-check">{ws.map(w => {
+      const m = w.mark, pending = !!m && veoPending(m);
+      return <Check key={w.name} ok={!!m && !pending} title={w.name}
+        text={m ? (isExternal(m) ? (pending ? 'Veo\'s, to confirm' : 'Veo\'s') : 'Marked')+' · '+m.time : 'Missing'+(w.near != null ? ' · look near '+fmtClock(w.near) : '')}>
+        {pending && <button onClick={() => openItem('confirm', m)}>Open</button>}
+        {!m && w.near != null && <button onClick={() => command('seek', w.near!)} title="Jump to roughly where it should be, from the gaps between Veo's other markers">Go near</button>}
+        {!m && <button onClick={() => markWhistle(w)} disabled={w.after != null && videoNow() <= w.after}
+          title={w.after != null && videoNow() <= w.after ? 'Play on past the whistle before it first' : 'Mark the '+w.name+' where the video is now'}>Mark here</button>}
+      </Check>;
+    })}</ul>
+  </div>;
+}
+
 /** A discrete pass's card: the same for all five. */
 export function DiscreteCard({view}: {view: DiscreteView}){
   useStore();
@@ -414,6 +441,7 @@ export function DiscreteCard({view}: {view: DiscreteView}){
   const decorate = (it: Source): Partial<LogRow> => x.own(it) ? own?.(it) ?? {} : shared(it);
   return <>
     <PassCard className={u.className} title={<>{d.name} — <span>{left ? left+' to do' : n.list.length ? 'all done' : u.what}</span></>} tip={u.tip}
+      head={u.Head && <u.Head/>}
       box={<DiscreteBox view={view} className={'lt-'+view+'-box'} empty={u.empty}>{it =>
         x.own(it) ? <u.Own x={it}/> : isMark(it) ? <Plain view={view} x={it}/> : <EventBox view={view} e={it}/>}</DiscreteBox>}
       list={<>
@@ -493,7 +521,7 @@ export function TrackCard(){
   };
   return <div className="card lt-track">
     <h3>Trace — ball position, live / dead, clock <Info tip={TRACK_TIP}/></h3>
-    <AddPad view="track"/>
+    <TagPad view="track"/>
     <p className="lt-vidmap-msg"><Msg k="track"/></p>
     <div className="lt-track-head">
       <span>Tracked so far</span>
@@ -516,7 +544,7 @@ export function PTagCard(){
   return <div className="card lt-ptag">
     <div className="lt-ptag-head">
       <button className="lt-ptag-all" onClick={() => { state.allTags = !state.allTags; changed(); }} title="The full set of tag buttons, by tab">All buttons</button></div>
-    <AddPad view="tag"/>
+    <TagPad view="tag"/>
   </div>;
 }
 

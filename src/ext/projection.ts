@@ -84,8 +84,10 @@ export function contentRect(v: HTMLVideoElement){
 
 /** halfX, halfZ: a point on halfway (on Veo's centre line, z = 0). angle:
     halfway's turn from Veo's z axis. Saves from before angles had neither
-    halfZ nor angle, which read as 0: Veo's axes. */
-export interface Calibration { halfX: number; halfZ: number; angle: number; perMetre: number; }
+    halfZ nor angle, which read as 0: Veo's axes. near: where the near
+    touchline is across, from that point along halfway (metres, negative);
+    without it, Veo's near edge (−fieldWidth / 2). */
+export interface Calibration { halfX: number; halfZ: number; angle: number; perMetre: number; near?: number; }
 
 export const HALF_TO_22 = 28;          // metres on the map
 const MAP_WIDTH_M = PITCH_W / 10;      // 70m
@@ -111,12 +113,6 @@ export function halfwayFrom(a: Ground, b: Ground): Pick<Calibration, 'halfX' | '
   return {halfX: a.x - a.z * dx / dz, halfZ: 0, angle};
 }
 
-/** Halfway's line and a click on either 22. */
-export function calibrationFrom(half: Pick<Calibration, 'halfX' | 'halfZ' | 'angle'>, g22: Ground): Calibration | null {
-  const per = Math.abs(along(half, g22)) / HALF_TO_22;
-  return per > 0.2 ? {...half, perMetre: per} : null;
-}
-
 // Halfway's direction (t, near → far) and the pitch's length (n), in Veo's x, z.
 const axes = (c: Pick<Calibration, 'angle'>) => {
   const s = Math.sin(c.angle), k = Math.cos(c.angle);
@@ -127,18 +123,51 @@ function along(c: Pick<Calibration, 'halfX' | 'halfZ' | 'angle'>, g: Ground){
   return (g.x - c.halfX) * nx + (g.z - c.halfZ) * nz;
 }
 
+const nearOf = (d: CameraData, cal: Calibration) => cal.near ?? -d.fieldWidth / 2;
+function acrossOf(c: Pick<Calibration, 'halfX' | 'halfZ' | 'angle'>, g: Ground){
+  const {tx, tz} = axes(c);
+  return (g.x - c.halfX) * tx + (g.z - c.halfZ) * tz;
+}
+
+/** The calibration's clicks, kept on the match (CameraSetup.pts) so they
+    show as markers and can be dragged: halfway near and far side, a point
+    on each 22 (camera-left, camera-right) and on the near touchline. */
+export type CalPoint = 'halfNear' | 'halfFar' | 'left22' | 'right22' | 'touch';
+export type CalPoints = Partial<Record<CalPoint, Ground>>;
+
+/** The calibration from whichever clicks there are, or why not. Halfway
+    needs both its clicks and at least one 22; with both 22s the scale is
+    the distance between them, which doesn't depend on where halfway was
+    clicked. The near touchline is optional. */
+export function calibrationFromPoints(p: CalPoints): Calibration | string {
+  if(!p.halfNear || !p.halfFar) return 'Click halfway on both sides of the pitch.';
+  const half = halfwayFrom(p.halfNear, p.halfFar);
+  if(typeof half === 'string') return half;
+  const l = p.left22 && along(half, p.left22), r = p.right22 && along(half, p.right22);
+  if(l !== undefined && l > -0.2 * HALF_TO_22) return 'The left 22 point is not left of halfway.';
+  if(r !== undefined && r < 0.2 * HALF_TO_22) return 'The right 22 point is not right of halfway.';
+  const per = l !== undefined && r !== undefined ? (r - l) / (2 * HALF_TO_22)
+    : l !== undefined ? -l / HALF_TO_22 : r !== undefined ? r / HALF_TO_22 : 0;
+  if(!(per > 0.2)) return 'Click on at least one 22.';
+  const cal: Calibration = {...half, perMetre: per};
+  if(p.touch){
+    const near = acrossOf(half, p.touch);
+    if(near < 0) cal.near = near;
+  }
+  return cal;
+}
+
 export function groundToPitch(d: CameraData, cal: Calibration, g: Ground){
-  const {tx, tz} = axes(cal);
-  const across = (g.x - cal.halfX) * tx + (g.z - cal.halfZ) * tz;
+  const across = acrossOf(cal, g) - nearOf(d, cal);
   return {
-    x: (across / d.fieldWidth + .5) * PITCH_W,
+    x: across / d.fieldWidth * PITCH_W,
     y: MAP_HALF_Y + along(cal, g) / cal.perMetre * 10,
   };
 }
 
 export function pitchToGround(d: CameraData, cal: Calibration, p: {x: number; y: number}): Ground {
   const {tx, tz, nx, nz} = axes(cal);
-  const a = (p.x / PITCH_W - .5) * d.fieldWidth, b = (p.y - MAP_HALF_Y) / 10 * cal.perMetre;
+  const a = p.x / PITCH_W * d.fieldWidth + nearOf(d, cal), b = (p.y - MAP_HALF_Y) / 10 * cal.perMetre;
   return {x: cal.halfX + a * tx + b * nx, z: cal.halfZ + a * tz + b * nz};
 }
 

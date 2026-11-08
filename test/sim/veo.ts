@@ -20,7 +20,7 @@ import { markZone, setExternalMarks } from '../../src/track';
 import { setHalf } from '../../src/tagging';
 import { halfOf, halvesKnown } from '../../src/session/video';
 import { readMarkers, type VeoMarker } from '../../src/ext/veo';
-import { rehalveEvents, veoHalfStarts, veoTime, veoTrackMarks } from '../../src/ext/veoMarks';
+import { halfStarts, rehalveEvents, veoTime, veoTrackMarks } from '../../src/ext/veoMarks';
 import { checkWhy, confirmChoose, confirmDecide, detailsClick, PASS_DEFS, passKey, setVeoTime, setView } from '../../src/ext/passes';
 import { reviewChoose } from '../../src/review';
 import { setSquadFromText } from '../../src/players';
@@ -63,7 +63,7 @@ export async function simVeo(markers: VeoMarker[], duration = 5400){
   /* What the Veo tab does after anything changes. */
   function settle(){
     setExternalMarks(veoTrackMarks(readMarkers()).filter(m => !state.dismissed.includes(m.id)));
-    const starts = veoHalfStarts();
+    const starts = halfStarts();
     if(halvesKnown(starts)){
       rehalveEvents(starts);
       const h = halfOf(video.currentTime, starts);

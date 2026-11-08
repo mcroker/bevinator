@@ -1,13 +1,14 @@
 /* The one set of buttons for adding events and marks at the video's
-   time, on every pass that adds anything: Track's marks, Tag's events,
-   Rucks' timings, and the tag pad on every discrete pass (`TagPad`: Tag's
-   buttons, the pass's own types big). What each pass offers is
-   `addButtons` / `tagButtons` (ext/passes.ts), beside the same pass's
-   keys; this only draws it. */
+   time: the tag pad (`TagPad`), one box on every pass, holding the pass's
+   own add buttons and Tag's (which are big is the pass's `bigTags`). Every
+   event goes in it, never a pad of its own. What each pass offers is
+   `tagButtons` (ext/passes.ts), beside the same pass's keys; this only
+   draws it. (AddPad with `buttons` also draws an open item's choices in
+   its box: Timing's.) */
 
 import { state, type View } from '../../state';
 import { useStore, useVideo } from '../../ui/hooks';
-import { addButtons, tagButtons, type AddBtn } from '../passes';
+import { PASS_DEFS, addButtons, tagButtons, type AddBtn } from '../passes';
 
 const Btn = ({b}: {b: AddBtn}) =>
   <button data-usage={b.usage ?? b.id} className={'tagbtn neutral'+(b.on ? ' on' : '')+(b.tone ? ' '+b.tone : '')} disabled={b.disabled}
@@ -26,5 +27,10 @@ export function AddPad({view = state.view, buttons, kind = view}: {view?: View; 
   </div>;
 }
 
-/** Tag's buttons on a pass other than Tag: its own types big, the rest small. */
-export const TagPad = ({view = state.view}: {view?: View}) => <AddPad view={view} buttons={tagButtons(view)} kind="tags"/>;
+/** Tag's buttons on a pass other than Tag: its own types big, the rest
+    small. Folded away to start with where the pass says (`padFolded`):
+    opened, it stays open while the panel is up. */
+export function TagPad({view = state.view}: {view?: View}){
+  const pad = <AddPad view={view} buttons={tagButtons(view)} kind="tags"/>;
+  return PASS_DEFS[view].padFolded ? <details className="lt-tagpad-fold"><summary>Add or tag</summary>{pad}</details> : pad;
+}

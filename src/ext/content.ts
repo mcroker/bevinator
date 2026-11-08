@@ -25,7 +25,7 @@ import { disconnect, onCommand, postVideo } from '../session/link';
 import { hubBus } from '../session/bus';
 import { getVideo, halfOf, halvesKnown, type VideoState } from '../session/video';
 import { clearOldFirestoreKeys, findVideo, loadCameraData, matchDate, matchSlug, matchTeams, readMarkers } from './veo';
-import { rehalveEvents, veoAt, veoHalfStarts, veoTime, veoTrackMarks, veoWindowMarkers } from './veoMarks';
+import { halfStarts, ownStart, rehalveEvents, veoAt, veoTime, veoTrackMarks, veoWindowMarkers } from './veoMarks';
 import { createVideoPlace, type VideoPlace } from './video-place';
 import { createTimelineRows } from './timeline-rows';
 import { createPlayFollower } from './play';
@@ -184,9 +184,8 @@ function storageFor(slug: string): StorageAdapter {
    lands on the same one without passing codes around. */
 const sharedIdFor = (slug: string) => 'veo-' + slug.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60);
 
-// Veo's markers and video as the app sees them: veoMarks.ts, shared with
-// the harness and the tests' simulated Veo.
-const halfStarts = veoHalfStarts;
+// Veo's markers and video as the app sees them, and where the halves
+// start: veoMarks.ts, shared with the harness and the tests' simulated Veo.
 
 /* The windows detached from this tab connect here (panel.tsx): the panel
    ('livetag'), the timeline ('livetag-timeline'), the keys ('livetag-keys'),
@@ -306,7 +305,12 @@ async function mount(slug: string){
   onCommand('pause', () => veoTime.pause!());
   onCommand('togglePlay', () => { const v = findVideo(); if(v){ if(v.paused) v.play().catch(() => {}); else v.pause(); } });
   onCommand('toggleMute', () => { const v = findVideo(); if(v) v.muted = !v.muted; });
-  onCommand('skip', (d: number) => { const v = findVideo(); if(v) v.currentTime = Math.max(0, v.currentTime + (Number(d) || 0)); });
+  // Kept within the video: past its end would end it (and Veo's player with it).
+  onCommand('skip', (d: number) => {
+    const v = findVideo(); if(!v) return;
+    const end = Number.isFinite(v.duration) ? v.duration : Infinity;
+    v.currentTime = Math.min(end, Math.max(0, v.currentTime + (Number(d) || 0)));
+  });
   onCommand('rate', (r: number) => { rate = Number(r) || 1; const v = findVideo(); if(v) v.playbackRate = rate; sendVideo(); });
   onCommand('nextVeoEvent', (d: number) => nextVeoEvent(Number(d) || 1));
   onCommand('togglePlace', () => videoPlace?.togglePlace());
@@ -335,7 +339,7 @@ async function mount(slug: string){
     if(current !== entry) return;
     if(!data){ noCam = true; sendVideo(); return; }
     // The half of the frame being clicked, else the half being tagged.
-    videoPlace = createVideoPlace(data, slug, halfNow, () => sendVideo());
+    videoPlace = createVideoPlace(data, slug, halfNow, () => sendVideo(), () => halfStarts()[0] ?? null);
     const vp = videoPlace;
     setCameraLook(t => vp.lookAt(t));
     setVideoClicks();
@@ -390,7 +394,8 @@ async function mount(slug: string){
   let decisionsSig = '';
   const unsub = subscribe(() => {
     if(current !== entry) return;
-    const d = state.dismissed.join()+'#'+state.accepted.join()+'#'+JSON.stringify(state.veoTimes);
+    // Trace's own half starts set the halves when Veo has none (halfStarts).
+    const d = state.dismissed.join()+'#'+state.accepted.join()+'#'+JSON.stringify(state.veoTimes)+'#'+ownStart(1)+'/'+ownStart(2);
     // Read Veo's markers afresh: a half start rejected, restored or moved
     // moves the halves the others fall in.
     if(d !== decisionsSig){ decisionsSig = d; markerSig = ''; readVeo(); }

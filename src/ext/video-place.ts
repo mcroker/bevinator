@@ -9,10 +9,10 @@ import { addMapItem, type PitchPoint } from '../maps/interaction';
 import { activeMap } from '../maps/pitch';
 import { PITCH_H, PITCH_W } from '../maps/tools';
 import {
-  calibrationFrom, contentRect, defaultCalibration, groundToPitch, groundToVideo, halfwayFrom,
-  lookAlong, pitchToGround, videoToGround, type Calibration, type Ground,
+  calibrationFromPoints, contentRect, defaultCalibration, groundToPitch, groundToVideo,
+  lookAlong, pitchToGround, videoToGround, type CalPoint, type CalPoints, type Calibration, type Ground,
 } from './projection';
-import { findVideo, isStandardView, type CameraData } from './veo';
+import { CAM_FPS, cameraDirAt, findVideo, isStandardView, type CameraData } from './veo';
 import { say as sayIn } from '../flash';
 import type { CamState } from '../session/video';
 import { KEY, keyFor } from '../keys';
@@ -23,7 +23,21 @@ import { cleanCamera } from '../sanitize';
 import { attacksLeft } from '../track';
 import type { CameraSetup } from '../types';
 
-type Mode = 'off' | 'place' | 'calHalf' | 'calHalf2' | 'cal22' | 'track';
+type Mode = 'off' | 'place' | 'cal' | 'track';
+
+/* Setup video, the calibration wizard: one step per spot to click, then
+   which way we attack. Each step with a `target` (map units in the camera's
+   frame: x = 0 the near touchline, y = 0 the camera-left dead-ball line)
+   seeks the video to a moment the camera looked at it (`viewsFor`). */
+interface CalStep { key: CalPoint | 'attack'; name: string; short: string; tip: string; target?: PitchPoint[]; optional?: boolean }
+const STEPS: CalStep[] = [
+  {key: 'halfNear', name: 'Halfway, near side', short: '½ near', tip: 'Click on the halfway line on the near side of the pitch.', target: [{x: 80, y: 600}]},
+  {key: 'halfFar', name: 'Halfway, far side', short: '½ far', tip: 'Click on the halfway line on the far side of the pitch.', target: [{x: 620, y: 600}]},
+  {key: 'left22', name: 'Left 22', short: '22 ←', tip: 'Click anywhere on the 22 on the camera\'s left.', target: [{x: 350, y: 320}]},
+  {key: 'right22', name: 'Right 22', short: '22 →', tip: 'Click anywhere on the 22 on the camera\'s right. One 22 will do; both are more accurate.', target: [{x: 350, y: 880}], optional: true},
+  {key: 'touch', name: 'Near touchline', short: 'Touch', tip: 'Click on the near touchline, where the camera has panned to one side. Optional: it places across the pitch exactly.', target: [{x: 0, y: 250}, {x: 0, y: 950}], optional: true},
+  {key: 'attack', name: 'Direction of play', short: 'Attack', tip: 'Which way do we attack in the first half? The second half swaps.'},
+];
 
 export interface VideoPlace {
   togglePlace(): void;
@@ -76,7 +90,10 @@ export type OverlayFn = () => {y0?: number; y1?: number; colour?: string; words?
     ours (blue) or theirs (red). */
 export type ControlsFn = () => {key: string; label: string; on: boolean; title?: string; row?: number; tone?: 'us' | 'opp'; info?: boolean}[];
 
-export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 1 | 2, onChange: () => void): VideoPlace {
+/** `kickOff`: the first half's start in video seconds, if Veo has it, so the
+    direction step can show it. */
+export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 1 | 2, onChange: () => void,
+  kickOff: () => number | null = () => null): VideoPlace {
   let onClick: ClickFn | null = null;
   let overlay: OverlayFn | null = null;
   let controls: ControlsFn | null = null;
@@ -101,16 +118,23 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   banner.style.cssText = 'position:absolute;top:10px;left:10px;display:none;align-items:center;gap:10px;max-width:60%;'+
     'padding:8px 14px;border-radius:8px;pointer-events:auto;font:700 16px Barlow,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.4);';
   for(const t of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick']) banner.addEventListener(t, e => e.stopPropagation());
-  banner.addEventListener('click', e => { if((e.target as HTMLElement).closest('[data-cal]')) startCalibrating(); });
+  banner.addEventListener('click', e => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cal],[data-wiz],[data-step]');
+    if(!el) return;
+    if(el.dataset.cal !== undefined) startCalibrating();
+    else if(el.dataset.step !== undefined) showStep(Number(el.dataset.step));
+    else wizard(el.dataset.wiz!);
+  });
   let bannerSig = '';
   function paintBanner(){
-    const text = mode === 'calHalf' ? 'Click on half-way, near side' : mode === 'calHalf2' ? 'Click on half-way, far side' : mode === 'cal22' ? 'Click on either 22m'
-      : mode === 'track' && !cal ? 'Video Calibration Required' : '';
+    if(mode === 'cal') return paintWizard();
+    const text = mode === 'track' && !cal ? 'Video Calibration Required' : '';
     const warn = mode === 'track';
     const sig = text+'|'+warn;
     if(sig === bannerSig) return;
     bannerSig = sig;
     banner.style.display = text ? 'flex' : 'none';
+    Object.assign(banner.style, {flexDirection: 'row', alignItems: 'center', maxWidth: '60%'});
     banner.style.background = warn ? 'rgba(232,69,44,.92)' : 'rgba(15,19,26,.85)';
     banner.style.border = '1px solid '+(warn ? '#E8452C' : '#F5A623');
     banner.style.color = warn ? '#FFFFFF' : '#F5A623';
@@ -126,6 +150,50 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
       b.style.cssText = 'font:600 13px Barlow,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;background:#FFFFFF;color:#0F131A;border:none;';
       banner.appendChild(b);
     }
+  }
+
+  /* The wizard's box: the steps (done ✓, the one on show lit, any can be
+     picked), what to click, and its buttons. */
+  const btnCss = (on: boolean) => 'font:600 13px Barlow,sans-serif;padding:5px 11px;border-radius:6px;cursor:pointer;'+
+    (on ? 'background:#F5A623;color:#0F131A;border:1px solid #F5A623;' : 'background:rgba(15,19,26,.6);color:#E6E8EC;border:1px solid rgba(230,232,236,.35);');
+  function paintWizard(){
+    const s = STEPS[step], c = calibrationFromPoints(pts), ko = kickOff();
+    const sig = JSON.stringify([step, Object.keys(pts).sort(), typeof c === 'string' ? c : 'ok', firstHalfLeft, viewIx, views.length, ko !== null]);
+    if(sig === bannerSig) return;
+    bannerSig = sig;
+    Object.assign(banner.style, {display: 'flex', flexDirection: 'column', alignItems: 'stretch', maxWidth: 'min(560px, 70%)',
+      background: 'rgba(15,19,26,.88)', border: '1px solid #F5A623', color: '#E6E8EC'});
+    const done = (st: CalStep) => st.key === 'attack' ? firstHalfLeft !== null : !!pts[st.key];
+    const el = (tag: string, css: string, text = '') => { const e = document.createElement(tag); e.style.cssText = css; e.textContent = text; return e; };
+    const btn = (label: string, attrs: Record<string, string>, on = false, title = '') => {
+      const b = el('button', btnCss(on), label);
+      Object.assign(b.dataset, attrs);
+      if(title) b.title = title;
+      return b;
+    };
+    banner.innerHTML = '';
+    const head = el('div', 'display:flex;align-items:center;gap:8px;');
+    head.append(el('span', 'color:#F5A623;flex:1;', 'Setup video · '+(step + 1)+'/'+STEPS.length+' '+s.name+(s.optional ? ' (optional)' : '')),
+      btn('✕', {wiz: 'close'}, false, 'Close ('+keyFor('reject')+')'));
+    const chips = el('div', 'display:flex;flex-wrap:wrap;gap:4px;');
+    STEPS.forEach((st, i) => chips.appendChild(btn((done(st) ? '✓ ' : '')+st.short, {step: String(i)}, i === step, st.name)));
+    const tip = el('div', 'font:500 14px Barlow,sans-serif;', s.tip+(s.key !== 'attack' && pts[s.key] ? ' Drag its marker to adjust, or click again to move it.' : ''));
+    const row = el('div', 'display:flex;flex-wrap:wrap;gap:6px;');
+    if(step > 0) row.appendChild(btn('‹ Back', {wiz: 'back'}));
+    if(s.key === 'attack'){
+      row.appendChild(btn('← We attack left', {wiz: 'left'}, firstHalfLeft === true));
+      row.appendChild(btn('We attack right →', {wiz: 'right'}, firstHalfLeft === false));
+      if(ko !== null) row.appendChild(btn('▶ Kick-off', {wiz: 'kickoff'}, false, 'Play from the first half\'s kick-off'));
+    } else {
+      if(views.length > 1) row.appendChild(btn('Another view ('+(viewIx + 1)+'/'+views.length+')', {wiz: 'view'}, false, 'Another moment the camera looked there'));
+      if(pts[s.key]) row.appendChild(btn('Clear', {wiz: 'clear'}, false, 'Take this point off'));
+    }
+    const last = step === STEPS.length - 1;
+    row.appendChild(btn(last ? 'Done ✓' : (done(s) ? 'Next ›' : s.optional ? 'Skip ›' : 'Next ›'), {wiz: last ? 'close' : 'next'}, done(s)));
+    const ok = typeof c !== 'string';
+    const status = el('div', 'font:600 12.5px Barlow,sans-serif;color:'+(ok ? '#6FCF97' : '#F5A623')+';',
+      ok ? '✓ Calibrated: the lines drawn should sit on the painted ones.' : c);
+    banner.append(head, chips, tip, row, status);
   }
 
   function paintControls(){
@@ -182,10 +250,13 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   let firstHalfLeft: boolean | null = null;
   let mode: Mode = 'off';
   let lines = false;
-  let calFirst: Ground | null = null;
-  let calHalf: Pick<Calibration, 'halfX' | 'halfZ' | 'angle'> | null = null;
-  // The calibration's clicks, marked on the video until the lines go off.
-  let calPts: Ground[] = [];
+  // The calibration's clicks (on the match), marked on the video while
+  // setting up or with the lines on.
+  let pts: CalPoints = {};
+  // The wizard's step on show, the moments found to show it and which.
+  let step = 0, views: number[] = [], viewIx = 0;
+  // A marker being dragged.
+  let dragging: CalPoint | null = null;
   let resumeMode: Mode = 'off';
   let down: {u: number; v: number} | null = null;
 
@@ -202,10 +273,12 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   // Calibrating can start from Maps or from Setup; say it in both.
   const say = (text: string) => { for(const k of ['vid', 'setup', 'track', 'confirm', 'review'] as const) sayIn(k, text); };
   const calibration = () => cal || defaultCalibration(data);
-  const calibrating = () => mode === 'calHalf' || mode === 'calHalf2' || mode === 'cal22';
+  const calibrating = () => mode === 'cal';
 
   const fromMatch = () => {
+    if(dragging) return;
     cal = state.camera.cal ? {...state.camera.cal} : null;
+    pts = {...state.camera.pts};
     firstHalfLeft = state.camera.attack ? state.camera.attack === 'left' : null;
   };
   const setCamera = (patch: CameraSetup) => {
@@ -349,13 +422,15 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
 
   /* Where calibration was clicked, as the targets on engineering drawings
      and test rigs: a circle in quarters, two black and two white, with a
-     cross hair through it and its number beside it. They're kept on the
+     cross hair through it and its name beside it (the step on show ringed
+     amber). They're kept on the
      ground, so they stay on the spot clicked as the camera pans. */
   function drawCalMarks(g: CanvasRenderingContext2D, v: HTMLVideoElement){
-    if(!calPts.length) return;
+    if(mode !== 'cal' && !lines) return;
     const dpr = window.devicePixelRatio || 1, W = canvas.width, H = canvas.height;
     const r = 11 * dpr, arm = 20 * dpr;
-    calPts.forEach((p, i) => {
+    const shown = STEPS.flatMap((s, i) => s.key !== 'attack' && pts[s.key] ? [{p: pts[s.key]!, label: s.short, on: mode === 'cal' && i === step}] : []);
+    shown.forEach(({p, label, on}) => {
       const q = groundToVideo(data, v.currentTime, p);
       if(!q || q.u < -0.1 || q.u > 1.1 || q.v < -0.1 || q.v > 1.1) return;
       const x = q.u * W, y = q.v * H;
@@ -376,17 +451,17 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
       }
       g.beginPath();
       g.arc(x, y, r, 0, Math.PI * 2);
-      g.strokeStyle = '#F5A623';
-      g.lineWidth = 2 * dpr;
+      g.strokeStyle = on ? '#F5A623' : '#FFFFFF';
+      g.lineWidth = (on ? 3 : 2) * dpr;
       g.stroke();
       g.font = '700 '+Math.round(14 * dpr)+'px Barlow, sans-serif';
       g.textAlign = 'left';
       g.textBaseline = 'bottom';
       g.lineWidth = 3 * dpr;
       g.strokeStyle = '#0F131A';
-      g.strokeText(String(i + 1), x + r + 3 * dpr, y - r * 0.4);
-      g.fillStyle = '#F5A623';
-      g.fillText(String(i + 1), x + r + 3 * dpr, y - r * 0.4);
+      g.strokeText(label, x + r + 3 * dpr, y - r * 0.4);
+      g.fillStyle = on ? '#F5A623' : '#FFFFFF';
+      g.fillText(label, x + r + 3 * dpr, y - r * 0.4);
     });
   }
 
@@ -404,13 +479,61 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     return g;
   }
 
+  /* The marker under a spot on the video, within a finger's reach. */
+  function markerAt(uv: {u: number; v: number}): CalPoint | null {
+    const v = findVideo(), r = layer.getBoundingClientRect();
+    if(!v) return null;
+    let best: CalPoint | null = null, bestD = 18;
+    for(const s of STEPS){
+      if(s.key === 'attack' || !pts[s.key]) continue;
+      const q = groundToVideo(data, v.currentTime, pts[s.key]!);
+      if(!q) continue;
+      const d = Math.hypot((q.u - uv.u) * r.width, (q.v - uv.v) * r.height);
+      if(d < bestD){ best = s.key; bestD = d; }
+    }
+    return best;
+  }
+
   function onDown(e: PointerEvent){
     e.preventDefault();
     e.stopPropagation();
     // Tracking keeps the video playing: that's what makes it quick.
     if(mode !== 'track') findVideo()?.pause();
     down = uvOf(e);
+    if(mode === 'cal'){
+      dragging = markerAt(down);
+      if(dragging){
+        const i = STEPS.findIndex(s => s.key === dragging);
+        if(i !== step){ step = i; views = []; viewIx = 0; paint(); }
+      }
+    }
     layer.setPointerCapture(e.pointerId);
+  }
+
+  /* Dragging a marker moves its point, and the lines follow as it goes;
+     it's saved on letting go. Otherwise the cursor says what's draggable. */
+  function onMove(e: PointerEvent){
+    if(mode !== 'cal') return;
+    const uv = uvOf(e);
+    if(!dragging){ layer.style.cursor = markerAt(uv) ? 'grab' : 'crosshair'; return; }
+    layer.style.cursor = 'grabbing';
+    const v = findVideo();
+    const g = v && videoToGround(data, v.currentTime, uv.u, uv.v);
+    if(!g) return;
+    pts = {...pts, [dragging]: g};
+    const c = calibrationFromPoints(pts);
+    if(typeof c !== 'string') cal = c;
+    drawLines();
+  }
+
+  /* The points to the match, with the calibration they make (else the one
+     there was stays). */
+  function savePoints(){
+    const c = calibrationFromPoints(pts);
+    if(typeof c !== 'string'){ cal = c; lines = true; }
+    setCamera(typeof c !== 'string' ? {pts, cal: c} : {pts});
+    bannerSig = '';
+    paint();
   }
 
   function onUp(e: PointerEvent){
@@ -419,37 +542,20 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     const start = down;
     down = null;
     if(!start) return;
+    if(dragging){
+      dragging = null;
+      layer.style.cursor = 'grab';
+      savePoints();
+      return;
+    }
     const g1 = groundAt(start);
     if(!g1) return;
 
-    if(mode === 'calHalf'){
-      calFirst = g1;
-      calPts = [g1];
-      mode = 'calHalf2';
-      say('Now click on halfway on the far side (pan or move on if it\'s out of shot).');
-      paint();
-      return;
-    }
-    if(mode === 'calHalf2'){
-      const h = calFirst && halfwayFrom(calFirst, g1);
-      if(!h || typeof h === 'string'){ say(h || 'Click on halfway on the near side first.'); return; }
-      calHalf = h;
-      calPts.push(g1);
-      mode = 'cal22';
-      say('Now click anywhere on either 22.');
-      paint();
-      return;
-    }
-    if(mode === 'cal22'){
-      const c = calHalf && calibrationFrom(calHalf, g1);
-      if(!c){ say('That is too close to halfway. Click on a 22.'); return; }
-      cal = c;
-      calPts.push(g1);
-      setCamera({cal: c});
-      mode = resumeMode;
-      lines = true;
-      say('Calibrated. Check the drawn lines sit on the painted ones.');
-      paint();
+    if(mode === 'cal'){
+      const key = STEPS[step].key;
+      if(key === 'attack') return;
+      pts = {...pts, [key]: g1};
+      savePoints();
       return;
     }
 
@@ -484,26 +590,110 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
       .finished.then(() => ring.remove(), () => ring.remove());
   }
 
+  /* Moments the camera looked at one of `targets`: near the middle of the
+     picture, zoomed in and still, at least 30 s apart, best first. Every
+     half second of the recording is tried; it's quick. */
+  function viewsFor(targets: Ground[]): number[] {
+    const v = findVideo();
+    const end = Math.min(data.dirs.length / 3 / CAM_FPS, v && Number.isFinite(v.duration) ? v.duration : Infinity);
+    const scored: {t: number; s: number}[] = [];
+    for(let t = 1; t < end - 1; t += 0.5){
+      const a = cameraDirAt(data, t), b = cameraDirAt(data, t + 0.5);
+      const still = Math.abs(a.yaw - b.yaw) + Math.abs(a.pitch - b.pitch);
+      for(const g of targets){
+        const q = groundToVideo(data, t, g);
+        if(!q || q.u < .12 || q.u > .88 || q.v < .15 || q.v > .85) continue;
+        scored.push({t, s: Math.abs(q.u - .5) + Math.abs(q.v - .55) * .6 + a.vfov * .4 + still * 4});
+      }
+    }
+    scored.sort((x, y) => x.s - y.s);
+    const out: number[] = [];
+    for(const c of scored){
+      if(out.every(t => Math.abs(t - c.t) > 30)) out.push(c.t);
+      if(out.length >= 8) break;
+    }
+    return out;
+  }
+
+  function seekTo(t: number){
+    const v = findVideo();
+    if(!v) return;
+    v.pause();
+    v.currentTime = t;
+  }
+
+  /* A step on show: the video goes to a view of its spot (of the point
+     already clicked, if there is one, so its marker is in shot). */
+  function showStep(i: number){
+    step = Math.max(0, Math.min(STEPS.length - 1, i));
+    const s = STEPS[step];
+    views = [];
+    viewIx = 0;
+    if(s.key !== 'attack'){
+      const p = pts[s.key];
+      views = viewsFor(p ? [p] : (s.target ?? []).map(q => pitchToGround(data, calibration(), q)));
+      if(views.length) seekTo(views[0]);
+      else say('No clear view of that in this recording: find one and click it, or skip.');
+    }
+    bannerSig = '';
+    paint();
+  }
+
+  function wizard(action: string){
+    const s = STEPS[step];
+    if(action === 'next') return showStep(step + 1);
+    if(action === 'back') return showStep(step - 1);
+    if(action === 'view' && views.length){ viewIx = (viewIx + 1) % views.length; seekTo(views[viewIx]); paint(); return; }
+    if(action === 'clear' && s.key !== 'attack'){ const {[s.key]: _gone, ...rest} = pts; pts = rest; savePoints(); return; }
+    if(action === 'left' || action === 'right'){ setAttack(action === 'left'); return; }
+    if(action === 'kickoff'){ const t = kickOff(); const v = findVideo(); if(t !== null && v){ v.currentTime = t; v.play().catch(() => {}); } return; }
+    if(action === 'close') finish();
+  }
+
+  /* Closing the wizard takes its lines and markers off the picture; Lines
+     in View ▾ brings both back to check. */
+  function finish(){
+    mode = resumeMode;
+    lines = false;
+    dragging = null;
+    layer.style.cursor = 'crosshair';
+    bannerSig = '';
+    say(cal ? 'Video set up. Lines in View ▾ shows the pitch lines and markers again.' : '');
+    paint();
+  }
+
+  function setAttack(left: boolean){
+    firstHalfLeft = left;
+    setCamera({attack: left ? 'left' : 'right'});
+    say('In the first half we attack towards the camera\'s '+(left ? 'left' : 'right')+'; the second half swaps.');
+    bannerSig = '';
+    paint();
+  }
+
+  /* Opens on the first step not done yet (all done: the first), with the
+     lines on so each click's effect shows. */
   function startCalibrating(){
     resumeMode = mode === 'place' || mode === 'track' ? mode : 'off';
-    mode = 'calHalf';
-    calPts = [];
-    findVideo()?.pause();
-    say('Pause on a clear view and click on the halfway line near the near touchline.');
-    paint();
+    mode = 'cal';
+    lines = true;
+    const first = STEPS.findIndex(s => s.key === 'attack' ? firstHalfLeft === null : !pts[s.key] && !s.optional);
+    showStep(first < 0 ? 0 : first);
   }
 
   const swallow = (e: Event) => { e.stopPropagation(); };
   layer.addEventListener('pointerdown', onDown);
   layer.addEventListener('pointerup', onUp);
-  layer.addEventListener('pointercancel', () => { down = null; });
+  layer.addEventListener('pointermove', onMove);
+  layer.addEventListener('pointercancel', () => { down = null; if(dragging){ dragging = null; fromMatch(); paint(); } });
   ['click', 'dblclick', 'mousedown', 'mouseup'].forEach(t => layer.addEventListener(t, swallow));
   // On a Mac, Ctrl+click (Track's nobody's ball) is a right click: the menu
   // would open and eat the pointerup, so the click never landed.
   layer.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); });
 
   const onKey = (e: KeyboardEvent) => {
-    if(e.key === KEY.reject && mode !== 'off' && mode !== 'track'){ if(calibrating()) calPts = []; mode = 'off'; say(''); paint(); }
+    if(e.key !== KEY.reject || mode === 'off' || mode === 'track') return;
+    if(calibrating()) finish();
+    else { mode = 'off'; say(''); paint(); }
   };
   document.addEventListener('keydown', onKey, true);
 
@@ -527,7 +717,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
       say(mode === 'place' ? 'Click on the video to place the tool picked below. '+keyFor('reject')+' to stop.' : '');
       paint();
     },
-    toggleLines(){ lines = !lines; if(!lines) calPts = []; paint(); },
+    toggleLines(){ lines = !lines; paint(); },
     setControls(fn, press){
       controls = fn;
       pressControl = press ?? (() => {});
@@ -547,17 +737,12 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
       paint();
     },
     calibrate(){
-      if(calibrating()){ mode = resumeMode; calPts = []; say(''); paint(); return; }
-      startCalibrating();
+      if(calibrating()) finish();
+      else startCalibrating();
     },
-    toggleAttack(){
-      firstHalfLeft = !firstHalfLeft;
-      setCamera({attack: firstHalfLeft ? 'left' : 'right'});
-      say('In the first half we attack towards the camera\'s '+(firstHalfLeft ? 'left' : 'right')+'; the second half swaps.');
-      paint();
-    },
+    toggleAttack(){ setAttack(!firstHalfLeft); },
     status: () => ({calibrated: !!cal, attack: firstHalfLeft === null ? null : firstHalfLeft ? 'left' : 'right',
-      place: mode === 'place', lines, calibrating: calibrating()}),
+      place: mode === 'place', lines, calibrating: calibrating(), points: Object.keys(pts).length}),
     lookAt: seconds => lookAlong(data, calibration(), seconds),
     destroy(){
       offCamera();
