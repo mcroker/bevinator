@@ -404,8 +404,7 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
   font-family:'Barlow'; font-weight:700; font-size:13px; padding:7px 12px; border-radius:6px; cursor:pointer;
 }
 .rv-nav button:disabled{color:var(--muted); cursor:default; opacity:.5;}
-/* Next to do ››: to the far right, in the amber of what's still to do. */
-.rv-nav .rv-nav-todo{margin-left:auto; color:var(--amber); border-color:var(--amber);}
+
 .rv-pos{font-family:'Barlow Condensed'; font-size:13px; color:var(--muted); min-width:56px; text-align:center;}
 .rv-line{display:flex; align-items:center; gap:10px; padding:10px 0 2px; font-size:15px; font-weight:600;}
 .rv-t{font-family:'Barlow Condensed'; color:var(--muted); font-size:14px; flex:none; font-weight:400;}

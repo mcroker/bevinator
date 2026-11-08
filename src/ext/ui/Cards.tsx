@@ -31,7 +31,7 @@ import {
   closeNudge, openNudge, setView, suggestedLabel, tagAccept, toggleHideType, toggleOverlay, toggleTagNames,
   unconfirmed, VEO_WHY, veoAcceptAll, veoChoice, veoConfirm, veoPending,
   whyChoices, markerSpec, offenceSpec, eventSpec, checkEvent, checkGuess, checkGuessWhy, checkWhy, decideEvent, isMark, itemAdvantage, itemClip, markerEventFor, playAdvantage, markerType,
-  askedOn, passName, setVeoTime, halfWhistles, halvesMissing, markWhistle, veoShift, confirmDecide, confirmList, itemNav, nextToDo, openItem, stepItem, veoName, rucksChoices,
+  askedOn, passName, setVeoTime, halfWhistles, halvesMissing, markWhistle, veoShift, confirmDecide, confirmList, itemNav, openItem, stepItem, veoName, rucksChoices,
 } from '../passes';
 import { PlaybackOptions } from './PlayBar';
 import { listOf, passes } from '../../listFilter';
@@ -137,7 +137,7 @@ function reset(){
    to step, Reject / Accept and move to next. The video reaching a marker
    opens it, and the box over the picture asks the same. The list is every
    marker: a tap opens it. */
-const CONFIRM_TIP = `Pass 1: Veo's markers, before anything else. The box at the top is the open marker; ‹ Prev / Next › (or ${keyFor('prevItem')} ${keyFor('nextItem')}) step through them, each playing from just before, and the marker the video reaches opens by itself. A lineout or scrum: pick whose throw or feed it was and who won it, then Accept and move to next (${keyFor('accept')}); Locate, or Accept, asks for a click on the video where it was (Later, or ${keyFor('reject')}, leaves that for Details). A try: who scored it; a conversion: who kicked it and whether it went over. Half start and end: Accept or Reject (${keyFor('reject')}), and Set to video time if Veo has it late. A set piece's winner is who has the ball afterwards in Trace, until your next click. ${keyFor('playPause')} plays and pauses.`;
+const CONFIRM_TIP = `Pass 1: Veo's markers, before anything else. The box at the top is the open marker; ‹ Prev / Next › (or ${keyFor('prevItem')} ${keyFor('nextItem')}) step through them, each playing from just before, and the marker the video reaches opens by itself. A lineout or scrum: pick whose throw or feed it was and who won it, then Accept (${keyFor('accept')}); Locate, or Accept, asks for a click on the video where it was (Later, or ${keyFor('reject')}, leaves that for Details). A try: who scored it; a conversion: who kicked it and whether it went over. Half start and end: Accept or Reject (${keyFor('reject')}), and Set to video time if Veo has it late. A set piece's winner is who has the ball afterwards in Trace, until your next click. ${keyFor('playPause')} plays and pauses.`;
 
 /* The list row's summary of a marker's event: a set piece's put-in,
    winner and place; a try's scorer; a conversion's kicker and result. */
@@ -188,7 +188,7 @@ function TimeRow({m}: {m: TrackMark}){
 /* What Trace gave, one at a time: the open item in the box (a dead ball
    and why, or a turnover, 22m entry or knock-on made from Trace's clicks,
    with what the catalogue asks of it), every one in the list. */
-const CHECK_TIP = `Pass 3, after Trace: what it gave, one at a time. A dead ball: why it went dead. What fits how play restarted, and by whom, comes first (the likeliest lit), then every other reason; 1–9 pick in that order, or Tag's letter for the same thing (${STOPPAGE_KEYS.filter(r => STOPPAGES[r].key).map(r => (STOPPAGES[r].chip ?? STOPPAGES[r].name)+' '+keyFor(STOPPAGES[r].key!)).join(', ')}); ${keyFor('accept')} takes the guess, lit; ${keyFor('reject')} leaves it for now. A turnover, 22m entry or knock-on Live Tag worked out from Trace's clicks: answer what's marked needed, then Accept and move to next (${keyFor('accept')}) or Reject (${keyFor('reject')}). Each plays from just before and stops; Next to do ›› goes to the next still to do.`;
+const CHECK_TIP = `Pass 3, after Trace: what it gave, one at a time. A dead ball: why it went dead. What fits how play restarted, and by whom, comes first (the likeliest lit), then every other reason; 1–9 pick in that order, or Tag's letter for the same thing (${STOPPAGE_KEYS.filter(r => STOPPAGES[r].key).map(r => (STOPPAGES[r].chip ?? STOPPAGES[r].name)+' '+keyFor(STOPPAGES[r].key!)).join(', ')}); ${keyFor('accept')} takes the guess, lit; ${keyFor('reject')} leaves it for now. A turnover, 22m entry or knock-on Live Tag worked out from Trace's clicks: answer what's marked needed, then Accept (${keyFor('accept')}) or Reject (${keyFor('reject')}). Each plays from just before and stops; Accept goes on to the next still to do.`;
 
 function CheckDead({m}: {m: TrackMark}){
   const g = checkGuess(m), why = g && checkGuessWhy(m);
@@ -227,7 +227,6 @@ export type DiscreteView = 'confirm' | 'check' | 'review' | 'rucks' | 'players';
 function DiscreteBox({view, className, empty, children}: {view: View; className?: string; empty: string; children: (x: Item) => ReactNode}){
   const n = itemNav(view);
   return <ItemBox className={className} todo={n.todo} at={n.at} count={n.list.length} noun={n.noun} step={dir => stepItem(view, dir)}
-    toDo={() => nextToDo(view)} left={n.left}
     empty={n.list.length ? 'Pick one below, or step through with Next ›.' : empty}>
     {n.open && children(n.open)}
   </ItemBox>;
@@ -265,7 +264,7 @@ function EventBox({view, e}: {view: View; e: TagEvent}){
       <button data-usage="reject" className="rv-del" onClick={() => decideEvent(view, e, false)}
         title={e.auto ? 'Not right: the suggestion goes, for good ('+keyFor('reject')+')' : 'Delete this event'}>{e.auto ? 'Reject' : 'Delete'}</button>
       <button data-usage="accept" className={'rv-next-todo'+(e.auto ? ' sug' : '')} onClick={() => decideEvent(view, e, true)}
-        title={(e.auto ? 'Take it, then' : 'On')+' to the next still to do · '+keyFor('accept')}>Accept and move to next ››</button>
+        title={(e.auto ? 'Take it, then go' : 'Go')+' on to the next still to do · '+keyFor('accept')}>Accept</button>
     </span></div>
   </>;
 }
@@ -295,7 +294,7 @@ function ConfirmOwn({x}: {x: Item}){
     {markerType(m) && <MarkerRows m={m}/>}
     <div className="rv-row rv-tools"><span className="rv-end">
       <button data-usage="reject" className="rv-del" onClick={() => confirmDecide(m, false)} title={'Veo got this wrong: gone for good ('+keyFor('reject')+')'}>Reject</button>
-      <button data-usage="accept" className="rv-next-todo" onClick={() => confirmDecide(m, true)} title={'Accept, then on to the next still to confirm · '+keyFor('accept')}>Accept and move to next ››</button>
+      <button data-usage="accept" className="rv-next-todo" onClick={() => confirmDecide(m, true)} title={'Accept, then go on to the next still to confirm · '+keyFor('accept')}>Accept</button>
     </span></div>
   </>;
 }
