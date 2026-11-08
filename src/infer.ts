@@ -9,10 +9,10 @@
 ---------------------------------------------------------------- */
 
 import { state } from './state';
-import type { EventType, HalfNum, TagEvent, TrackMark } from './types';
-import { attrOf, def, isSetPiece, isSuggested, putInKey, winnerOutcome } from './catalogue';
-import { ZONES, contextAt, eventSeconds, isExternal, marksIn, trackedEntries } from './track';
-import { saveEdit } from './tagging';
+import type { EventType, HalfNum, Stoppage, TagEvent, TrackMark } from './types';
+import { DEAD_REASONS, STOPPAGE_KEYS, attrOf, def, isSetPiece, isSuggested, putInKey, winnerOutcome, type Restart } from './catalogue';
+import { ZONES, attacksLeft, contextAt, eventSeconds, isExternal, marksIn, offenderAtAdvantage, restartOf, setPieceWinner, trackedEntries, whistleEvent, whistleOf } from './track';
+import { saveEdit, settleSource } from './tagging';
 import { deleteEvent, patchEvent, pushDismissed, putEvent } from './sync/sync';
 import { validId } from './ids';
 
@@ -43,11 +43,9 @@ function deadMarkAt(half: HalfNum, t: number): TrackMark | null {
   return marksIn(half).filter(m => m.t <= t && isDead(m)).pop() ?? null;
 }
 
-/** A Pass 2 event at a whistle: a penalty, free kick or handling error. */
-function eventAtWhistle(dead: TrackMark): TagEvent | undefined {
-  return state.events.find(e => e.half === dead.half && ['penalty', 'freeKick', 'handlingError'].includes(e.type)
-    && Math.abs((eventSeconds(e) ?? -1e9) - dead.t) <= NEAR);
-}
+/** The offence a whistle was for (a penalty, free kick or handling
+    error), found by time however it was tagged (track.ts whistleEvent). */
+const eventAtWhistle = (dead: TrackMark): TagEvent | undefined => whistleEvent(dead);
 
 /** How a dead spell ended: the first restart after it. */
 function restartAfter(dead: TrackMark): TrackMark | null {
@@ -63,20 +61,44 @@ function restartAfter(dead: TrackMark): TrackMark | null {
     awarded the penalty"). */
 export interface Why<T> { value: T; why: string }
 
-/** Why the ball went dead: what was tagged at the whistle, else a Veo try
-    in the spell, else how play restarted. */
-export function stoppageGuess(dead: TrackMark): Why<string> | null {
+/* Why the ball went dead: every reason the evidence allows, most likely
+   first. What was tagged at the whistle, else Veo's try, then each reason
+   in the catalogue (DEAD_REASONS) whose restarts include how play
+   restarted, and by whom: the side that had the ball at the whistle or
+   the other. Who took a scrum or lineout is known once its feed or throw
+   is given (Confirm). With no restart yet, nothing is guessed. */
+const RESTART_WORDS: Record<Restart, string> = {
+  scrum: 'a scrum', lineout: 'a lineout', restartKick: 'a restart kick', deadKick: 'a kick with the ball dead', play: 'play went on',
+};
+export function deadReasons(dead: TrackMark): Why<Stoppage>[] {
+  const out: Why<Stoppage>[] = [];
   const ev = eventAtWhistle(dead);
-  if(ev) return {value: ev.type === 'penalty' ? 'penalty' : ev.type === 'freeKick' ? 'free kick' : 'knock-on', why: 'tagged at the whistle'};
-  const restart = restartAfter(dead);
-  const end = restart?.t ?? Infinity;
-  if(marksIn(dead.half).some(m => isExternal(m) && m.label === 'Try' && m.t >= dead.t - NEAR && m.t <= end)) return {value: 'try', why: 'Veo\'s try'};
-  if(restart?.how === 'throw' || restart?.how === 'quickThrow') return {value: 'touch', why: 'play restarted with a lineout'};
-  if(restart?.how === 'feed') return {value: 'scrum', why: 'play restarted with a scrum'};
-  return null;
+  const tagged = ev && STOPPAGE_KEYS.find(k => DEAD_REASONS[k].event === ev.type);
+  if(tagged) out.push({value: tagged, why: 'tagged for the whistle'});
+  const r = restartOf(dead);
+  const end = r?.t ?? Infinity;
+  if(marksIn(dead.half).some(m => isExternal(m) && m.label === 'Try' && m.t >= dead.t - NEAR && m.t <= end)) out.push({value: 'try', why: 'Veo\'s try'});
+  if(r){
+    const had = contextAt(dead.t - 0.01, dead.half).poss;
+    const rel = r.by && had ? (r.by === had ? 'had' : 'other') : undefined;
+    const why = RESTART_WORDS[r.kind]+(rel === 'had' ? ', by the side with the ball' : rel === 'other' ? ', by the side without it' : '');
+    // Over a goal line: a scrum or drop-out after play stopped in a 22 (or
+    // a scrum placed in one) puts the in-goal reasons first. A drop-out
+    // tagged From the goal line says so anywhere; one from the 22 rules them out.
+    const drop = state.events.find(e => e.type === 'dropOut' && e.half === dead.half && Math.abs((eventSeconds(e) ?? -1e9) - r.t) <= NEAR)?.attrs?.kind;
+    const in22 = [contextAt(dead.t - 0.01, dead.half).zone, contextAt(r.t + 0.01, dead.half).zone].some(z => z === 'opp22' || z === 'our22');
+    if(drop === 'goalLine' || (in22 && drop !== '22'))
+      for(const k of STOPPAGE_KEYS){
+        const how = DEAD_REASONS[k].inGoal?.[r.kind];
+        if(how) out.push({value: k, why: RESTART_WORDS[r.kind]+(drop === 'goalLine' ? ' from the goal line' : ' in the 22')+': likely '+how});
+      }
+    for(const k of STOPPAGE_KEYS)
+      if(DEAD_REASONS[k].restarts.some(([kind, by]) => kind === r.kind && (by === 'any' || !rel || by === rel))) out.push({value: k, why});
+  }
+  return out.filter((x, i) => out.findIndex(y => y.value === x.value) === i);
 }
-/** The same, for a dead ball's label. */
-export const inferStoppage = (dead: TrackMark): string => stoppageGuess(dead)?.value ?? '';
+/** The likeliest. */
+export const stoppageGuess = (dead: TrackMark): Why<Stoppage> | null => deadReasons(dead)[0] ?? null;
 
 /** Who restarts after a dead spell: the side awarded the penalty or free
     kick (once known), else the side that didn't have the ball. */
@@ -87,6 +109,8 @@ function restartingTeam(dead: TrackMark, setPiece?: 'scrum' | 'lineout'): Why<'u
   const side = ev?.type === 'handlingError' ? attrOf(ev, 'side') : ev && !ev.needs?.includes('side') ? ev.attrs?.side : undefined;
   if(ev && side) return {value: other(side as 'us' | 'opp'),
     why: ev.type === 'handlingError' ? 'the other side knocked on' : 'awarded the '+(ev.type === 'penalty' ? 'penalty' : 'free kick')};
+  // Whose the laws make it, from why it went dead (an injury: the side with the ball).
+  if(dead.to && dead.reason) return {value: dead.to, why: 'after '+DEAD_REASONS[dead.reason].name.toLowerCase()};
   // Advantage: play went on after a knock-on, then came back for the
   // scrum. The side with the ball at the whistle may be the other one.
   if(setPiece === 'scrum'){
@@ -149,13 +173,16 @@ function kick(e: TagEvent): Guess | null {
   return {outcome};
 }
 
-/** A penalty's option, from how play restarted: a lineout means it went
-    to touch, a scrum a scrum, a Veo conversion a shot, a quick click a tap. */
+/** A penalty's or free kick's option, from how play restarted: a lineout
+    means it went to touch, a scrum a scrum, a Veo conversion a shot, a
+    quick click a tap. And who conceded it: at the advantage, if that's when
+    it was (track.ts offenderAtAdvantage), else the side not taking the
+    restart (DEAD_REASONS' `side`). */
 function penaltyOption(e: TagEvent): Guess | null {
-  const t = eventSeconds(e);
-  if(t === null) return null;
-  const dead = marksIn(e.half).find(m => isDead(m) && Math.abs(m.t - t) <= NEAR);
-  if(!dead) return null;
+  // The whistle it was for, though it was tagged when advantage began.
+  const dead = whistleOf(e);
+  const at = e.attrs?.offenceAt === 'advantage' ? offenderAtAdvantage(e) : undefined;
+  if(!dead) return at ? {attrs: {side: at}} : null;
   const restart = restartAfter(dead);
   const end = restart?.t ?? Infinity;
   const shot = marksIn(e.half).some(m => isExternal(m) && m.label === 'Conversion' && m.t > dead.t && m.t <= end);
@@ -166,11 +193,23 @@ function penaltyOption(e: TagEvent): Guess | null {
     : restart?.how === 'missedTouch' ? 'kickMissed'
     : restart?.kind === 'zone' && restart.t - dead.t <= 20 ? 'tap'
     : '';
-  return option ? {attrs: {option}} : null;
+  const by = restartOf(dead)?.by;
+  const side = at ?? (by && other(by));
+  const attrs: Record<string, string> = {};
+  if(option && def(e.type).attrs.find(a => a.key === 'option')?.options.some(o => o[0] === option)) attrs.option = option;
+  if(side) attrs.side = side;
+  return Object.keys(attrs).length ? {attrs} : null;
 }
 
 /* ---- Events the app makes ----
-   From Track: turnovers, 22m entries, and the knock-on a scrum was for.
+   All suggestions are one kind of thing, wherever they come from (Veo's
+   markers, Trace's clicks, a guessed answer): an event's `auto`, made and
+   kept up to date by the rules below on every change, shown dashed, and
+   taken (acceptSuggestion) or rejected (removeEvent / rejectSuggestion)
+   the same way on every pass.
+
+   From Track: turnovers and 22m entries (a knock-on before a scrum is the
+   dead ball's why, deadReasons, taken in Check).
    From Veo's markers: its lineouts, scrums, tries and conversions. Each is
    made as a suggested event (auto.from set): shown dashed, not counted
    until accepted. Ids are fixed by what made them ('auto-…'), so devices
@@ -185,18 +224,55 @@ const taggedNear = (types: string[], half: HalfNum, from: number, to: number) =>
   real().some(e => e.half === half && types.includes(e.type) && (eventSeconds(e) ?? -1e9) >= from && (eventSeconds(e) ?? 1e9) <= to);
 /** Whose ball it was last, by the clicks up to t. */
 const lastPoss = (half: HalfNum, t: number) => marksIn(half).filter(m => m.kind === 'zone' && m.poss && m.t <= t).pop()?.poss;
+
+/* Where the follow-cam looked (the Veo tab sets it once Veo's camera data
+   has loaded: 0 at the camera's left dead-ball line, 1 at its right).
+   Elsewhere (the web build, a detached window, the harness) it's null. */
+let cameraLook: ((t: number) => number | null) | null = null;
+export const setCameraLook = (fn: typeof cameraLook) => { cameraLook = fn; };
+
+/* A try is scored at the end the camera has followed play to, and a
+   conversion kicked at the posts there, so that end says who scored it:
+   ours if it's the end we attack (state.camera.attack, swapped for the
+   second half). Averaged over a few seconds round the marker, and only
+   when it's clearly one end (outside the middle 40%). */
+const LOOK_FROM = -5, LOOK_TO = 2, LOOK_EDGE = 0.3;
+function cameraSide(half: HalfNum, t: number): 'us' | 'opp' | undefined {
+  if(!cameraLook || !state.camera.attack) return undefined;
+  const at: number[] = [];
+  for(let s = t + LOOK_FROM; s <= t + LOOK_TO; s += 0.5){ const f = cameraLook(s); if(f != null && isFinite(f)) at.push(f); }
+  if(at.length < 4) return undefined;
+  const f = at.reduce((a, b) => a + b, 0) / at.length;
+  // 0 at the line we attack, 1 at the one we defend (maps' attack-up).
+  const up = attacksLeft(state.camera.attack === 'left', half) ? f : 1 - f;
+  return up < LOOK_EDGE ? 'us' : up > 1 - LOOK_EDGE ? 'opp' : undefined;
+}
 const made = (id: string, type: EventType, m: {half: HalfNum; time: string; t: number}, auto: Made['auto']): Made =>
   ({id, type, half: m.half, time: m.time, videoTime: m.t, auto});
 
 /** Possession changing hands in open play: no stoppage, scrum, lineout
     or restart in between, and no kick (a kick changing hands isn't a
-    turnover). A click for nobody's ball (a contest) is passed over. */
+    turnover). A click for nobody's ball (a contest) is passed over. After
+    a lineout or scrum with a confirmed winner, clicks for the other side
+    while it's still on (the throw, the feed) are the set piece's, not a
+    turnover: the ball is the winner's from their first click. */
+const SET_PIECE_FOR = 20; // seconds a set piece can take before its winner's first click
 function turnoverEvents(out: Made[]){
   for(const half of [1, 2] as HalfNum[]){
     let poss: 'us' | 'opp' | undefined, since = 0;
+    let sp: {winner: 'us' | 'opp'; until: number} | null = null;
     for(const m of marksIn(half)){
-      if(isDead(m) || (m.kind === 'ball' && m.value === 'live')){ poss = undefined; continue; }
+      if(isDead(m) || (m.kind === 'ball' && m.value === 'live')){
+        poss = undefined;
+        const w = setPieceWinner(m);
+        sp = w ? {winner: w, until: m.t + SET_PIECE_FOR} : null;
+        continue;
+      }
       if(m.kind !== 'zone') continue;
+      if(sp && m.t <= sp.until){
+        if(m.poss !== sp.winner) continue;
+        sp = null;
+      } else sp = null;
       if(m.how){ poss = m.how === 'kickOff' ? undefined : m.poss; since = m.t; continue; }
       if(!m.poss) continue;
       if(poss && m.poss !== poss && m.tv !== 'no' && !isExternal(m)
@@ -208,15 +284,16 @@ function turnoverEvents(out: Made[]){
   }
 }
 
-/** Into their 22 with our ball, or ours with theirs, carried in (a kicked
-    entry is the kick's own outcome). */
+/** Into their 22 with our ball, or ours with theirs, carried or kicked
+    (`via`). Our kicked entry is our kick's own outcome, so it isn't made
+    again here; theirs is, as their kicks have no entry outcome counted. */
 function entryEvents(out: Made[]){
   for(const half of [1, 2] as HalfNum[]){
     for(const x of trackedEntries(half)){
-      if(x.via === 'kick') continue;
-      const type = x.side === 'us' ? 'entry22Carry' : 'oppEntry22';
-      if(taggedNear([type], half, x.t - 10, x.t + 10)) continue;
-      out.push(made('auto-e22-'+x.m.id, type, x.m, {from: x.m.id}));
+      if(x.via === 'kick' && x.side === 'us') continue;
+      if(real().some(e => e.type === 'entry22' && e.half === half && attrOf(e, 'side') === x.side
+        && Math.abs((eventSeconds(e) ?? -1e9) - x.t) <= 10)) continue;
+      out.push(made('auto-e22-'+x.m.id, 'entry22', x.m, {attrs: {side: x.side, via: x.via}, from: x.m.id}));
     }
   }
 }
@@ -224,50 +301,41 @@ function entryEvents(out: Made[]){
 /** A scrum with nothing tagged for it (no penalty, free kick or handling
     error at the whistle, nor a knock-on played for advantage): a knock-on
     by the side that had the ball before the whistle. */
-function knockOnEvents(out: Made[]){
-  for(const half of [1, 2] as HalfNum[]){
-    const ms = marksIn(half);
-    const scrums = [...ms.filter(m => m.how === 'feed').map(m => m.t),
-      ...real().filter(e => e.type === 'scrum' && e.half === half).map(eventSeconds).filter((t): t is number => t !== null)].sort((a, b) => a - b);
-    const done = new Set<string>();
-    for(const s of scrums){
-      const dead = ms.filter(m => m.kind === 'ball' && m.value === 'dead' && m.t <= s + NEAR).pop();
-      if(!dead || done.has(dead.id) || s - dead.t > 120) continue;
-      done.add(dead.id);
-      if(ms.some(m => m.kind === 'zone' && m.t > dead.t && m.t < s - NEAR)) continue; // play went on: not this whistle's scrum
-      // Its own reason (a scrum option after touch, a penalty…), or tagged already.
-      if(dead.reason && dead.reason !== 'other') continue;
-      if(taggedNear(['penalty', 'freeKick'], half, dead.t - NEAR, dead.t + NEAR) || taggedNear(['handlingError'], half, dead.t - ADVANTAGE, dead.t + NEAR)) continue;
-      const side = lastPoss(half, dead.t);
-      if(!side) continue;
-      out.push(made('auto-ko-'+dead.id, 'handlingError', dead, {attrs: {side, kind: 'knockOn'}, from: dead.id}));
-    }
-  }
-}
 
 /** Veo's lineouts, scrums, tries and conversions, as events. Set pieces
-    carry the best guess at the throw or feed and who won it; a try is
-    whoever had the ball, a conversion whoever scored the try before it. */
+    carry the best guess at the throw or feed and who won it; a try or
+    conversion is whoever's end the camera faced (cameraSide), else whoever
+    had the ball before the try.
+    Each names its marker (`from`): the marker and its suggestion are one
+    decision, taken or rejected wherever either is (tagging.ts settleSource). */
 function veoEvents(out: Made[]){
   for(const half of [1, 2] as HalfNum[]){
     const ext = marksIn(half).filter(isExternal);
     for(const m of ext){
-      const at = half+'-'+Math.round(m.t);
+      // By Veo's own time, so a marker moved in Confirm keeps its event.
+      const at = half+'-'+Math.round(m.veoT ?? m.t);
       if(m.id.startsWith('veo-lo-') || m.id.startsWith('veo-sc-')){
         const lo = m.id.startsWith('veo-lo-'), type: EventType = lo ? 'lineout' : 'scrum';
         if(taggedNear([type], half, m.t - 8, m.t + 8)) continue;
-        const e = made('auto-'+(lo ? 'lo' : 'sc')+'-'+at, type, m, {from: 'veo'});
+        const e = made('auto-'+(lo ? 'lo' : 'sc')+'-'+at, type, m, {from: m.id});
         const g = setPieceGuess(e);
         if(g.winner) e.auto.outcome = winnerOutcome(type, g.winner);
         if(g.team) e.auto.attrs = {[putInKey(type)!]: g.team};
         out.push(e);
       } else if(m.label === 'Try' || m.label === 'Conversion'){
         const tr = m.label === 'Try' ? m : ext.filter(x => x.label === 'Try' && x.t < m.t && m.t - x.t < 300).pop();
-        const side = tr && lastPoss(half, tr.t);
+        // The end the camera faced, at the marker and then at its try,
+        // else whoever had the ball before the try.
+        const side = cameraSide(half, m.t) ?? (tr && (cameraSide(half, tr.t) ?? lastPoss(half, tr.t)));
         if(!side) continue;
-        const types: EventType[] = m.label === 'Try' ? ['ourTry', 'oppTry'] : ['ourConv', 'oppConv'];
-        if(taggedNear(types, half, m.t - 90, m.t + 90)) continue;
-        out.push(made('auto-'+(m.label === 'Try' ? 'try' : 'conv')+'-'+at, types[side === 'us' ? 0 : 1], m, {from: 'veo'}));
+        if(m.label === 'Try'){
+          if(taggedNear(['try'], half, m.t - 90, m.t + 90)) continue;
+          out.push(made('auto-try-'+at, 'try', m, {from: m.id, attrs: {side}}));
+        } else {
+          if(taggedNear(['conversion'], half, m.t - 90, m.t + 90)) continue;
+          // Veo marks the kick, not whether it went over: made is the guess.
+          out.push(made('auto-conv-'+at, 'conversion', m, {from: m.id, outcome: 'made', attrs: {side}}));
+        }
       }
     }
   }
@@ -285,7 +353,7 @@ function veoEvents(out: Made[]){
 function goalKickEvents(out: TagEvent[]){
   const linked = new Set(state.events.filter(e => e.type === 'goalKick' && e.link).map(e => e.link));
   for(const e of state.events){
-    const kind = e.type === 'ourTry' ? 'conversion'
+    const kind = e.type === 'try' && attrOf(e, 'side') === 'us' ? 'conversion'
       : e.type === 'penalty' && attrOf(e, 'side') === 'opp' && ['shot', 'shotMissed'].includes(e.attrs?.option ?? e.auto?.attrs?.option ?? '') ? 'penalty' : '';
     const t = eventSeconds(e);
     if(!kind || linked.has(e.id) || t === null || isSuggested(e)) continue;
@@ -336,15 +404,14 @@ const FILL: FillRule[] = [
     applies: e => isSetPiece(e.type) && !e.outcome, guess: setPiece},
   {id: 'kick', why: 'where the ball was next, and whose',
     applies: e => e.type === 'kick' && !e.outcome && e.attrs?.by !== 'opp', guess: kick},
-  {id: 'penaltyOption', why: 'how play restarted after the whistle',
-    applies: e => e.type === 'penalty' && !e.attrs?.option, guess: penaltyOption},
+  {id: 'penaltyOption', why: 'how play restarted after the whistle, and by whom',
+    applies: e => (e.type === 'penalty' || e.type === 'freeKick') && (!e.attrs?.option || !e.attrs?.side), guess: penaltyOption},
 ];
 
 const MAKE: MakeRule[] = [
   {id: 'turnover', why: 'possession changed hands in open play', make: turnoverEvents},
   {id: 'entry', why: 'carried into the 22 (Track)', make: entryEvents},
-  {id: 'knockOn', why: 'a scrum with nothing tagged for it: a knock-on by the side with the ball', make: knockOnEvents},
-  {id: 'veo', why: 'Veo\'s marker', make: veoEvents},
+  {id: 'veo', why: 'Veo\'s marker; a score\'s side from the end the camera faced, else who had the ball', make: veoEvents},
 ];
 
 /** Why it was suggested: its rule's reason. */
@@ -415,7 +482,7 @@ function makeEvents(): number {
      suggestion made from them is unknown, not gone: removing it would take
      it from everyone on the club's match. */
   const veoKnown = state.external.some(isExternal);
-  const VEO_RULES = ['veo', 'knockOn'];
+  const VEO_RULES = ['veo'];
   let n = 0;
   for(const e of state.events.filter(e => e.id.startsWith('auto-') && isSuggested(e) && !ids.has(e.id)
     && (veoKnown || !VEO_RULES.includes(e.auto?.rule ?? '')))){
@@ -428,7 +495,9 @@ function makeEvents(): number {
     if(state.dismissed.includes(w.id)) continue;
     const have = state.events.find(e => e.id === w.id);
     if(have){
-      // Still a suggestion: it follows Track as it's corrected.
+      // Still a suggestion: it follows Track as it's corrected, but a time
+      // moved by hand stays where it was put.
+      if(have.auto?.moved) Object.assign(w, {auto: {...w.auto, moved: true}, videoTime: have.videoTime, time: have.time, half: have.half});
       if(isSuggested(have) && (!same(have.auto, w.auto) || have.videoTime !== w.videoTime || have.time !== w.time)){
         logChange('follow', have.id, {auto: have.auto, videoTime: have.videoTime, time: have.time}, {auto: w.auto, videoTime: w.videoTime, time: w.time});
         Object.assign(have, {auto: w.auto, videoTime: w.videoTime, time: w.time, half: w.half});
@@ -438,7 +507,7 @@ function makeEvents(): number {
       continue;
     }
     // A turnover suggested by an earlier build, under a random id.
-    if(w.auto.from !== 'veo' && state.events.some(e => e.type === w.type && e.auto?.from === w.auto.from)) continue;
+    if(w.auto.rule !== 'veo' && state.events.some(e => e.type === w.type && e.auto?.from === w.auto.from)) continue;
     logChange('make', w.id, null, w.auto);
     state.events.push(w);
     putEvent(w);
@@ -457,9 +526,11 @@ export function suggestFromTrack(): number {
 
 export const hasSuggestion = (e: TagEvent) => !!e.auto;
 
-/** Take a suggestion: it becomes the answer. */
+/** Take a suggestion: it becomes the answer (and a Veo marker it was
+    made from is taken with it). */
 export function acceptSuggestion(e: TagEvent){
   if(!e.auto) return;
+  settleSource(e, true);
   if(e.auto.outcome && !e.outcome) e.outcome = e.auto.outcome;
   if(e.auto.attrs) e.attrs = {...e.auto.attrs, ...e.attrs};
   delete e.auto;

@@ -44,9 +44,21 @@ export function readMarkers(): VeoMarker[] {
   return out.sort((a,b) => a.seconds - b.seconds);
 }
 
-/** Start of each half, in recording seconds, from Veo's "Half start" markers. */
-export function halfStarts(markers = readMarkers()): number[] {
-  return markers.filter(m => /^half start$/i.test(m.label)).map(m => m.seconds);
+
+/* Builds before the Veo tab kept Firestore in memory left its multi-tab
+   cache in Veo's localStorage: tens of thousands of keys, most of the
+   origin's 5 MB, which Veo's own page needs. Nothing writes them now. */
+export function clearOldFirestoreKeys(){
+  try {
+    for(const k of Object.keys(localStorage))
+      if(k.startsWith('firestore_') && k.includes('/livetag-4fe27/')) localStorage.removeItem(k);
+  } catch { /* storage blocked: nothing to clear */ }
+}
+
+/** The recording's date, from its slug ("20261108-twfc-u14-v-becks-…"), as YYYY-MM-DD. */
+export function matchDate(slug: string): string {
+  const m = slug.match(/^(\d{4})(\d{2})(\d{2})-/);
+  return m ? m[1]+'-'+m[2]+'-'+m[3] : '';
 }
 
 /** "TWRFC u14blue vs OAs - 27 Sep 2026" → ['TWRFC u14blue', 'OAs'] */
@@ -100,11 +112,46 @@ function parseMat4(s: string): {rot: Mat3; pos: Vec3} | null {
 
 const transpose = (m: Mat3): Mat3 => [m[0],m[3],m[6], m[1],m[4],m[7], m[2],m[5],m[8]];
 
+/* Since Nov 2026 Veo's API signs in by a Bearer token, not the session
+   cookie: asked with the cookie alone, it answers as to a public viewer,
+   with no camera data. Veo's sign-in (OIDC, auth.veo.co) keeps the token
+   in localStorage, which this content script shares; Veo renews it there
+   before it expires. Read for each request, held only for it: never
+   stored, logged or sent anywhere but Veo's own API. */
+function veoAuth(): string | null {
+  try {
+    const key = Object.keys(localStorage).find(k => k.startsWith('oidc.user:https://auth.veo.co:'));
+    const u = key ? JSON.parse(localStorage.getItem(key) || 'null') : null;
+    if(!u || typeof u.access_token !== 'string' || !u.access_token) return null;
+    if(typeof u.expires_at === 'number' && u.expires_at * 1000 < Date.now() + 10_000) return null;
+    return 'Bearer ' + u.access_token;
+  } catch { return null; }
+}
+
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+/* Veo's list of renders for a recording, signed in. With no fresh token
+   yet (the page still signing in, or renewing one that ran out), or one
+   refused, it tries again for half a minute. */
+async function veoVideos(slug: string): Promise<unknown> {
+  const url = location.origin + '/api/app/matches/' + encodeURIComponent(slug) + '/videos/';
+  for(let i = 0; i < 15; i++){
+    const auth = veoAuth();
+    if(auth){
+      const r = await fetch(url, {credentials: 'same-origin', headers: {authorization: auth}});
+      if(r.ok) return r.json();
+      if(r.status !== 401 && r.status !== 403) return null;
+    }
+    await wait(2000);
+  }
+  return null;
+}
+
 /** Calibration, field and per-frame directions for the follow-cam render,
-    or null when anything is missing (the feature then stays hidden). */
+    or null when anything is missing (Setup then says why). */
 export async function loadCameraData(slug: string): Promise<CameraData | null> {
   try {
-    const list = await (await fetch(location.origin + '/api/app/matches/' + encodeURIComponent(slug) + '/videos/', {credentials: 'same-origin'})).json();
+    const list = await veoVideos(slug);
     const std = Array.isArray(list) ? list.find((v: {render_type?: string}) => v && v.render_type === 'standard') : null;
     if(!std || typeof std.render_settings !== 'string' || typeof std.camera_directions !== 'string') return null;
     const [settings, csv] = await Promise.all([

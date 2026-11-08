@@ -12,11 +12,9 @@ import { state } from '../state';
 import { changed, subscribe } from '../store';
 import { fmtClock } from '../clock';
 import { say } from '../flash';
-import { setTeams, setHalf, fixTagMode } from '../tagging';
-import { reviewPlayback } from '../review';
-import { suggestFromTrack, suggestLog } from '../infer';
-import { markZone, setExternalMarks } from '../track';
-import { measureClick } from '../measure';
+import { setDate, setTeams, setHalf, fixTagMode } from '../tagging';
+import { setCameraLook, suggestFromTrack, suggestLog } from '../infer';
+import { setExternalMarks } from '../track';
 import { flashShareMsg, isSharing, joinSharing, matchLoaded, patchEvent, putMark, startSharing, stopSharing, uploadSaved } from '../sync/sync';
 import { cleanCamera } from '../sanitize';
 import { savedMatchId, type StorageAdapter } from '../persistence';
@@ -27,14 +25,15 @@ import type { TimeSource, TrackMark } from '../types';
 import { disconnect, onCommand, postVideo } from '../session/link';
 import { hubBus } from '../session/bus';
 import { getVideo, halfOf, halvesKnown, videoLabelAt, type VideoState } from '../session/video';
-import { delayFor, findVideo, halfStarts as veoHalfStarts, loadCameraData, matchSlug, matchTeams, readMarkers } from './veo';
+import { clearOldFirestoreKeys, delayFor, findVideo, loadCameraData, matchDate, matchSlug, matchTeams, readMarkers } from './veo';
 import { createVideoPlace, type VideoPlace } from './video-place';
 import { createTimelineRows } from './timeline-rows';
 import { createPlayFollower } from './play';
 import { mountPanel } from './ui/Panel';
+import { startPad } from './pad';
+import type { FromPad, PadLink } from '../padLink';
 import {
-  answerTag, askSuggestion, askVeo, chooseInAsk, skipAsk, decideVeoNow, halfNow, measureControls, passKey,
-  pressMeasure, videoOverlay, watchWhistles,
+  PASS_DEFS, halfNow, passKey, videoOverlay, watchWhistles,
 } from './passes';
 
 /* ---- the club: Google sign-in, and every recording saved ----
@@ -44,8 +43,9 @@ import {
 
 memoryAuth();
 // Earlier builds cached shared matches in Veo's storage: take it away.
-// The name is our project's, so nothing of Veo's is touched.
+// The names are our project's, so nothing of Veo's is touched.
 try{ indexedDB.deleteDatabase('firestore/[DEFAULT]/livetag-4fe27/main'); }catch(e){}
+clearOldFirestoreKeys();
 const askToken = async (interactive: boolean) => {
   const r = await chrome.runtime.sendMessage({signIn: true, interactive});
   if(!r?.idToken) throw new Error(r?.error || 'no token');
@@ -116,6 +116,41 @@ function saveToClub(){
   else startSharing(id, entry.slug);
 }
 
+/* The StreamDock pad, through the service worker (background.ts, which
+   has the socket). With no pad nothing comes back, and nothing changes
+   here. Chrome stops an idle worker, closing the port: it's opened again
+   a little later. Coming to the front claims the pad for this tab. */
+function padPort(): PadLink {
+  let port: chrome.runtime.Port | null = null, fn: (m: FromPad) => void = () => {}, stopped = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  const claim = () => { if(document.visibilityState === 'visible') port?.postMessage({t: 'claim'}); };
+  const connect = () => {
+    if(stopped) return;
+    try { port = chrome.runtime.connect({name: 'livetag-pad'}); } catch { return; } // the extension was reloaded
+    port.onMessage.addListener(m => fn(m));
+    port.onDisconnect.addListener(() => {
+      void chrome.runtime.lastError;
+      port = null;
+      fn({t: 'down'});
+      if(!stopped) retry = setTimeout(connect, 15_000);
+    });
+  };
+  connect();
+  window.addEventListener('focus', claim);
+  document.addEventListener('visibilitychange', claim);
+  return {
+    send: m => port?.postMessage(m),
+    onMessage: f => { fn = f; },
+    close: () => {
+      stopped = true;
+      clearTimeout(retry);
+      window.removeEventListener('focus', claim);
+      document.removeEventListener('visibilitychange', claim);
+      port?.disconnect();
+    },
+  };
+}
+
 const FONTS = 'https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap';
 
 let current: { slug: string; host: HTMLElement; cleanup: () => void } | null = null;
@@ -165,10 +200,24 @@ function rehalveEvents(starts: number[]): boolean {
    lands on the same one without passing codes around. */
 const sharedIdFor = (slug: string) => 'veo-' + slug.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60);
 
-/* Veo's "Half start" markers, less any rejected in Track (✕): a stray one
-   would otherwise set the halves. Ids as in readVeo. */
+/* A Veo marker's id, by its kind and Veo's own time (so an accepted,
+   dismissed or corrected one stays so when Veo adds markers), and where
+   it counts from: Veo's time plus its delay, unless Confirm corrected it
+   (state.veoTimes). */
+type VeoMarker = {label: string; seconds: number};
+const VEO_KINDS: [RegExp, string][] = [[/^half (start|end)$/i, 'half'], [/^(try|conversion)$/i, 'score'], [/^lineout$/i, 'lo'], [/^scrum$/i, 'sc']];
+const veoIdOf = (m: VeoMarker) => { const k = VEO_KINDS.find(([re]) => re.test(m.label))?.[1]; return k ? 'veo-'+k+'-'+Math.round(m.seconds * 10) : null; };
+const veoOwn = (m: VeoMarker) => Math.max(0, m.seconds + delayFor(m.label));
+function veoAt(m: VeoMarker): number {
+  const id = veoIdOf(m);
+  const t = id ? state.veoTimes[id] : undefined;
+  return t ?? veoOwn(m);
+}
+
+/* Veo's "Half start" markers, less any rejected (✕): a stray one would
+   otherwise set the halves; at their corrected time. */
 const halfStarts = (ms = readMarkers()) =>
-  veoHalfStarts(ms).filter(s => !state.dismissed.includes('veo-half-'+Math.round(s * 10)));
+  ms.filter(m => /^half start$/i.test(m.label) && !state.dismissed.includes(veoIdOf(m)!)).map(veoAt).sort((a, b) => a - b);
 
 const veoTime: TimeSource = {
   seconds: () => findVideo()?.currentTime ?? 0,
@@ -186,8 +235,8 @@ const veoTime: TimeSource = {
 };
 
 /* The windows detached from this tab connect here (panel.tsx): the panel
-   ('livetag'), the timeline ('livetag-timeline'), the keys ('livetag-keys')
-   or the video control ('livetag-control'). While a panel window is open
+   ('livetag'), the timeline ('livetag-timeline'), the keys ('livetag-keys'),
+   the video control ('livetag-control') or the stats ('livetag-stats'). While a panel window is open
    the docked panel steps aside; while a control window is open the panels
    show a line in the control's place (state.controlOut); the others leave
    it be. */
@@ -200,7 +249,7 @@ const setControlOut = (n: number) => {
   changed();
 };
 chrome.runtime.onConnect.addListener(port => {
-  if(!current || !['livetag', 'livetag-timeline', 'livetag-keys', 'livetag-control'].includes(port.name)) return;
+  if(!current || !['livetag', 'livetag-timeline', 'livetag-keys', 'livetag-control', 'livetag-stats'].includes(port.name)) return;
   hub.add(port);
   if(port.name === 'livetag-control'){
     setControlOut(controlWindows + 1);
@@ -230,15 +279,18 @@ async function mount(slug: string){
   // the focus on Veo's player too.)
   for(const type of ['keydown','keyup','keypress']) host.addEventListener(type, e => e.stopPropagation());
 
+  const storage = storageFor(slug);
+  // Never opened on this browser: start on Setup (names, date, calibration).
+  const firstVisit = !(await storage.load());
   await startApp({
     timeSource: veoTime,
-    storage: storageFor(slug),
+    storage,
     session: {bus: hub, role: 'host'},
   });
   if(current !== entry) return; // navigated away while it was loading
   fixTagMode('detailed');
-  // An autosave may have been left on another pass; always open on Tag.
-  state.view = 'tag';
+  // An autosave may have been left on another pass; open on Tag.
+  state.view = firstVisit ? 'setup' : 'tag';
   state.controlOut = controlWindows > 0; // startApp reset it
 
   const panel = mountPanel(host, {veo: true}, {
@@ -248,7 +300,10 @@ async function mount(slug: string){
     timeline: () => { chrome.runtime.sendMessage({open: slug, kind: 'timeline'}).catch(() => {}); },
     keys: () => { chrome.runtime.sendMessage({open: slug, kind: 'keys'}).catch(() => {}); },
     control: () => { chrome.runtime.sendMessage({open: slug, kind: 'control'}).catch(() => {}); },
+    stats: () => { chrome.runtime.sendMessage({open: slug, kind: 'stats'}).catch(() => {}); },
   });
+
+  const stopPad = startPad(padPort());
 
   // startApp reset the session: who's signed in, then this recording to the club.
   mirrorAccount();
@@ -258,10 +313,12 @@ async function mount(slug: string){
     const teams = matchTeams();
     if(teams) setTeams(teams[0], teams[1]);
   }
+  if(!state.date && matchDate(slug)) setDate(matchDate(slug));
 
   /* ---- the video, as every window sees it ---- */
 
   let videoPlace: VideoPlace | null = null;
+  let noCam = false; // Veo gave no camera data for this recording
   let markers: VideoState['markers'] = [];
   /* The speed picked here sticks, even when Veo swaps its <video>. */
   let rate = 1;
@@ -269,7 +326,7 @@ async function mount(slug: string){
     const v = findVideo();
     postVideo(v ? {
       t: v.currentTime, at: Date.now(), paused: v.paused, rate, muted: v.muted, duration: isFinite(v.duration) ? v.duration : 0,
-      halfStarts: halfStarts(), markers, cam: videoPlace?.status() ?? null,
+      halfStarts: halfStarts(), markers, cam: videoPlace?.status() ?? null, noCam,
     } : null);
   };
 
@@ -279,7 +336,7 @@ async function mount(slug: string){
   const nextVeoEvent = (dir: number) => {
     const v = findVideo();
     if(!v) return;
-    const ms = readMarkers().map(m => ({label: m.label, t: m.seconds + delayFor(m.label)})).sort((a, b) => a.t - b.t);
+    const ms = readMarkers().map(m => ({label: m.label, t: veoAt(m)})).sort((a, b) => a.t - b.t);
     const next = dir < 0 ? ms.filter(m => m.t - 3 < v.currentTime - 1).pop() : ms.find(m => m.t > v.currentTime + 3.5);
     if(!next){ say('track', dir < 0 ? 'No Veo events before here.' : 'No more Veo events after here.'); return; }
     v.currentTime = Math.max(0, next.t - 3);
@@ -303,30 +360,32 @@ async function mount(slug: string){
   onCommand('calibrate', () => videoPlace?.calibrate());
   onCommand('toggleAttack', () => videoPlace?.toggleAttack());
 
-  /* The video's clicks, buttons, overlay and questions follow the pass on
+  /* The video's clicks, buttons and overlay follow the pass on
      show, wherever it was chosen. */
   let clicksSig = '';
   function setVideoClicks(){
-    const view = state.view;
-    const sig = view+'|'+state.overlay+'|'+state.tagNames+'|'+!!videoPlace;
+    const view = state.view, v = PASS_DEFS[view].video ?? {};
+    // A pass may take clicks only while something wants placing, so that
+    // otherwise a click on the video is Veo's own.
+    const clicks = !!v.clicks && (v.clicksWhen?.() ?? true);
+    const sig = view+'|'+clicks+'|'+state.overlay+'|'+state.tagNames+'|'+!!videoPlace;
     if(sig === clicksSig || !videoPlace) return;
     clicksSig = sig;
     videoPlace.setOverlay(state.overlay || state.tagNames ? videoOverlay : null);
-    // Only Locate's prompt is on the video; adding is in the panel (AddPad).
-    videoPlace.setControls(view === 'measure' ? measureControls : null, pressMeasure);
-    videoPlace.setAsk(view === 'track' ? askVeo : view === 'tag' ? askSuggestion : null,
-      view === 'track' ? decideVeoNow : answerTag, chooseInAsk, skipAsk);
-    videoPlace.setClicks(
-      view === 'track' ? (p, side) => markZone(p, side ?? undefined)
-      : view === 'measure' ? p => measureClick(p)
-      : null);
+    // What the pass puts on the video (PASS_DEFS): adding is in the panel (AddPad).
+    videoPlace.setControls(v.prompt ?? null);
+    videoPlace.setClicks(clicks ? v.clicks! : null);
   }
 
   loadCameraData(slug).then(data => {
-    if(!data || current !== entry) return;
+    if(current !== entry) return;
+    if(!data){ noCam = true; sendVideo(); return; }
     // The half of the frame being clicked, else the half being tagged.
     videoPlace = createVideoPlace(data, slug, halfNow, () => sendVideo());
+    const vp = videoPlace;
+    setCameraLook(t => vp.lookAt(t));
     setVideoClicks();
+    autoSuggest();
     sendVideo();
   });
 
@@ -344,7 +403,8 @@ async function mount(slug: string){
   let suggestSig = '', veoSettled = false, markerSig = '';
   const autoSuggest = () => {
     if(!veoSettled) return;
-    const sig = markerSig+'#'+state.dismissed.length+'#'+
+    // The camera says whose a try or conversion was (infer.ts cameraSide).
+    const sig = markerSig+'#'+state.dismissed.length+'#'+!!videoPlace+(state.camera.attack ?? '')+(state.camera.cal ? JSON.stringify(state.camera.cal) : '')+'#'+
       state.marks.map(m => m.id+m.t+m.kind+m.value+(m.poss ?? '')+(m.how ?? '')+(m.reason ?? '')+(m.tv ?? '')).join('|')+'#'+
       // All of an event's details and suggestion: a rule may read any (a
       // penalty's option makes its goal kick).
@@ -376,9 +436,9 @@ async function mount(slug: string){
   let decisionsSig = '';
   const unsub = subscribe(() => {
     if(current !== entry) return;
-    const d = state.dismissed.join()+'#'+state.accepted.join();
-    // Read Veo's markers afresh: a half start rejected or restored moves
-    // the halves the others fall in.
+    const d = state.dismissed.join()+'#'+state.accepted.join()+'#'+JSON.stringify(state.veoTimes);
+    // Read Veo's markers afresh: a half start rejected, restored or moved
+    // moves the halves the others fall in.
     if(d !== decisionsSig){ decisionsSig = d; markerSig = ''; readVeo(); }
     setVideoClicks();
     autoSuggest();
@@ -392,7 +452,6 @@ async function mount(slug: string){
     sendVideo();
     watchWhistles(v.currentTime); // before the playlist jumps the dead spell
     followPlay(v.currentTime, !v.paused, v.duration);
-    if(state.view === 'review') reviewPlayback(v.currentTime, !v.paused);
     const starts = halfStarts();
     if(!halvesKnown(starts)) return;
     // As the suggestions: not from a club match that's still loading.
@@ -435,24 +494,23 @@ async function mount(slug: string){
     const sig = ms.map(m => m.label+m.seconds.toFixed(1)).join('|');
     if(sig === markerSig) return;
     markerSig = sig;
-    markers = ms.map(m => ({label: m.label, seconds: m.seconds}));
+    // For the windows (queues, the timeline, jumps): at their corrected
+    // time, less the delay they add back.
+    markers = ms.map(m => ({label: m.label, seconds: veoAt(m) - delayFor(m.label)}));
     if(ms.length) veoSettled = true;
     const starts = halfStarts(ms);
-    const at = (raw: number, label: string) => {
-      const s = Math.max(0, raw + delayFor(label));
+    const at = (m: VeoMarker) => {
+      const s = veoAt(m), own = veoOwn(m);
       const h = halfOf(s, starts);
-      return {half: h, t: s, time: fmtClock(starts.length ? s - (starts[h - 1] ?? 0) : s)};
+      return {half: h, t: s, time: fmtClock(starts.length ? s - (starts[h - 1] ?? 0) : s), ...(s !== own ? {veoT: own} : {})};
     };
-    // Ids by time, not by place in Veo's list, so an accepted or dismissed
-    // one stays so when Veo adds markers.
     veoMarks = ms.flatMap((m): TrackMark[] => {
-      const i = Math.round(m.seconds * 10);
-      if(/^half (start|end)$/i.test(m.label)) return [{id: 'veo-half-'+i, kind: 'period', value: /start/i.test(m.label) ? 'start' : 'end', ...at(m.seconds, m.label)}];
-      if(/^(try|conversion)$/i.test(m.label)) return [{id: 'veo-score-'+i, kind: 'ball', value: 'dead', label: /^try$/i.test(m.label) ? 'Try' : 'Conversion', ...at(m.seconds, m.label)}];
+      const id = veoIdOf(m);
+      if(!id) return [];
+      if(id.startsWith('veo-half-')) return [{id, kind: 'period', value: /start/i.test(m.label) ? 'start' : 'end', ...at(m)}];
+      if(id.startsWith('veo-score-')) return [{id, kind: 'ball', value: 'dead', label: /^try$/i.test(m.label) ? 'Try' : 'Conversion', ...at(m)}];
       // Veo's lineouts and scrums are the restart: the ball goes live.
-      if(/^lineout$/i.test(m.label)) return [{id: 'veo-lo-'+i, kind: 'ball', value: 'live', how: 'throw', ...at(m.seconds, m.label)}];
-      if(/^scrum$/i.test(m.label)) return [{id: 'veo-sc-'+i, kind: 'ball', value: 'live', how: 'feed', ...at(m.seconds, m.label)}];
-      return [];
+      return [{id, kind: 'ball', value: 'live', how: id.startsWith('veo-lo-') ? 'throw' : 'feed', ...at(m)}];
     });
     applyVeo();
     onTime();
@@ -482,8 +540,10 @@ async function mount(slug: string){
     disconnect();
     if(isSharing()) stopSharing();
     panel.react.unmount();
+    stopPad();
     unsub();
     videoPlace?.destroy();
+    setCameraLook(null);
     timelineRows.destroy();
     clearInterval(veoTimer);
     clearInterval(videoTimer);

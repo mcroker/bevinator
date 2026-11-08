@@ -33,19 +33,35 @@ service cloud.firestore {
       allow delete: if isAdmin() && memberEmail != email();
     }
 
+    // usage/{lower-case email}/days/{yyyy-mm-dd} (src/usage.ts): how often
+    // each action was used, by mouse, keyboard and pad, per pass. Counts
+    // only. Each member writes and reads their own; admins read everyone's.
+    match /usage/{userEmail}/days/{day} {
+      allow read: if (isMember() && email() == userEmail) || isAdmin();
+      allow create, update: if isMember() && email() == userEmail
+        && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && data().keys().hasOnly(['counts'])
+        && data().counts is map && data().counts.size() <= 20;
+    }
+
     match /matches/{matchId} {
       allow get, list: if isMember();
       allow create, update: if isMember()
         && matchId.size() >= 8 && matchId.size() <= 64
         && data().keys().hasOnly(['format', 'version', 'createdAt', 'team', 'opp',
                                   'observations', 'observationsTouched', 'clock', 'squad', 'dismissed', 'accepted',
-                                  'createdBy', 'updatedAt', 'veoSlug', 'camera'])
+                                  'createdBy', 'updatedAt', 'veoSlug', 'camera', 'card', 'veoTimes', 'summary', 'progress', 'date'])
         && (!('camera' in data()) || data().camera is map)
+        && (!('card' in data()) || data().card is map)
+        && (!('progress' in data()) || (data().progress is map && data().progress.size() <= 50))
+        && (!('veoTimes' in data()) || (data().veoTimes is map && data().veoTimes.size() <= 500))
         && (!('squad' in data()) || (data().squad is list && data().squad.size() <= 60))
         && (!('dismissed' in data()) || (data().dismissed is list && data().dismissed.size() <= 2000))
         && (!('accepted' in data()) || (data().accepted is list && data().accepted.size() <= 2000))
         && (!('team' in data()) || shortString(data().team, 80))
-        && (!('opp' in data()) || shortString(data().opp, 80));
+        && (!('opp' in data()) || shortString(data().opp, 80))
+        && (!('summary' in data()) || shortString(data().summary, 4000))
+        && (!('date' in data()) || shortString(data().date, 10));
       // Matches are never deleted from the app.
 
       match /events/{eventId} {

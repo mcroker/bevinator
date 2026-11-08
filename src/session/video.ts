@@ -17,6 +17,7 @@ export interface VideoState {
   halfStarts: number[];   // from Veo's "Half start" markers
   markers: {label: string; seconds: number}[];  // Veo's own events
   cam: CamState | null;   // Veo's camera data has loaded: map placing on the video
+  noCam?: boolean;        // Veo has no camera data for this recording (cam stays null)
 }
 
 /** Placing on the video (ext/video-place.ts), for its buttons and Setup's checklist. */

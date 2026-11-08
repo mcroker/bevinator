@@ -141,3 +141,15 @@ export function pitchToGround(d: CameraData, cal: Calibration, p: {x: number; y:
   const a = (p.x / PITCH_W - .5) * d.fieldWidth, b = (p.y - MAP_HALF_Y) / 10 * cal.perMetre;
   return {x: cal.halfX + a * tx + b * nx, z: cal.halfZ + a * tz + b * nz};
 }
+
+/** How far along the pitch the camera is looking at `seconds`: where the
+    middle of the picture meets the ground, from 0 at the camera's left
+    dead-ball line to 1 at its right (unclamped). Lower in the picture if
+    the middle is above the horizon; null if that is too. */
+export function lookAlong(d: CameraData, cal: Calibration, seconds: number): number | null {
+  for(const v of [.55, .7, .85]){
+    const g = videoToGround(d, seconds, .5, v);
+    if(g) return groundToPitch(d, cal, g).y / PITCH_H;
+  }
+  return null;
+}

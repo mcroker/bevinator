@@ -1,5 +1,5 @@
 import type { computeStats } from './stats';
-import type { EventType } from './catalogue';
+import type { EventType, Stoppage } from './catalogue';
 
 export type HalfNum = 1 | 2;
 export type Half = HalfNum | 'all';
@@ -26,8 +26,9 @@ export interface TagEvent {
   needs?: string[];                 // details still to answer in Review (a stoppage's who, from Track)
   // Worked out from Track (infer.ts), not yet confirmed: stats ignore it
   // until it's accepted in Review. `from`: the Track mark an auto-made
-  // turnover came from.
-  auto?: {outcome?: string; attrs?: Record<string, string>; from?: string; rule?: string};  // rule: which one in infer.ts
+  // turnover came from. `moved`: its time was moved by hand, so the rules
+  // leave the time alone.
+  auto?: {outcome?: string; attrs?: Record<string, string>; from?: string; rule?: string; moved?: true};  // rule: which one in infer.ts
   link?: string;                    // a goal kick's try or penalty; an auto scoring event's goal kick
   dur?: number;                     // Pass 4: seconds it lasted (a ruck, from going to ground to the ball out)
   videoTime?: number; // seconds into the recording, when tagged against a video
@@ -35,7 +36,7 @@ export interface TagEvent {
 
 export type TagMode = 'quick' | 'detailed';
 /** The lists that can be spaced by time (ui/timeLayout.tsx). */
-export type TimedList = 'track' | 'tag' | 'review';
+export type TimedList = 'track' | 'tag';
 /** Full: passes 1–5 (Track, Tag, Review, Measure, Players). Simplified,
     stored as 'reduced': passes 2 and 3 (Tag, Review). */
 export type Workflow = 'full' | 'reduced';
@@ -54,8 +55,10 @@ export interface TrackMark {
   time: string;         // as shown, like an event's
   t: number;            // seconds: video time against a recording, else the match clock
   label?: string;       // only on marks lifted from Veo ("Try"), never stored
-  // ball dead: why, who gets the restart, how they took it, and the Pass 2
-  // event it made (a penalty, free kick or handling error)
+  veoT?: number;        // the same: Veo's own time (with its delay), when Confirm has corrected `t` (state.veoTimes)
+  // ball dead: why, who gets the restart, how they took it. Its penalty,
+  // free kick or handling error is found by time (track.ts whistleEvent);
+  // `ev` is older builds' link to it, no longer read.
   reason?: Stoppage;
   to?: 'us' | 'opp';
   option?: string;
@@ -66,7 +69,7 @@ export interface TrackMark {
   tv?: 'no';            // a position: its suggested turnover was dismissed
 }
 
-export type Stoppage = 'touch' | 'try' | 'penalty' | 'freeKick' | 'handling' | 'other';
+export type { Stoppage };
 
 /** Where tag times come from when tagging against a recording rather than
     the match clock. */
@@ -124,6 +127,7 @@ export interface Snapshot {
   savedAt: string;
   team: string;
   opp: string;
+  date?: string;  // YYYY-MM-DD
   currentHalf: Half;
   pendingKickId: string | null;
   clockSeconds: number;
@@ -139,8 +143,12 @@ export interface Snapshot {
   squad?: Player[];
   dismissed?: string[];
   accepted?: string[];
+  veoTimes?: Record<string, number>;
   playerTypes?: string[];
   camera?: CameraSetup;
+  card?: MatchCard | null;
+  summary?: string;
+  progress?: Record<string, number>;  // how far each pass has played the video (state.progress)
 }
 
 /** The recording's camera, set in the extension: the calibration that
@@ -154,5 +162,17 @@ export interface CameraSetup {
 
 /** Pass 6: a shirt number on the day, and the name to show for it. */
 export interface Player { num: number; name: string }
+
+/** The RFU match card, imported from its PDF (matchcard.ts): optional, an
+    extra beside the tagging. Each side's sheet, points and tries as the
+    clubs confirmed them, and the scoring sequence when it was filled in. */
+export interface MatchCard {
+  date: string;
+  home: CardTeam;
+  away: CardTeam;
+  ours: 'home' | 'away';
+  scoring: {min: number; text: string; score: string}[];
+}
+export interface CardTeam { name: string; pts: number | null; tries: number | null; players: (Player & {fr?: boolean})[] }
 
 export type Stats = ReturnType<typeof computeStats>;

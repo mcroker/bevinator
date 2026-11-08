@@ -8,6 +8,7 @@ import { isHost } from './session/link';
 import { webSession } from './session/web';
 import { EnvContext } from './ui/hooks';
 import { WebApp } from './ui/WebApp';
+import { StatsWindow } from './ui/StatsWindow';
 import { SignInGate } from './ui/SignIn';
 import { Home, setOpening } from './ui/Matches';
 import { currentAccount, subscribeAccount, watchAccount } from './sync/account';
@@ -20,7 +21,11 @@ const setHash = (id: string | null) =>
 watchAccount();
 
 webSession().then(session => startApp({ onShareChange: setHash, session })).then(() => {
-  createRoot(document.getElementById('root')!).render(<EnvContext.Provider value={{veo: false}}><SignInGate><Home><WebApp/></Home></SignInGate></EnvContext.Provider>);
+  // ?kind=stats is the Stats window (Report's Open ⧉), following the match the others have open.
+  const stats = new URLSearchParams(location.search).get('kind') === 'stats';
+  createRoot(document.getElementById('root')!).render(<EnvContext.Provider value={{veo: false}}><SignInGate>
+    {stats ? <StatsWindow/> : <Home><WebApp/></Home>}
+  </SignInGate></EnvContext.Provider>);
   // Every window's address follows the match the host is sharing.
   // A window that opened onto a match (New window) shows its link too.
   let shown = state.share.code;

@@ -139,3 +139,9 @@ export function seekVideo(seconds: number){
 export function playVideo(){ timeSource?.play?.(); }
 export function pauseVideo(){ timeSource?.pause?.(); }
 export function videoPlaying(): boolean { return !!timeSource?.playing?.(); }
+
+/** A match date for people: Sat 8 Nov 2026. */
+export function fmtDate(d: string): string {
+  const t = new Date(d+'T12:00:00');
+  return isNaN(t.getTime()) ? d : t.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'});
+}

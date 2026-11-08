@@ -21,15 +21,16 @@
    and whatever Firestore changes goes back to them as a whole-match sync. */
 
 import {
-  collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, writeBatch,
+  FieldPath, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, writeBatch,
   type DocumentData, type Firestore, type QuerySnapshot, type SnapshotMetadata,
   type Unsubscribe, type WriteBatch,
 } from 'firebase/firestore';
 import { firestore } from './firebase';
 import { currentAccount } from './account';
-import { state, type ShareStatus } from '../state';
+import { state, type ShareStatus, type View } from '../state';
 import { changed } from '../store';
-import { cleanCamera, cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad } from '../sanitize';
+import { isSuggested } from '../catalogue';
+import { cleanCamera, cleanCard, cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad, cleanSummary, cleanTeamProgress, cleanVeoTimes, cleanDate } from '../sanitize';
 import { snapshot } from '../persistence';
 import { refreshObservationsIfUntouched } from '../observations';
 import { applySharedClock, sharedClock, type SharedClock } from '../clock';
@@ -86,9 +87,14 @@ export async function joinSharing(id: string, bringEvents = false): Promise<'joi
       flashShareMsg('No shared match with that code', true);
       return 'missing';
     }
+    // Only what the match lacks, and never suggestions: their ids are fixed
+    // by their source, so a fresh device's (a reinstall, rebuilt by the
+    // rules before signing in) would overwrite the accepted ones there.
+    const have = new Set<string>();
+    if(bringEvents) for(const name of ['events', 'marks']) (await getDocs(collection(db, 'matches', id, name))).docs.forEach(x => have.add(x.id));
     matchId = id;
-    const mine = bringEvents ? state.events : [];
-    const myMarks = bringEvents ? state.marks : [];
+    const mine = bringEvents ? state.events.filter(e => !have.has(e.id) && !isSuggested(e)) : [];
+    const myMarks = bringEvents ? state.marks.filter(m => !have.has(m.id)) : [];
     state.events = [];
     state.marks = [];
     state.myEventIds = [];
@@ -185,11 +191,16 @@ function snapChanged(name: string, s: QuerySnapshot<DocumentData>){
 function applyMatch(d: DocumentData){
   if(Array.isArray(d.squad)) state.squad = cleanSquad(d.squad);
   if(d.camera && typeof d.camera === 'object') state.camera = cleanCamera(d.camera);
+  state.card = cleanCard(d.card);
   if(Array.isArray(d.dismissed)) state.dismissed = cleanIds(d.dismissed);
   if(Array.isArray(d.accepted)) state.accepted = cleanIds(d.accepted);
+  state.veoTimes = cleanVeoTimes(d.veoTimes);
+  state.teamProgress = cleanTeamProgress(d.progress);
   // A name being typed here wins over the echo of an older one.
   if(typeof d.team === 'string' && !isEditing('team')) state.team = d.team.slice(0, 80);
   if(typeof d.opp === 'string' && !isEditing('opp')) state.opp = d.opp.slice(0, 80);
+  if(!isEditing('summary')) state.summary = cleanSummary(d.summary);
+  state.date = cleanDate(d.date);
 
   /* Untouched observations are drafted from the numbers on each device,
      so only edited text is shared. */
@@ -299,6 +310,10 @@ function seedOps(): Op[] {
     team: st.team, opp: st.opp,
     observations: st.observations, observationsTouched: st.observationsTouched, squad: st.squad ?? [], dismissed: st.dismissed ?? [], accepted: st.accepted ?? [],
     clock: sharedClock(), camera: st.camera ?? {},
+    ...(st.card ? {card: st.card} : {}),
+    ...(st.summary ? {summary: st.summary} : {}),
+    ...(st.date ? {date: st.date} : {}),
+    ...(st.veoTimes && Object.keys(st.veoTimes).length ? {veoTimes: st.veoTimes} : {}),
     createdBy: currentAccount().email ?? '', updatedAt: Date.now(),
     ...(seedVeoSlug ? {veoSlug: seedVeoSlug} : {}),
   })];
@@ -354,12 +369,24 @@ export function pushSquad(){ pushMatch({squad: state.squad}); }
     markers accepted in Track. */
 export function pushDismissed(){ pushMatch({dismissed: state.dismissed, accepted: state.accepted}); }
 
+/** Veo's markers with their time corrected in Confirm. */
+export function pushVeoTimes(){ pushMatch({veoTimes: state.veoTimes}); }
+
 /** The extension's calibration and H1 attack, for everyone on the recording. */
 export function pushCamera(){ pushMatch({camera: state.camera}); }
 
+/** The imported match card (or null, taken off). */
+export function pushCard(){ pushMatch({card: state.card}); }
+
 export function pushTeams(){ pushMatch({team: state.team, opp: state.opp}); }
 
+export function pushDate(){ pushMatch({date: state.date}); }
+
+export function pushSummary(){ pushMatch({summary: state.summary}); }
 export function pushObservations(){ pushMatch({observations: state.observations, observationsTouched: state.observationsTouched}); }
+
+/** How far this person has got on each pass, as their entry on the match. */
+export function pushProgress(){ pushMatch({progress: true}); }
 
 export function pushClock(){ pushMatch({clock: sharedClock()}); }
 
@@ -370,6 +397,7 @@ export function pushSettings(){ pushMatch({workflow: state.workflow, genInDeck: 
 
 const mapPatches = new Map<string, ReturnType<typeof setTimeout>>();
 let teamTimer: ReturnType<typeof setTimeout> | undefined;
+let summaryTimer: ReturnType<typeof setTimeout> | undefined;
 let obsTimer: ReturnType<typeof setTimeout> | undefined;
 
 const OBS_KEYS = ['defence', 'attack', 'setpiece', 'kicking'] as const;
@@ -377,7 +405,7 @@ const OBS_KEYS = ['defence', 'attack', 'setpiece', 'kicking'] as const;
 /** A change made in this session, on its way to the shared match. */
 export function forwardOp(op: LocalOp){
   if(!matchId) return;
-  if(op.k !== 'match' || Object.keys(op.f).some(k => k !== 'workflow' && k !== 'genInDeck' && k !== 'playerTypes')) touch();
+  if(op.k !== 'match' || Object.keys(op.f).some(k => k !== 'workflow' && k !== 'genInDeck' && k !== 'playerTypes' && k !== 'progress')) touch();
   switch(op.k){
     case 'event':
       write(setDoc(doc(sub('events'), op.e.id), {...op.e, at: Date.now()}));
@@ -417,6 +445,15 @@ export function forwardOp(op: LocalOp){
       if(f.dismissed || f.accepted){ now.dismissed = state.dismissed; now.accepted = state.accepted; }
       if(f.clock) now.clock = sharedClock();
       if(Object.keys(now).length) write(updateDoc(matchRef(), now));
+      // On its own, so a match whose rules predate it keeps everything else.
+      if('card' in f) write(updateDoc(matchRef(), {card: state.card ?? deleteField()}));
+      if('veoTimes' in f) write(updateDoc(matchRef(), {veoTimes: state.veoTimes}));
+      if('date' in f) write(updateDoc(matchRef(), {date: state.date}));
+      if(f.progress) writeProgress();
+      if('summary' in f){
+        clearTimeout(summaryTimer);
+        summaryTimer = setTimeout(() => { if(matchId) write(updateDoc(matchRef(), {summary: state.summary})); }, 500);
+      }
       if('team' in f || 'opp' in f){
         clearTimeout(teamTimer);
         teamTimer = setTimeout(() => { if(matchId) write(updateDoc(matchRef(), {team: state.team, opp: state.opp})); }, 400);
@@ -439,6 +476,23 @@ export function forwardOp(op: LocalOp){
       return;
     }
   }
+}
+
+/* This person's progress: their own entry (`progress.<email>`), so two
+   people never write the same field, at most every 20 s while it moves.
+   It never goes back: what their other devices have reached is kept. */
+let progressTimer: ReturnType<typeof setTimeout> | undefined;
+let progressDirty = false;
+function writeProgress(){
+  progressDirty = true;
+  if(progressTimer) return;
+  const email = currentAccount().email;
+  if(!email || !matchId) return;
+  progressDirty = false;
+  const mine = {...state.teamProgress[email]};
+  for(const [v, t] of Object.entries(state.progress) as [View, number][]) mine[v] = Math.max(mine[v] ?? 0, t);
+  write(updateDoc(matchRef(), new FieldPath('progress', email), mine));
+  progressTimer = setTimeout(() => { progressTimer = undefined; if(progressDirty) writeProgress(); }, 20_000);
 }
 
 /* The match list's "last tagged": at most one write a minute, not one
@@ -489,6 +543,9 @@ export async function uploadSaved(id: string, raw: Record<string, unknown>, veoS
       format: str(raw.format), version: Number(raw.version) || 0, createdAt: saved, updatedAt: saved,
       team: str(raw.team), opp: str(raw.opp), squad: cleanSquad(raw.squad), dismissed: cleanIds(raw.dismissed), accepted: cleanIds(raw.accepted),
       createdBy: currentAccount().email ?? '', veoSlug, camera,
+      ...(Object.keys(cleanVeoTimes(raw.veoTimes)).length ? {veoTimes: cleanVeoTimes(raw.veoTimes)} : {}),
+      ...(cleanSummary(raw.summary) ? {summary: cleanSummary(raw.summary)} : {}),
+      ...(cleanDate(raw.date) ? {date: cleanDate(raw.date)} : {}),
     }));
     putAll(new Set());
     result = 'created';
@@ -514,7 +571,7 @@ export async function uploadSaved(id: string, raw: Record<string, unknown>, veoS
    THE CLUB'S MATCHES
 ---------------------------------------------------------------- */
 
-export interface MatchSummary { id: string; team: string; opp: string; createdAt: number; updatedAt: number; createdBy: string; veoSlug: string }
+export interface MatchSummary { id: string; team: string; opp: string; date: string; createdAt: number; updatedAt: number; createdBy: string; veoSlug: string }
 
 /** The club's matches, newest first, as they change. By createdAt, which
     every match has (updatedAt came later). */
@@ -526,7 +583,7 @@ export function watchMatches(onList: (list: MatchSummary[]) => void, onError: (c
       const str = (v: unknown, n: number) => typeof v === 'string' ? v.slice(0, n) : '';
       onList(s.docs.map(x => {
         const createdAt = Number(x.get('createdAt')) || 0;
-        return {id: x.id, team: str(x.get('team'), 80), opp: str(x.get('opp'), 80), createdAt,
+        return {id: x.id, team: str(x.get('team'), 80), opp: str(x.get('opp'), 80), date: cleanDate(x.get('date')), createdAt,
           updatedAt: Number(x.get('updatedAt')) || createdAt, createdBy: str(x.get('createdBy'), 120), veoSlug: str(x.get('veoSlug'), 120)};
       }));
     }, e => onError((e as {code?: string}).code || 'error'));

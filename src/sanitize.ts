@@ -2,8 +2,9 @@
    people's devices (shared matches). They end up in innerHTML and SVG, so
    each field is checked and anything odd is dropped or defaulted. */
 
-import type { CameraSetup, MapItem, MarkerShape, PitchMap, TagEvent, TrackMark } from './types';
-import { LEGACY, def, isEventType, kickOutcomeKey } from './catalogue';
+import type { CameraSetup, CardTeam, MapItem, MarkerShape, MatchCard, PitchMap, TagEvent, TrackMark } from './types';
+import type { View } from './state';
+import { LEGACY, STOPPAGE_KEYS, def, isEventType, kickOutcomeKey, type Stoppage } from './catalogue';
 import { validId } from './ids';
 
 type Raw = Record<string, unknown>;
@@ -43,6 +44,12 @@ export function cleanEvent(raw: unknown, id?: string): TagEvent | null {
     const v = Object.hasOwn(given, a.key) ? given[a.key] : legacy?.attrs?.[a.key];
     if(a.options.some(o => o[0] === v)) attrs[a.key] = v as string;
   }
+  // A scrum's penalty, before it was Awarded with Won by: for us won it,
+  // against us lost it.
+  if(type === 'scrum' && !attrs.award && (given.penalty === 'for' || given.penalty === 'against')){
+    attrs.award = 'penalty';
+    if(!e.outcome || e.outcome === 'notCompleted') e.outcome = given.penalty === 'for' ? 'won' : 'lost';
+  }
   if(Object.keys(attrs).length) e.attrs = attrs;
   if(Array.isArray(raw.players)){
     const players = raw.players.slice(0, 15).flatMap(p => {
@@ -77,6 +84,7 @@ export function cleanEvent(raw: unknown, id?: string): TagEvent | null {
     if(from) auto.from = from;
     const rule = word(a.rule);
     if(rule) auto.rule = rule;
+    if(a.moved === true) auto.moved = true;
     // A `from` alone: the event itself is the suggestion (infer.ts).
     if(auto.outcome || auto.attrs || auto.from) e.auto = auto;
   }
@@ -103,7 +111,7 @@ export function cleanMark(raw: unknown, id?: string): TrackMark | null {
   const m: TrackMark = {id: mid, kind, value: raw.value as string, half, t,
     time: typeof raw.time === 'string' ? raw.time.slice(0, 8) : ''};
   if(kind === 'ball' && raw.value === 'dead'){
-    if(['touch', 'try', 'penalty', 'freeKick', 'handling', 'other'].includes(raw.reason as string)) m.reason = raw.reason as TrackMark['reason'];
+    if(STOPPAGE_KEYS.includes(raw.reason as Stoppage)) m.reason = raw.reason as TrackMark['reason'];
     if(raw.to === 'us' || raw.to === 'opp') m.to = raw.to;
     const opt = word(raw.option);
     if(opt) m.option = opt;
@@ -182,9 +190,64 @@ export function cleanSquad(v: unknown): {num: number; name: string}[] {
   }).slice(0, 60);
 }
 
+const text = (v: unknown, max: number) => typeof v === 'string' ? v.slice(0, max) : '';
+const count = (v: unknown) => { const n = num(v, 0, 999); return n === null ? null : Math.round(n); };
+
+function cleanCardTeam(v: unknown): CardTeam {
+  const t = isObj(v) ? v : {};
+  const players = Array.isArray(t.players) ? t.players.flatMap(p => {
+    const n = isObj(p) ? num(p.num, 1, 99) : null;
+    if(n === null || !Number.isInteger(n)) return [];
+    return [{num: n, name: text((p as Raw).name, 40), ...((p as Raw).fr === true ? {fr: true} : {})}];
+  }).slice(0, 40) : [];
+  return {name: text(t.name, 80), pts: count(t.pts), tries: count(t.tries), players};
+}
+
+/** The imported match card, or null for none. */
+export function cleanCard(v: unknown): MatchCard | null {
+  if(!isObj(v)) return null;
+  const scoring = Array.isArray(v.scoring) ? v.scoring.flatMap(r => {
+    const min = isObj(r) ? count(r.min) : null;
+    return min === null ? [] : [{min, text: text((r as Raw).text, 120), score: text((r as Raw).score, 12)}];
+  }).slice(0, 40) : [];
+  return {date: text(v.date, 20), home: cleanCardTeam(v.home), away: cleanCardTeam(v.away), ours: v.ours === 'away' ? 'away' : 'home', scoring};
+}
+
 /** A list of ids (dismissed suggestions). */
 export function cleanIds(v: unknown): string[] {
   return Array.isArray(v) ? [...new Set(v.map(validId).filter((x): x is string => !!x))].slice(0, 2000) : [];
+}
+
+/** Veo marker id → corrected seconds (Confirm). */
+export function cleanVeoTimes(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if(!isObj(v)) return out;
+  for(const [k, t] of Object.entries(v).slice(0, 500)){
+    const id = validId(k), s = num(t, 0, 1e6);
+    if(id && id.startsWith('veo-') && s !== null) out[id] = Math.round(s * 10) / 10;
+  }
+  return out;
+}
+
+const PROGRESS_VIEWS: readonly View[] = ['confirm', 'track', 'check', 'tag', 'review', 'rucks', 'players'];
+
+export function cleanProgress(v: unknown): Partial<Record<View, number>> {
+  const out: Partial<Record<View, number>> = {};
+  if(!isObj(v)) return out;
+  for(const k of PROGRESS_VIEWS){ const s = num(v[k], 0, 1e6); if(s !== null) out[k] = Math.round(s); }
+  return out;
+}
+
+/** The match doc's `progress`: email → that person's progress. */
+export function cleanTeamProgress(v: unknown): Record<string, Partial<Record<View, number>>> {
+  const out: Record<string, Partial<Record<View, number>>> = {};
+  if(!isObj(v)) return out;
+  for(const [k, p] of Object.entries(v).slice(0, 50)){
+    if(k.length > 200 || !k.includes('@')) continue;
+    const c = cleanProgress(p);
+    if(Object.keys(c).length) out[k] = c;
+  }
+  return out;
 }
 
 export function cleanLines(v: unknown): string[] {
@@ -203,4 +266,8 @@ export function cleanTypes(v: unknown): string[] | null {
   return Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && /^[A-Za-z0-9]{1,40}$/.test(t)) : null;
 }
 
+/** A match date: YYYY-MM-DD, else unknown. */
+export const cleanDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
 export const cleanName = (v: unknown) => typeof v === 'string' ? v.slice(0, 80) : '';
+/** The Report's summary: free text, as typed. */
+export const cleanSummary = (v: unknown) => typeof v === 'string' ? v.slice(0, 4000) : '';

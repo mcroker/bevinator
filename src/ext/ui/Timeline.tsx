@@ -10,7 +10,6 @@
    SVG, outside React, and only the zoom or the match re-renders. */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createRoot } from 'react-dom/client';
 import { state } from '../../state';
 import { fmtClock, seekVideo } from '../../clock';
 import { CATALOGUE, EVENT_TYPES, eventLabel, isSuggested, needsReview, toneOf, type Tone } from '../../catalogue';
@@ -21,7 +20,7 @@ import { useStore, useVideo } from '../../ui/hooks';
 import { Info } from '../../ui/common';
 import { setView } from '../passes';
 import { PlayBar } from './PlayBar';
-import { PANEL_CSS } from './Panel';
+import { mountWindow } from './Panel';
 import tlCss from '../timeline.css?inline';
 
 const LABEL_W = 150;
@@ -415,13 +414,5 @@ function Timeline(){
 
 /** The timeline in a shadow root on `host`, filling the window. */
 export function mountTimeline(host: HTMLElement){
-  host.style.setProperty('--livetag-w', '100vw');
-  const root = host.attachShadow({mode: 'open'});
-  const style = document.createElement('style');
-  style.textContent = PANEL_CSS + tlCss;
-  root.appendChild(style);
-  const box = document.createElement('div');
-  box.style.display = 'contents';
-  root.appendChild(box);
-  createRoot(box).render(<Timeline/>);
+  mountWindow(host, <Timeline/>, tlCss);
 }

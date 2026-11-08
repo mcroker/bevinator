@@ -4,20 +4,28 @@
 
 import { state, type Tab } from './state';
 import { changed } from './store';
-import type { EventType, Half, KickOutcomeKey, TagEvent, TagMode, Workflow } from './types';
-import { currentTime, currentVideoSeconds, videoHalf } from './clock';
-import { CATALOGUE, eventLabel, isEventType, type QuickDef } from './catalogue';
-import { ballLiveAt, markLabel } from './track';
+import type { EventType, Half, HalfNum, KickOutcomeKey, TagEvent, TagMode, Workflow } from './types';
+import { canSeek, currentSeconds, currentTime, currentVideoSeconds, videoHalf } from './clock';
+import { CATALOGUE, eventLabel, isEventType, isSetPiece, isSuggested, roleKey, winnerOf, type PTagDef, type QuickDef } from './catalogue';
+import { ballLiveAt, contextAt, markLabel } from './track';
 import { copyEvent, lastUndo, noteUndo, onUndoChange, undo, type UndoEntry } from './undo';
 import { refreshObservationsIfUntouched } from './observations';
 import { newId } from './ids';
-import { deleteEvent, isSharing, patchEvent, pushDismissed, pushSettings, pushTeams, putEvent, putMark } from './sync/sync';
+import { cleanDate } from './sanitize';
+import { deleteEvent, deleteMapItems, deleteMark, isSharing, patchEvent, pushDismissed, pushObservations, pushDate, pushSettings, pushSummary, pushTeams, pushVeoTimes, putEvent, putMark } from './sync/sync';
 
 /** The team names, as typed. */
 export function setTeams(team: string, opp: string){
   state.team = team.slice(0, 80);
   state.opp = opp.slice(0, 80);
   pushTeams();
+  changed();
+}
+
+/** The match's date, YYYY-MM-DD ('' unknown). */
+export function setDate(d: string){
+  state.date = cleanDate(d);
+  pushDate();
   changed();
 }
 
@@ -44,12 +52,13 @@ function syncHalfToVideo(){
 }
 
 /* A new tag: videoTime only when tagging against a recording, so live
-   match files carry no empty field. No outcome means Phase 2 adds it. */
-function addEvent(type: EventType, outcome?: string, attrs?: Record<string, string>): TagEvent {
-  const e: TagEvent = {id: newId(), type, half: state.currentHalf as 1 | 2, time: currentTime().slice(0, 8)};
+   match files carry no empty field. No outcome means Phase 2 adds it.
+   `at`: a moment other than now (the whistle a why was answered for). */
+function addEvent(type: EventType, half: HalfNum, outcome?: string, attrs?: Record<string, string>, at?: Moment): TagEvent {
+  const e: TagEvent = {id: newId(), type, half, time: (at?.time ?? currentTime()).slice(0, 8)};
   if(outcome) e.outcome = outcome;
   if(attrs && Object.keys(attrs).length) e.attrs = {...attrs};
-  const v = currentVideoSeconds();
+  const v = at ? (canSeek() ? at.t : undefined) : currentVideoSeconds();
   if(v !== undefined) e.videoTime = v;
   state.events.push(e);
   state.myEventIds.push(e.id);
@@ -57,6 +66,9 @@ function addEvent(type: EventType, outcome?: string, attrs?: Record<string, stri
   noteUndo({t: 'event+', id: e.id});
   return e;
 }
+
+/** A moment in a half, as a Track mark has it (seconds, and as shown). */
+export interface Moment { half: HalfNum; t: number; time: string }
 
 export function setTab(name: Tab){
   state.tab = name;
@@ -75,14 +87,35 @@ export function createEvent(fields: Omit<TagEvent, 'id'>): TagEvent {
   return e;
 }
 
-export function log(type: EventType, outcome?: string, attrs?: Record<string, string>): TagEvent | null {
-  if(state.currentHalf==='all') return null;
-  syncHalfToVideo();
+export function log(type: EventType, outcome?: string, attrs?: Record<string, string>, at?: Moment): TagEvent | null {
+  // Against a recording the half is the video's, on any pass (Details
+  // shows the whole match); live, the half being tagged.
+  const half = at?.half ?? videoHalf() ?? (state.currentHalf === 'all' ? null : state.currentHalf);
+  if(!half) return null;
+  if(!at) syncHalfToVideo();
   dismissResumeIfOpen();
-  const e = addEvent(type, outcome, attrs);
+  const e = addEvent(type, half, outcome, attrs, at);
   // The kick-off puts the ball in play.
   if(type === 'kickOff') ballLiveAt(e);
   changed();
+  return e;
+}
+
+/** A tag from the catalogue's possession-aware button (`ptag`): its type
+    (or `theirs`), outcome and side from whose ball it was at that moment.
+    Every tag in the extension is made this way, whatever made it: a key
+    on any pass, a button, the why box or Check (`at`, the whistle). With
+    whose ball not known, whose it was is left as a question. */
+export function tagPlay(type: EventType, b: PTagDef, at?: Moment): TagEvent | null {
+  const half = at?.half ?? videoHalf() ?? (state.currentHalf === 'all' ? 1 : state.currentHalf);
+  const p = contextAt((at?.t ?? currentSeconds()) - (at ? 0.01 : 0), half).poss;
+  const t = p === 'opp' && isEventType(b.theirs) ? b.theirs : type;
+  const outcome = b.outcomeOnBall && p ? b.outcomeOnBall[p] : b.outcome;
+  const sideKey = b.side && roleKey(type, 'side');
+  const attrs = sideKey && p ? {[sideKey]: b.side === 'withBall' ? p : (p === 'opp' ? 'us' : 'opp')} : undefined;
+  const e = log(t, outcome, attrs, at);
+  const ask = [b.ask, sideKey && !p ? sideKey : undefined].filter((k): k is string => !!k && !e?.attrs?.[k]);
+  if(e && ask.length){ e.needs = ask; patchEvent(e.id, {needs: e.needs}); }
   return e;
 }
 
@@ -151,7 +184,7 @@ export function startKick(){
   dismissResumeIfOpen();
   // A kick left open when the next one comes is a kick with no advantage.
   if(state.pendingKickId) setKickOutcome(state.pendingKickId, 'none');
-  state.pendingKickId = addEvent('kick').id;
+  state.pendingKickId = addEvent('kick', state.currentHalf).id;
   changed();
 }
 
@@ -178,7 +211,50 @@ export function dismissKick(){
     details go together, so an event an older device tagged (lineoutWon)
     stops being read through its legacy type or kick detail. */
 export function saveEdit(e: TagEvent){
+  if(isSetPiece(e.type)) setPieceAward(e);
   patchEvent(e.id, {type: e.type, outcome: e.outcome ?? null, attrs: e.attrs ?? {}, detail: null});
+}
+
+/* A penalty or free kick at a set piece (a scrum, a lineout): its
+   Awarded detail, to whoever won the ball (its outcome). Once the set
+   piece is confirmed (not a suggestion) and its winner known, it makes
+   its event, linked to it (`link`), so penalties and free kicks won and
+   conceded and the penalty maps count it: conceded by the side that lost
+   the ball, a penalty's reason the set piece (Scrum, Lineout), placed
+   where it was. It follows the detail and the winner, and goes with
+   either or the set piece. None is made where one was tagged already
+   (within 20 s), so it isn't counted twice. */
+const AWARD_NEAR = 20;
+function setPieceAward(s: TagEvent){
+  const w = winnerOf(s.type, s.outcome);
+  // Not completed has no winner, so no award counts with it.
+  const side = w === 'us' ? 'opp' : w === 'opp' ? 'us' : undefined;
+  for(const type of ['penalty', 'freeKick'] as const){
+    const own = state.events.find(e => e.link === s.id && e.type === type);
+    if(s.attrs?.award !== type || !side || isSuggested(s)){ if(own) removeEvent(own.id); continue; }
+    if(own){
+      if(own.attrs?.side !== side){ own.attrs = {...own.attrs, side}; patchEvent(own.id, {attrs: own.attrs}); }
+      continue;
+    }
+    const t = s.videoTime;
+    if(t != null && state.events.some(e => e.type === type && !e.link && e.half === s.half && Math.abs((e.videoTime ?? -1e9) - t) <= AWARD_NEAR)) continue;
+    createEvent({type, half: s.half, time: s.time, videoTime: s.videoTime, link: s.id,
+      attrs: {side, ...(type === 'penalty' ? {reason: s.type} : {})}, ...(s.pos ? {pos: s.pos} : {})});
+  }
+}
+
+/** A suggestion made from one of Veo's markers (infer.ts veoEvents, its
+    `from`) is the marker's own decision: taking the suggestion accepts the
+    marker, rejecting it rejects the marker, wherever that's done (and
+    Confirm's Accept / Reject of the marker takes or drops the suggestion:
+    passes.ts veoConfirm, and the rules). */
+export function settleSource(e: TagEvent, ok: boolean){
+  const m = e.auto?.rule === 'veo' ? e.auto.from : undefined;
+  if(!m?.startsWith('veo-')) return;
+  state.accepted = state.accepted.filter(x => x !== m);
+  state.dismissed = state.dismissed.filter(x => x !== m);
+  (ok ? state.accepted : state.dismissed).push(m);
+  pushDismissed();
 }
 
 export function removeEvent(id: string){
@@ -191,8 +267,44 @@ export function removeEvent(id: string){
   if(mark){ mark.tv = 'no'; putMark(mark); }
   // One the app made (infer.ts), suggested or accepted: not made again.
   if(gone && gone.id.startsWith('auto-') && !state.dismissed.includes(id)){ state.dismissed.push(id); pushDismissed(); }
+  // Still a suggestion from a Veo marker: the marker goes too.
+  if(gone?.auto) settleSource(gone, false);
   state.events = state.events.filter(e=>e.id!==id);
   deleteEvent(id);
+  // A set piece's penalty or free kick goes with it.
+  if(gone && isSetPiece(gone.type)) for(const e of state.events.filter(x => x.link === id && (x.type === 'penalty' || x.type === 'freeKick'))) removeEvent(e.id);
+  changed();
+}
+
+/** Setup's Reset: everything tagged, tracked, answered or drawn on this
+    match goes, for everyone on it, so all that's left is Veo's markers and
+    the suggestions the rules make from them again (dismissed and accepted
+    cleared, Veo's times back). The setup stays: names, calibration and
+    attack, squad, match card, workflow. Not undoable: it clears undo. */
+export function resetMatch(){
+  for(const e of state.events) deleteEvent(e.id);
+  for(const m of state.marks) deleteMark(m.id);
+  for(const m of state.maps){ deleteMapItems(m.items.map(it => it.id)); m.items = []; }
+  state.events = [];
+  state.marks = [];
+  state.dismissed = [];
+  state.accepted = [];
+  pushDismissed();
+  state.veoTimes = {};
+  pushVeoTimes();
+  state.summary = '';
+  pushSummary();
+  state.observationsTouched = false;
+  refreshObservationsIfUntouched();
+  pushObservations();
+  state.undo = [];
+  state.myEventIds = [];
+  state.myMarkIds = [];
+  state.myMapItemIds = [];
+  state.pendingKickId = state.measureId = state.confirmId = state.checkId = state.placeId = state.openRuckId = state.reviewId = state.clip = null;
+  state.clipMore = null;
+  state.nudge = null;
+  state.armed = [];
   changed();
 }
 

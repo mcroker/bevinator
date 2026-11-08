@@ -127,12 +127,25 @@ export const findBinding = (list: Binding[], e: KeyIn) =>
 
 /** Runs the key from the table. Key-ups and repeats of a taken key are
     swallowed too, so the page underneath doesn't see them. */
-export function runKey(list: Binding[], e: KeyIn): boolean {
+export function runKey(list: Binding[], e: KeyIn, source: 'key' | 'pad' | null = 'key'): boolean {
   const b = findBinding(list, e);
   if(!b) return false;
-  if(e.down && (!e.repeat || b.repeat)) b.run!(e);
+  if(e.down && (!e.repeat || b.repeat)){
+    if(!e.repeat) keyRun?.(e, source);
+    b.run!(e);
+  }
   return true;
 }
+
+/* Told of each key run (usage.ts counts them), by where it came from: the
+   keyboard, or a pad key pressing it (null: counted already, as the pad's). */
+let keyRun: ((e: KeyIn, source: 'key' | 'pad' | null) => void) | null = null;
+export const onKeyRun = (fn: typeof keyRun) => { keyRun = fn; };
+
+/** The action a key press is, by KEY's name for it ('dead', 'accept'),
+    one name whichever pass it's on; a digit is 'digit'. */
+export const actionOf = (e: Pick<KeyIn, 'key' | 'shift'>): string =>
+  (Object.keys(KEY) as KeyAction[]).find(a => specMatches(KEY[a], e.key, e.shift)) ?? (DIGITS.includes(e.key) ? 'digit' : e.key);
 
 const NAMES: Record<string, string> = {' ': 'Space', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Escape: 'Esc', Backspace: '⌫'};
 /** A key as shown: P for p, ⇧P for P, ⇧← for ⇧ArrowLeft. */
@@ -144,11 +157,11 @@ export const keyName = (spec: string) => {
 export const keyFor = (a: KeyAction) => keyName(KEY[a]);
 export const bindingKeys = (b: Binding) => b.show ?? b.keys.map(keyName).join(' ');
 
+/** A key spec as a press of it, outside any field. */
+export const pressOf = (spec: string): KeyIn => ({key: bare(spec), shift: isShifted(spec), repeat: false, down: true, inField: false, onNudge: false});
+
 /** Whether a binding does something just now (its first key). */
-export const liveNow = (b: Binding) => {
-  const k = b.keys[0] ?? '';
-  return !b.when || b.when({key: bare(k), shift: isShifted(k), repeat: false, down: true, inField: false, onNudge: false});
-};
+export const liveNow = (b: Binding) => !b.when || b.when(pressOf(b.keys[0] ?? ''));
 
 /** What the pane lists: the bindings that do something just now, in their
     groups, in order, as [keys, label] rows. */

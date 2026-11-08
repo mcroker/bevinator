@@ -1,20 +1,23 @@
 /* ---------------------------------------------------------------
-   LOCATE (pass 4) and RUCK TIMING (pass 5) — extension
-   A guided queue of the moments whose place on the pitch matters: our
-   penalties (where, and what we chose), kicks from hand (from and to),
-   attempts at goal (from where, made or missed) and restart kicks (where
-   they landed). Each plays from just before; the prompt on the video
-   says what to click or choose next.
+   LOCATE (in Details, pass 4) and RUCK TIMING (Timing, pass 5) — extension
+   Where things were on the pitch: penalties, either side's (where, and
+   how taken), our kicks from hand (from and to), attempts at goal (from
+   where, made or missed), restart kicks (where they landed) and set
+   pieces (where). Details asks it of the event open in its card, with
+   the rest of what the event needs; Confirm (pass 1) asks where each set
+   piece was as it's confirmed. The prompt on the video says what to
+   click.
 ---------------------------------------------------------------- */
 
 import { changed } from './store';
 import { state } from './state';
 import type { EventType, TagEvent } from './types';
-import { def, eventLabel, isSuggested, isTimed, locateSteps, type Step } from './catalogue';
+import { attrOf, def, isSuggested, isTimed, locateSteps, type Step } from './catalogue';
 import { currentSeconds, playVideo, seekVideo } from './clock';
 import { createEvent, log, removeEvent, saveEdit } from './tagging';
 import { patchEvent } from './sync/sync';
 import { contextAt, eventSeconds } from './track';
+import { shifted } from './clip';
 
 export type { Step };
 /** What each kind of moment asks for, in order: the catalogue's `locate`. */
@@ -23,111 +26,69 @@ export const stepsFor = locateSteps;
 const done = (e: TagEvent, s: Step) =>
   s === 'pos' ? !!e.pos : s === 'end' ? !!e.end : s === 'option' ? !!e.attrs?.option : !!e.outcome;
 
-export const pendingStep = (e: TagEvent): Step | null => stepsFor(e).find(s => !done(e, s)) ?? null;
-
-/** Every moment to place, in match order (against the video only). */
-export function locateList(): TagEvent[] {
-  return state.events
-    .filter(e => e.videoTime != null && stepsFor(e).length)
-    .sort((a, b) => a.half - b.half || a.videoTime! - b.videoTime!);
-}
-
-export const toLocate = () => locateList().filter(e => pendingStep(e));
+/** What's still to do to place it; only against the video. */
+export const pendingStep = (e: TagEvent): Step | null => e.videoTime == null ? null : stepsFor(e).find(s => !done(e, s)) ?? null;
+/** Clicks on the video: where it was, where it landed. */
+export const isClickStep = (s: Step | null): s is 'pos' | 'end' => s === 'pos' || s === 'end';
 
 /* ---- goal kicks ----
    Made by a rule in infer.ts (goalKickEvents), with the suggestions. */
 
-/* A goal kick made scores: our conversion or penalty goal, unless one is
-   tagged there already. Missed takes back the one it made. */
-function syncGoalPoints(g: TagEvent){
-  const scoring: EventType = g.attrs?.kind === 'penalty' ? 'ourPen' : 'ourConv';
-  const own = state.events.find(e => e.link === g.id && e.type === scoring);
+/** A goal kick made scores: our conversion or penalty goal, unless one is
+    tagged there already. Missed takes back the one it made. On its
+    outcome, wherever that's set. */
+export function syncGoalPoints(g: TagEvent){
+  if(g.type !== 'goalKick') return;
+  const scoring: EventType = g.attrs?.kind === 'penalty' ? 'ourPen' : 'conversion';
+  const ours = (e: TagEvent) => e.type === scoring && (scoring !== 'conversion' || attrOf(e, 'side') === 'us');
+  const own = state.events.find(e => e.link === g.id && ours(e));
   if(g.outcome === 'made'){
+    if(own) return;
     const t = eventSeconds(g) ?? 0;
-    const tagged = state.events.some(e => e.type === scoring && e.half === g.half && Math.abs((eventSeconds(e) ?? -1e9) - t) <= 90);
-    if(!tagged) createEvent({type: scoring, half: g.half, time: g.time, videoTime: g.videoTime, link: g.id});
+    const tagged = state.events.some(e => ours(e) && e.half === g.half && Math.abs((eventSeconds(e) ?? -1e9) - t) <= 90);
+    if(!tagged) createEvent({type: scoring, half: g.half, time: g.time, videoTime: g.videoTime, link: g.id,
+      ...(scoring === 'conversion' ? {outcome: 'made', attrs: {side: 'us'}} : {})});
   } else if(own) removeEvent(own.id);
 }
 
-/* ---- the queue ---- */
+/* ---- placing ---- */
 
-let first: {x: number; y: number} | null = null;
+/** The event being placed: the one open in Details, else the one a
+    discrete pass's Locate asked for (`placeId`). */
+const openOne = () => state.events.find(x => x.id === (state.view !== 'review' && state.placeId ? state.placeId : state.reviewId)) ?? null;
 
-/** Open a moment to place: it plays from just before. */
-export function selectMeasure(id: string | null){
-  state.measureId = id;
-  first = null;
-  const e = state.events.find(x => x.id === id);
-  if(e?.videoTime != null){ seekVideo(e.videoTime - 2); playVideo(); }
-}
-
-/** The next moment still to place, after the open one (round to the start). */
-export function nextToMeasure(): TagEvent | null {
-  const list = locateList();
-  const at = list.findIndex(e => e.id === state.measureId);
-  return list.slice(at + 1).find(e => pendingStep(e)) ?? list.find(e => e.id !== state.measureId && pendingStep(e)) ?? null;
-}
-
-function finish(e: TagEvent): string {
-  const label = eventLabel(e);
-  const next = nextToMeasure();
-  if(next) selectMeasure(next.id); else state.measureId = null;
-  changed();
-  return label+(next ? '' : '. All placed.');
-}
-
-const openOne = () => state.events.find(x => x.id === state.measureId) ?? null;
-
-/** What the open moment wants now, for the prompt on the video. */
-export function currentStep(): {e: TagEvent; step: Step} | null {
+/** What the open event wants placed now, for the prompt on the video. */
+export function currentStep(): {e: TagEvent; step: 'pos' | 'end'} | null {
   const e = openOne();
   const step = e ? pendingStep(e) : null;
-  return e && step ? {e, step} : null;
+  return e && isClickStep(step) ? {e, step} : null;
 }
 
-/** A click on the video: the open moment's next place. */
+/** A click on the video: the open event's next place. Returns what to
+    say, '' when there's more to place. */
 export function measureClick(p: {x: number; y: number}): string {
   const cur = currentStep();
-  if(!cur || (cur.step !== 'pos' && cur.step !== 'end')) return cur ? 'Choose on the video first.' : 'Pick one from the list.';
+  if(!cur) return '';
   const pt = {x: Math.round(p.x), y: Math.round(p.y)};
   const e = cur.e;
   if(cur.step === 'pos') e.pos = pt; else e.end = pt;
   patchEvent(e.id, cur.step === 'pos' ? {pos: pt} : {end: pt});
-  return pendingStep(e) ? (changed(), '') : finish(e);
-}
-
-/** A choice on the video: a penalty's option, or a goal kick made / missed. */
-export function measureChoose(value: string): string {
-  const cur = currentStep();
-  if(!cur) return '';
-  const e = cur.e;
-  if(cur.step === 'option'){
-    e.attrs = {...e.attrs, option: value};
-    if(e.auto?.attrs?.option){ delete e.auto.attrs.option; if(!Object.keys(e.auto.attrs).length) delete e.auto; }
-    saveEdit(e);
-    patchEvent(e.id, {auto: e.auto ?? null});
-  } else if(cur.step === 'result'){
-    e.outcome = value;
-    saveEdit(e);
-    syncGoalPoints(e);
-  }
-  return pendingStep(e) ? (changed(), '') : finish(e);
-}
-
-/** Esc: leave this one and go on. */
-export function skipMeasure(): string {
-  first = null;
-  const next = nextToMeasure();
-  if(next) selectMeasure(next.id); else state.measureId = null;
   changed();
-  return '';
+  return isClickStep(pendingStep(e)) ? '' : 'Placed';
 }
 
-export const measuring = () => first !== null;
-export function cancelMeasure(){ first = null; }
+/** Place it again: its places cleared, so the prompt asks afresh. */
+export function replace(id: string){
+  const e = state.events.find(x => x.id === id);
+  if(!e || (!e.pos && !e.end)) return;
+  delete e.pos;
+  delete e.end;
+  patchEvent(e.id, {pos: null, end: null});
+  changed();
+}
 
-/* ---- rucks (pass 5) ----
-   A ruck may follow any tackle, so pass 5 plays each tackle made and times
+/* ---- rucks (Timing, pass 5) ----
+   A ruck may follow any tackle, so Timing plays each tackle made and times
    the ruck on it: U when the ball comes out, N when there was no ruck.
    Older builds tagged ruck events; those are timed the same way. */
 
@@ -139,12 +100,16 @@ export const ruckDone = (e: TagEvent) => e.dur != null || e.attrs?.ruck === 'non
 // Shift+U: the ruck formed now, not at the tackle. Not stored: only `dur` is.
 let ruckStart: number | null = null;
 
-/** Pass 5: open a tackle: it plays from a second before. */
-export function selectRuck(id: string | null){
+/** A tackle's clip: from a second before to 8 s after, time for the ruck. */
+export const ruckClip = (e: TagEvent) => e.videoTime == null ? null : {start: Math.max(0, e.videoTime - 1), end: e.videoTime + 8};
+
+/** Timing: open a tackle; `play`: its clip plays (and stops at its end). */
+export function selectRuck(id: string | null, play = true){
   state.measureId = id;
   ruckStart = null;
   const e = state.events.find(x => x.id === id);
-  if(e?.videoTime != null){ seekVideo(e.videoTime - 1); playVideo(); }
+  const c = e && ruckClip(e);
+  if(play && c){ state.clip = e!.id; seekVideo(shifted(e!.id, c).start); playVideo(); }
 }
 
 const openRuck = () => state.events.find(x => x.id === state.measureId && def(x.type).timed);

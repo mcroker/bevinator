@@ -1,6 +1,6 @@
 /* The time-ordered list under the video, shared by Track (its changes),
    Tag (the events tagged), Review (every event, with Track's changes
-   between) and Locate, Rucks and Players (their queues).
+   between) and Timing and Players (their queues).
    A tap on a row seeks to it, or picks it where the pass has its own
    pick. In a list that follows the video, the latest row at or before
    the video's time is marked ▶, and with Follow video on kept in the
@@ -26,6 +26,7 @@ export interface LogRow {
   label: string;
   cls?: string;       // extra classes on the row
   badge?: string;     // a short note after the label
+  badgeTip?: string;  // and its tip
   buttons?: ReactNode; // the row's own buttons
   open?: boolean;     // the one being worked on
   todo?: boolean;     // still wants something
@@ -67,7 +68,7 @@ export function LogList({rows: all, empty, following, timed, hide, className = '
       {r.onPick
         ? <span className="lm" data-action="pick" onClick={r.onPick}>{r.label}</span>
         : <span className="lm" title="Play from here" onClick={() => { if(!isNaN(r.t)) seekVideo(Math.max(0, r.t - 1)); }}>{r.label}</span>}
-      {r.badge && <span className="rv-badge">{r.badge}</span>}
+      {r.badge && <span className="rv-badge" title={r.badgeTip}>{r.badge}</span>}
       {r.buttons}
     </div>) : <div className="empty">{empty}</div>}
   </div>;

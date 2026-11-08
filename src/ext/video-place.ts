@@ -10,7 +10,7 @@ import { activeMap } from '../maps/pitch';
 import { PITCH_H, PITCH_W } from '../maps/tools';
 import {
   calibrationFrom, contentRect, defaultCalibration, groundToPitch, groundToVideo, halfwayFrom,
-  pitchToGround, videoToGround, type Calibration, type Ground,
+  lookAlong, pitchToGround, videoToGround, type Calibration, type Ground,
 } from './projection';
 import { findVideo, isStandardView, type CameraData } from './veo';
 import { say as sayIn } from '../flash';
@@ -20,6 +20,7 @@ import { state } from '../state';
 import { changed, subscribe } from '../store';
 import { pushCamera } from '../sync/sync';
 import { cleanCamera } from '../sanitize';
+import { attacksLeft } from '../track';
 import type { CameraSetup } from '../types';
 
 type Mode = 'off' | 'place' | 'calHalf' | 'calHalf2' | 'cal22' | 'track';
@@ -37,13 +38,11 @@ export interface VideoPlace {
   /** Pass 4: Locate's prompt and choices over the video's top-right
       corner. `fn` says what to show (and which are lit) each frame. */
   setControls(fn: ControlsFn | null, press?: (key: string) => void): void;
-  /** A question in a box over the picture (a suggestion to accept), where
-      BALL DEAD shows: Reject on the left, Accept on the right. `fn` says
-      what to ask each frame (null: nothing); `answer` gets the button;
-      `skip` the ✕ top left, which closes it for now, unanswered. */
-  setAsk(fn: AskFn | null, answer?: (ok: boolean) => void, choose?: (key: string) => void, skip?: () => void): void;
   /** For the Setup checklist and the map bar's buttons. */
   status(): CamState;
+  /** Where along the pitch the camera looked at `seconds`, 0 at its left
+      dead-ball line, 1 at its right (projection.ts lookAlong). */
+  lookAt(seconds: number): number | null;
   destroy(): void;
 }
 
@@ -75,15 +74,6 @@ export type OverlayFn = () => {y0?: number; y1?: number; colour?: string; words?
 
 /** Buttons for the video's top-right corner, in rows; tone colours one as
     ours (blue) or theirs (red). */
-/** Choices to set before accepting (a lineout's throw, who won it): rows
-    of buttons, one lit; `choose` gets the key pressed. */
-export type AskFn = () => {
-  title: string; detail?: string; okLabel?: string; noLabel?: string;
-  choices?: {label: string; options: {key: string; label: string; on: boolean; tone?: 'us' | 'opp'}[]}[];
-  /** Ticks under the choices; pressing one goes to `choose` too. */
-  ticks?: {key: string; label: string; on: boolean}[];
-} | null;
-
 export type ControlsFn = () => {key: string; label: string; on: boolean; title?: string; row?: number; tone?: 'us' | 'opp'; info?: boolean}[];
 
 export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 1 | 2, onChange: () => void): VideoPlace {
@@ -92,11 +82,6 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   let controls: ControlsFn | null = null;
   let pressControl: (key: string) => void = () => {};
   let controlsSig = '';
-  let ask: AskFn | null = null;
-  let answerAsk: (ok: boolean) => void = () => {};
-  let chooseAsk: (key: string) => void = () => {};
-  let skipAsk: () => void = () => {};
-  let askSig = '', asking = false;
 
   /* Our own buttons on the video. Their presses stop here, so they
      never count as a click on the pitch or reach Veo's player. */
@@ -108,58 +93,6 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     const key = (e.target as HTMLElement).closest<HTMLElement>('[data-key]')?.dataset.key;
     if(key) pressControl(key);
   });
-  /* The question box: centred, a quarter of the way down, where BALL DEAD
-     is drawn. Its clicks stop here too. */
-  const askBox = document.createElement('div');
-  askBox.style.cssText = 'position:absolute;left:50%;top:25%;transform:translate(-50%,-50%);display:none;flex-direction:column;align-items:center;gap:10px;'+
-    'min-width:260px;max-width:80%;padding:14px 18px;border-radius:10px;background:rgba(15,19,26,.9);border:1px solid #F5A623;'+
-    'box-shadow:0 6px 24px rgba(0,0,0,.45);pointer-events:auto;font-family:Barlow,sans-serif;color:#E6E8EC;text-align:center;';
-  for(const t of ['pointerup', 'mousedown', 'mouseup', 'click', 'dblclick']) askBox.addEventListener(t, e => e.stopPropagation());
-  /* Answered on the press, not the click: the box can be redrawn between
-     press and release (the video moves on, a question changes), and a
-     click whose button was replaced never arrives. */
-  askBox.addEventListener('pointerdown', e => {
-    e.stopPropagation();
-    if(e.button !== 0) return;
-    const t = e.target as HTMLElement;
-    if(t.closest('[data-ask], [data-choose]')) e.preventDefault();
-    const a = t.closest<HTMLElement>('[data-ask]')?.dataset.ask;
-    if(a === 'skip'){ skipAsk(); return; }
-    if(a){ answerAsk(a === 'ok'); return; }
-    const c = t.closest<HTMLElement>('[data-choose]')?.dataset.choose;
-    if(c){ chooseAsk(c); askSig = ''; }
-  });
-  function paintAsk(){
-    const q = ask?.() ?? null;
-    asking = !!q;
-    const sig = q ? JSON.stringify(q) : '';
-    if(sig === askSig) return;
-    askSig = sig;
-    askBox.style.display = q ? 'flex' : 'none';
-    if(!q) return;
-    const esc = (t: string) => t.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]!));
-    const btn = 'font:700 14px Barlow,sans-serif;padding:8px 18px;border-radius:7px;cursor:pointer;min-width:110px;';
-    askBox.innerHTML =
-      '<button data-ask="skip" title="Close for now: asked again when the video next plays past it" style="position:absolute;left:-12px;top:-12px;'+
-        'width:26px;height:26px;padding:0;border-radius:50%;background:#0F131A;border:1px solid #F5A623;color:#E6E8EC;cursor:pointer;font:700 14px/24px Barlow,sans-serif;'+
-        'box-shadow:0 2px 8px rgba(0,0,0,.5);">✕</button>'+
-      '<div style="font:700 18px Barlow,sans-serif;color:#F5A623;">'+esc(q.title)+'</div>'+
-      (q.detail ? '<div style="font:500 14px Barlow,sans-serif;">'+esc(q.detail)+'</div>' : '')+
-      (q.choices ?? []).map(row => '<div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;font:500 13px Barlow,sans-serif;">'+
-        (row.label ? '<span style="min-width:64px;text-align:right;opacity:.75;">'+esc(row.label)+'</span>' : '')+
-        row.options.map(o => {
-          const lit = o.tone === 'us' ? '#2F80ED' : o.tone === 'opp' ? '#E8452C' : '#F5A623';
-          return '<button data-choose="'+esc(o.key)+'" style="font:600 13px Barlow,sans-serif;padding:5px 12px;border-radius:6px;cursor:pointer;'+
-            (o.on ? 'background:'+lit+';border:1px solid '+lit+';color:#fff;' : 'background:transparent;border:1px solid rgba(230,232,236,.35);color:#E6E8EC;')+'">'+esc(o.label)+'</button>';
-        }).join('')+'</div>').join('')+
-      (q.ticks ?? []).map(t => '<button data-choose="'+esc(t.key)+'" style="font:500 13px Barlow,sans-serif;background:transparent;border:none;color:#E6E8EC;cursor:pointer;padding:2px 4px;">'+
-        (t.on ? '☑' : '☐')+' '+esc(t.label)+'</button>').join('')+
-      '<div style="display:flex;gap:12px;">'+
-        '<button data-ask="no" style="'+btn+'background:transparent;color:#E6E8EC;border:1px solid rgba(230,232,236,.45);">✕ '+esc(q.noLabel ?? 'Reject')+' <span style="opacity:.6;font-weight:500;">'+keyFor('reject')+'</span></button>'+
-        '<button data-ask="ok" style="'+btn+'background:#F5A623;color:#0F131A;border:1px solid #F5A623;">✓ '+esc(q.okLabel ?? 'Accept')+' <span style="opacity:.6;font-weight:500;">'+keyFor('accept')+'</span></button>'+
-      '</div>';
-  }
-
   /* A banner over the picture's top-left corner (the buttons have the
      right): while calibrating, which line to click next; while clicks place
      the ball (Track, Locate) with no calibration, a warning, since along the
@@ -234,9 +167,9 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   /* The band and the buttons follow the video, so while either is set the
      layer shows (Tag takes no clicks, but has both) and redraws each frame. */
   function refresh(){
-    layer.style.display = (mode !== 'off' || lines || overlay || controls || ask) ? 'block' : 'none';
+    layer.style.display = (mode !== 'off' || lines || overlay || controls) ? 'block' : 'none';
     cancelAnimationFrame(raf);
-    if(overlay || controls || ask){ const loop = () => { raf = requestAnimationFrame(loop); layout(); }; raf = requestAnimationFrame(loop); }
+    if(overlay || controls){ const loop = () => { raf = requestAnimationFrame(loop); layout(); }; raf = requestAnimationFrame(loop); }
     else layout();
   }
   /* The calibration and which end we attack depend on the camera, so they
@@ -263,12 +196,11 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
   layer.appendChild(canvas);
   layer.appendChild(ctl);
-  layer.appendChild(askBox);
   layer.appendChild(banner);
   document.body.appendChild(layer);
 
   // Calibrating can start from Maps or from Setup; say it in both.
-  const say = (text: string) => { for(const k of ['vid', 'setup', 'track', 'meas'] as const) sayIn(k, text); };
+  const say = (text: string) => { for(const k of ['vid', 'setup', 'track', 'confirm', 'review'] as const) sayIn(k, text); };
   const calibration = () => cal || defaultCalibration(data);
   const calibrating = () => mode === 'calHalf' || mode === 'calHalf2' || mode === 'cal22';
 
@@ -306,7 +238,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   function paint(){
     const taking = mode !== 'off';
     layer.style.pointerEvents = taking ? 'auto' : 'none';
-    layer.style.display = (taking || lines || overlay || controls || ask) ? 'block' : 'none';
+    layer.style.display = (taking || lines || overlay || controls) ? 'block' : 'none';
     paintBanner();
     layout();
     onChange();
@@ -337,8 +269,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     const band = overlay?.();
     if(!band) return;
     // A word over the picture (BALL DEAD, CLOCK OFF, an event's name).
-    // The question box sits where it goes, so not while asking.
-    if(band.words?.length && !asking){
+    if(band.words?.length){
       const W = canvas.width, H = canvas.height, dpr = window.devicePixelRatio || 1;
       g.font = '700 '+Math.round(30 * dpr)+'px Barlow, sans-serif';
       g.textAlign = 'center';
@@ -361,7 +292,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     }
     if(band.y0 === undefined || band.y1 === undefined || !band.colour) return;
     if(firstHalfLeft === null) return;
-    const left = firstHalfLeft === (halfNow() === 1);
+    const left = attacksLeft(firstHalfLeft, halfNow());
     const t = v.currentTime, c = calibration();
     const W = canvas.width, H = canvas.height;
     const edge = (a: PitchPoint, b: PitchPoint) => Array.from({length: 25}, (_, i) => ({x: a.x + (b.x - a.x) * i / 24, y: a.y + (b.y - a.y) * i / 24}));
@@ -390,7 +321,6 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     g.clearRect(0, 0, canvas.width, canvas.height);
     const v = findVideo();
     if(!v || !isStandardView(v)) return;
-    paintAsk();
     drawBand(g, v);
     paintControls();
     drawCalMarks(g, v);
@@ -527,7 +457,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     if(firstHalfLeft === null){ say('Set the H1 attack direction first (Setup), so a click lands at the right end.'); return; }
     const c = calibration();
     // Ends change at half time.
-    const left = firstHalfLeft === (halfNow() === 1);
+    const left = attacksLeft(firstHalfLeft, halfNow());
     const toMap = (g: Ground) => { const p = groundToPitch(data, c, g); return left ? p : turnRound(p); };
     if(mode === 'track'){
       if(!onClick) return;
@@ -608,15 +538,6 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
       overlay = fn;
       refresh();
     },
-    setAsk(fn, answer, choose, skip){
-      ask = fn;
-      answerAsk = answer ?? (() => {});
-      chooseAsk = choose ?? (() => {});
-      skipAsk = skip ?? (() => {});
-      askSig = '';
-      if(!fn){ asking = false; askBox.style.display = 'none'; }
-      refresh();
-    },
     setClicks(fn){
       onClick = fn;
       if(fn && mode !== 'off' && mode !== 'track') return; // calibrating or placing: leave it be
@@ -637,6 +558,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     },
     status: () => ({calibrated: !!cal, attack: firstHalfLeft === null ? null : firstHalfLeft ? 'left' : 'right',
       place: mode === 'place', lines, calibrating: calibrating()}),
+    lookAt: seconds => lookAlong(data, calibration(), seconds),
     destroy(){
       offCamera();
       cancelAnimationFrame(raf);

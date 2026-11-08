@@ -11,24 +11,17 @@
 import { changed } from './store';
 import { state } from './state';
 import type { EventType, Half, HalfNum, Stoppage, TagEvent, TrackMark, ZoneKey } from './types';
-import { canSeek, currentSeconds, currentTime, timeLabelAt, videoHalf } from './clock';
+import { canSeek, currentSeconds, currentTime, currentVideoSeconds, timeLabelAt, videoHalf } from './clock';
 import { newId } from './ids';
 import { deleteMark, patchEvent, putMark } from './sync/sync';
-import { log, removeEvent, saveEdit } from './tagging';
+import { removeEvent, saveEdit, tagPlay } from './tagging';
+import { DEAD_REASONS, def, isSuggested, optionName, roleKey, winnerOf, type Restart } from './catalogue';
 import { copyMark, noteUndo, undoGroup } from './undo';
 
-/* Why the ball went dead, and what restarts it. A penalty, free kick or
-   handling error is also a Pass 2 event: the whistle can come well after
-   the offence when advantage is played, so Review can move it back. */
-export const STOPPAGES: Record<Stoppage, {name: string; options?: [string, string][]; event?: EventType; restart?: string}> = {
-  touch: {name: 'Touch', restart: 'lineout'},
-  try: {name: 'Try', restart: 'kick-off'},
-  // No option chosen: the next possession click is the tap.
-  penalty: {name: 'Penalty', event: 'penalty', options: [['shot', 'Shot'], ['kick', 'Kick to touch'], ['scrum', 'Scrum']], restart: 'tap'},
-  freeKick: {name: 'Free kick', event: 'freeKick', options: [['kick', 'Kick to touch'], ['scrum', 'Scrum']], restart: 'tap'},
-  handling: {name: 'Handling error', event: 'handlingError', restart: 'scrum'},
-  other: {name: 'Ball dead'},
-};
+/* Why the ball went dead, and what restarts it: the catalogue's
+   DEAD_REASONS. A penalty, free kick or handling error is also an event:
+   the whistle can come well after the offence when advantage is played. */
+export const STOPPAGES = DEAD_REASONS;
 /* A penalty or free kick kicked goes to touch: the ball stays dead until
    the lineout throw. A shot is followed by a kick-off or drop-out. */
 const OPTION_RESTART: Record<string, string> = {shot: 'restart', tap: 'tap', kick: 'lineout', scrum: 'scrum'};
@@ -126,9 +119,45 @@ export function colourCause(t: number, half: HalfNum): string | null {
 }
 
 /** Veo's lineout or scrum marker: play restarting, whose ball not yet known. */
-const isSetPieceRestart = (m: TrackMark) => m.kind === 'ball' && m.value === 'live' && (m.how === 'throw' || m.how === 'feed') && isExternal(m);
+export const isSetPieceRestart = (m: TrackMark) => m.kind === 'ball' && m.value === 'live' && (m.how === 'throw' || m.how === 'feed') && isExternal(m);
 
-const ballTracked = (half: HalfNum) => state.marks.some(m => m.half === half && (m.kind === 'ball' || m.kind === 'period'));
+/* The set piece Veo's marker is: its own event (`auto-lo-<half>-<s>`, the
+   suggestion made from it), else a lineout or scrum tagged within 8 s. */
+const SP_NEAR = 8;
+export function setPieceEventFor(m: TrackMark): TagEvent | undefined {
+  const type = m.how === 'feed' ? 'scrum' : 'lineout';
+  const own = (type === 'lineout' ? 'auto-lo-' : 'auto-sc-')+m.half+'-'+Math.round(m.veoT ?? m.t);
+  return state.events.find(e => e.id === own)
+    ?? state.events.filter(e => e.type === type && e.half === m.half && Math.abs((eventSeconds(e) ?? -1e9) - m.t) <= SP_NEAR)
+      .sort((a, b) => Math.abs(eventSeconds(a)! - m.t) - Math.abs(eventSeconds(b)! - m.t))[0];
+}
+
+/** A set piece given a penalty or free kick (its Awarded, PK / FK): the
+    whistle has gone, so from its restart the ball is dead until the next
+    click (the tap, or Trace's Kick and Restart for a kick at goal or to
+    touch). As chosen, confirmed or not. */
+export const awardedAt = (m: TrackMark) => isSetPieceRestart(m) && !!setPieceEventFor(m)?.attrs?.award;
+
+/** Where the ball is after a set piece's restart: the zone where it was
+    placed (Confirm's or Details' click), until the next click. */
+export function setPieceZone(m: TrackMark): ZoneKey | undefined {
+  if(!isSetPieceRestart(m)) return undefined;
+  const p = setPieceEventFor(m)?.pos;
+  return p ? zoneAt(p.y) : undefined;
+}
+
+/** Who came away with the ball from a set piece's restart, once someone
+    has said so (confirmed, not a suggestion): Track's possession from then
+    until the next click. A guess doesn't count, or a wrong one would
+    colour everything after it. */
+export function setPieceWinner(m: TrackMark): 'us' | 'opp' | undefined {
+  if(!isSetPieceRestart(m)) return undefined;
+  const e = setPieceEventFor(m);
+  const w = e && !isSuggested(e) ? winnerOf(e.type, e.outcome) : undefined;
+  return w === 'us' || w === 'opp' ? w : undefined;
+}
+
+export const ballTracked = (half: HalfNum) => state.marks.some(m => m.half === half && (m.kind === 'ball' || m.kind === 'period'));
 
 /** What holds at second t of a half. Each half is dead ball until its start
     (Half start, Kick-off, or the first click), which is the kick-off. */
@@ -141,9 +170,13 @@ export function contextAt(t: number, half: HalfNum): Context {
     if(m.kind === 'zone'){ c.zone = m.value as ZoneKey; c.poss = m.poss; c.loose = !m.poss; c.ball = 'live'; c.clock = 'on'; }
     else if(m.kind === 'ball'){
       c.ball = m.value === 'dead' ? 'dead' : 'live';
-      // Whose ball it is after a stoppage (a lineout, scrum or penalty) is
-      // left to the next click: until then it isn't known.
-      if(m.value === 'dead' || isSetPieceRestart(m)) { c.poss = undefined; c.loose = false; }
+      // Whose ball it is after a stoppage (a penalty, say) is left to the
+      // next click: until then it isn't known. After a lineout or scrum,
+      // it's whoever was confirmed as winning it, where it was placed.
+      if(m.value === 'dead' || isSetPieceRestart(m)) { c.poss = setPieceWinner(m); c.loose = false; }
+      const z = setPieceZone(m);
+      if(z) c.zone = z;
+      if(awardedAt(m)) c.ball = 'dead';
     }
     else if(m.kind === 'clock') c.clock = m.value === 'off' ? 'off' : 'on';
     // The final whistle of a half: dead ball, clock stopped.
@@ -188,10 +221,11 @@ export function contextLabel(c: Context | null): string {
 export function deadSpans(half: Half): {half: HalfNum; start: number; end: number | null; id: string}[] {
   const out: {half: HalfNum; start: number; end: number | null; id: string}[] = [];
   let open: {half: HalfNum; start: number; end: number | null; id: string} | null = null;
-  const goesDead = (m: TrackMark) => (m.kind === 'ball' && m.value === 'dead') || (m.kind === 'period' && m.value === 'end');
+  // A set piece given a penalty or free kick is a whistle (awardedAt).
+  const goesDead = (m: TrackMark) => (m.kind === 'ball' && m.value === 'dead') || (m.kind === 'period' && m.value === 'end') || awardedAt(m);
   // Live again: a position (play is on), a half's start (its kick-off),
   // or an older file's "ball live".
-  const goesLive = (m: TrackMark) => m.kind === 'zone' || (m.kind === 'ball' && m.value === 'live') || (m.kind === 'period' && m.value === 'start');
+  const goesLive = (m: TrackMark) => m.kind === 'zone' || (m.kind === 'ball' && m.value === 'live' && !awardedAt(m)) || (m.kind === 'period' && m.value === 'start');
   for(const m of marksIn(half).filter(x => x.kind !== 'clock')){
     if(open && open.half !== m.half && !canSeek()){ out.push(open); open = null; }
     if(goesDead(m) && !open) open = {half: m.half, start: m.t, end: null, id: m.id};
@@ -212,8 +246,8 @@ export function liveSpans(duration: number): {start: number; end: number}[] {
   const out: {start: number; end: number}[] = [];
   let from: number | null = null;
   for(const m of ms){
-    const live = m.kind === 'zone' || (m.kind === 'ball' && m.value === 'live') || (m.kind === 'period' && m.value === 'start');
-    const dead = (m.kind === 'ball' && m.value === 'dead') || (m.kind === 'period' && m.value === 'end');
+    const live = m.kind === 'zone' || (m.kind === 'ball' && m.value === 'live' && !awardedAt(m)) || (m.kind === 'period' && m.value === 'start');
+    const dead = (m.kind === 'ball' && m.value === 'dead') || (m.kind === 'period' && m.value === 'end') || awardedAt(m);
     if(live && from === null) from = m.t;
     else if(dead && from !== null){ out.push({start: from, end: m.t}); from = null; }
   }
@@ -295,12 +329,19 @@ const nowContext = () => {
     it's recorded even in the same place, as the restart. Returns what was
     recorded, or null when nothing changed. */
 export function markZone(p: {x: number; y: number}, poss?: 'us' | 'opp'): string | null {
-  return undoGroup('a tracked click', () => markZoneNow(p, poss));
+  return undoGroup('a tracked click', () => markZoneNow(zoneAt(p.y), poss, p));
 }
+/** The same from a key (the pad's zone keys): the zone, with no spot in it. */
+export function markZoneKey(zone: ZoneKey, poss?: 'us' | 'opp'): string | null {
+  return undoGroup('a tracked click', () => markZoneNow(zone, poss));
+}
+
+/** Which way we attack on the camera in a half, given H1's (the extension's
+    "H1 attack"): the ends change at half-time. */
+export const attacksLeft = (h1Left: boolean, half: HalfNum) => h1Left === (half === 1);
 const SNAP = 2; // seconds
 
-function markZoneNow(p: {x: number; y: number}, poss?: 'us' | 'opp'): string | null {
-  const zone = zoneAt(p.y);
+function markZoneNow(zone: ZoneKey, poss?: 'us' | 'opp', p?: {x: number; y: number}): string | null {
   const now = nowContext();
   const said: string[] = [];
   const started = ensureHalfStarted();
@@ -308,7 +349,9 @@ function markZoneNow(p: {x: number; y: number}, poss?: 'us' | 'opp'): string | n
   const restart = now.ball === 'dead' || now.clock === 'off';
   // A penalty or free kick with nothing chosen: this click is the tap.
   const st = restart ? currentStoppage() : null;
-  if(st && !st.option && (st.reason === 'penalty' || st.reason === 'freeKick')) markTapped(st);
+  const why = st && stoppageOf(st);
+  if(st && !st.option && (why === 'penalty' || why === 'freeKick')) markTapped(st);
+  else if(restart) awardedTap(currentSeconds(), videoHalf() ?? (state.currentHalf === 'all' ? 1 : state.currentHalf));
   if(now.zone !== zone || now.poss !== poss || restart || said.length){
     // A click within a couple of seconds of a restart (a scrum or lineout
     // coming out, a restart kick) is that restart: possession starts there.
@@ -316,7 +359,7 @@ function markZoneNow(p: {x: number; y: number}, poss?: 'us' | 'opp'): string | n
     const tNow = currentSeconds();
     const rs = marksIn(half).filter(x => x.kind === 'ball' && x.value === 'live' && x.how && Math.abs(x.t - tNow) <= SNAP).pop();
     // No poss key at all for nobody's ball: Firestore won't store undefined.
-    const m = addMark({kind: 'zone', value: zone, ...(poss ? {poss} : {}), x: Math.round(p.x), y: Math.round(p.y)}, 0, rs ? rs.t + 0.05 : undefined);
+    const m = addMark({kind: 'zone', value: zone, ...(poss ? {poss} : {}), ...(p ? {x: Math.round(p.x), y: Math.round(p.y)} : {})}, 0, rs ? rs.t + 0.05 : undefined);
     if(m) said.unshift(markLabel(m));
   }
   return said.length ? said.join(' · ') : null;
@@ -369,23 +412,142 @@ export function currentStoppage(): TrackMark | null {
   return marksIn(half).filter(m => m.kind === 'ball' && m.value === 'dead' && m.t <= t).pop() ?? null;
 }
 
-/* The event a stoppage stands for. A knock-on's side is known (whoever
-   had the ball); whose penalty or free kick it was is left for Review. */
-function stoppageEvent(m: TrackMark){
+/* A whistle and its offence. A penalty, free kick or handling error is
+   an event like any other, however it was made (a key on any pass, the
+   why box, Check): the dead ball it stopped play for is found by time,
+   from up to 30 s before the whistle (advantage played) to 3 s after, and
+   it's only ever the first whistle after it. So a penalty tagged answers
+   its whistle's why, and answering why tags one, at the whistle. */
+export const WHISTLE_BEFORE = 30, WHISTLE_AFTER = 3;
+const OFFENCE: Partial<Record<EventType, Stoppage>> = {penalty: 'penalty', freeKick: 'freeKick', handlingError: 'handling'};
+const isWhistle = (m: TrackMark) => m.kind === 'ball' && m.value === 'dead' && !isExternal(m);
+
+/** The penalty, free kick or handling error a dead ball of Trace's was
+    for: of its reason's type when it has one, else any of the three. */
+export function whistleEvent(m: TrackMark): TagEvent | undefined {
+  if(!isWhistle(m)) return undefined;
+  const given = m.reason && m.reason !== 'other' ? m.reason : undefined;
+  const want = given && STOPPAGES[given].event;
+  if(given && !want) return undefined;
+  // What's after the whistle before it is that one's.
+  const prev = state.marks.filter(x => isWhistle(x) && x.half === m.half && x.t < m.t).reduce((a, x) => Math.max(a, x.t), -Infinity);
+  const from = Math.max(m.t - WHISTLE_BEFORE, prev + WHISTLE_AFTER);
+  let best: TagEvent | undefined, gap = Infinity;
+  for(const e of state.events){
+    if(e.half !== m.half || isSuggested(e) || (want ? e.type !== want : !OFFENCE[e.type])) continue;
+    const t = eventSeconds(e);
+    if(t === null || t < from || t > m.t + WHISTLE_AFTER) continue;
+    if(Math.abs(t - m.t) < gap){ best = e; gap = Math.abs(t - m.t); }
+  }
+  return best;
+}
+
+/** The whistle an offence stopped play for, if Trace marked one. */
+export function whistleOf(e: TagEvent): TrackMark | undefined {
+  const t = eventSeconds(e);
+  if(t === null || !OFFENCE[e.type]) return undefined;
+  return state.marks.filter(m => isWhistle(m) && m.half === e.half && m.t >= t - WHISTLE_AFTER && m.t <= t + WHISTLE_BEFORE)
+    .sort((a, b) => a.t - b.t).find(m => whistleEvent(m)?.id === e.id);
+}
+
+/** Why the ball went dead: as answered, else the offence tagged for it. */
+export function stoppageOf(m: TrackMark): Stoppage | undefined {
+  if(m.reason && m.reason !== 'other') return m.reason;
+  const e = whistleEvent(m);
+  return e ? OFFENCE[e.type] : m.reason;
+}
+
+/** How play restarted after a dead ball, and by whom where Trace can
+    tell: a kick while dead (whoever's), else the first restart: Veo's
+    scrum or lineout (its feed or throw once given), a restart kick (R), or
+    a click (the side it's for: a tap, play on). None if the half ended
+    first. */
+export function restartOf(dead: TrackMark): {kind: Restart; by?: 'us' | 'opp'; t: number} | null {
+  const after = marksIn(dead.half).filter(m => m.t > dead.t);
+  const live = after.find(m => m.kind === 'zone' || m.kind === 'period' || (m.kind === 'ball' && m.value === 'live'));
+  const kick = after.find(m => m.kind === 'kick' && m.value === 'dead' && (!live || m.t < live.t));
+  if(kick) return {kind: 'deadKick', t: kick.t};
+  if(!live || live.kind === 'period') return null;
+  if(isSetPieceRestart(live)){
+    const e = setPieceEventFor(live), k = e && def(e.type).putIn;
+    const by = k ? e.attrs?.[k] : undefined;
+    return {kind: live.how === 'feed' ? 'scrum' : 'lineout', t: live.t, ...(by === 'us' || by === 'opp' ? {by} : {})};
+  }
+  if(live.how === 'kickOff') return {kind: 'restartKick', t: live.t};
+  return {kind: 'play', t: live.t, ...(live.kind === 'zone' && live.poss ? {by: live.poss} : {})};
+}
+
+/* When an offence happened. Its time is the whistle's (the clock, the
+   dead ball it's for); with Offence at: Advantage it was at the advantage
+   played before it (the last since the whistle before), which its clips
+   and players go by. */
+export function advantageFor(e: TagEvent): TagEvent | undefined {
+  const t = eventSeconds(e);
+  if(t === null) return undefined;
+  const prev = state.marks.filter(m => isWhistle(m) && m.half === e.half && m.t < t - WHISTLE_AFTER).reduce((a, m) => Math.max(a, m.t), -Infinity);
+  return state.events.filter(x => x.type === 'advantage' && x.half === e.half && !isSuggested(x))
+    .filter(x => { const s = eventSeconds(x); return s !== null && s > prev && s <= t; })
+    .sort((a, b) => eventSeconds(a)! - eventSeconds(b)!).pop();
+}
+/** The offence's video time: the advantage's, if it was then, else its own. */
+export function offenceTime(e: TagEvent): number | undefined {
+  if(e.videoTime == null) return undefined;
+  const a = e.attrs?.offenceAt === 'advantage' ? advantageFor(e) : undefined;
+  return a?.videoTime ?? e.videoTime;
+}
+/** Who offended, at the advantage: the side it wasn't played to (its
+    side, else whoever had the ball then). */
+export function offenderAtAdvantage(e: TagEvent): 'us' | 'opp' | undefined {
+  const a = advantageFor(e), t = a && eventSeconds(a);
+  if(!a || t == null) return undefined;
+  const to = (a.attrs?.side as 'us' | 'opp' | undefined) ?? contextAt(t, a.half).poss;
+  return to && other(to);
+}
+
+/* An advantage that may still have been in play when play stopped for a
+   mark at t (Check's ▶ Advantage). Play stopped at the last dead
+   ball (or half's whistle) at or before t with no play between it and t
+   (a restart at t, such as Veo's scrum, is the mark itself), else at t.
+   A dead ball ends any advantage, and one signalled more than
+   ADVANTAGE_FOR before is taken as over. */
+export const ADVANTAGE_FOR = 30;
+export function advantageInPlay(t: number, half: HalfNum): TagEvent | undefined {
+  const marks = marksIn(half);
+  const stop = (m: TrackMark) => (m.kind === 'ball' && m.value === 'dead') || m.kind === 'period';
+  const s = marks.filter(m => stop(m) && m.t <= t).pop();
+  const play = s && marks.some(m => m.t > s.t && m.t < t && (m.kind === 'zone' || (m.kind === 'ball' && m.value === 'live')));
+  const end = s && !play ? s.t : t;
+  const prev = marks.filter(m => stop(m) && m.t < end).reduce((a, m) => Math.max(a, m.t), -Infinity);
+  return state.events.filter(x => x.type === 'advantage' && x.half === half && !isSuggested(x))
+    .filter(x => { const a = eventSeconds(x); return a !== null && a > prev && a <= end && end - a <= ADVANTAGE_FOR; })
+    .sort((a, b) => eventSeconds(a)! - eventSeconds(b)!).pop();
+}
+
+/* An answer's offence, tagged at the whistle as Tag would (its side from
+   whose ball it was just before), unless one is tagged for it already.
+   One at the whistle under another answer (PK for FK, a slip) becomes
+   this one; one from further back (advantage) is left as it is. */
+function giveOffence(m: TrackMark, had: TagEvent | undefined){
   const type = m.reason ? STOPPAGES[m.reason].event : undefined;
-  if(!type) return;
-  const attrs: Record<string, string> = {};
-  if(m.to) attrs.side = m.to === 'us' ? 'opp' : 'us';
-  if(m.option) attrs.option = m.option;
-  if(type === 'handlingError') attrs.kind = 'knockOn';
-  const e = log(type, undefined, attrs);
-  if(e && !attrs.side){ e.needs = ['side']; patchEvent(e.id, {needs: e.needs}); }
-  if(!e) return;
-  m.ev = e.id;
-  // At the whistle, even when the stoppage is being corrected later.
-  if(canSeek()) e.videoTime = m.t;
-  e.time = m.time;
-  patchEvent(e.id, {time: e.time, ...(canSeek() ? {videoTime: e.videoTime} : {})});
+  const atWhistle = had && Math.abs((eventSeconds(had) ?? -1e9) - m.t) <= WHISTLE_AFTER ? had : undefined;
+  if(!type){ if(atWhistle && m.reason !== 'other') removeEvent(atWhistle.id); return; }
+  if(whistleEvent(m)) return;
+  if(atWhistle){
+    // Whose it was carries over (each type's side is the offender's).
+    const k = roleKey(atWhistle.type, 'side'), nk = roleKey(type, 'side');
+    // Else from whose ball it was, as Tag gives it (a knock-on's).
+    const b = def(type).ptag?.[0], p = contextAt(m.t - 0.01, m.half).poss;
+    const side = (k ? atWhistle.attrs?.[k] : undefined) ?? (b?.side && p ? (b.side === 'withBall' ? p : other(p)) : undefined);
+    atWhistle.type = type;
+    atWhistle.attrs = side && nk ? {[nk]: side} : {};
+    delete atWhistle.outcome;
+    if(side || !nk) delete atWhistle.needs; else atWhistle.needs = [nk];
+    saveEdit(atWhistle);
+    patchEvent(atWhistle.id, {needs: atWhistle.needs ?? null});
+    return;
+  }
+  const b = def(type).ptag?.[0];
+  if(b) tagPlay(type, b, m);
 }
 
 /** The ball goes dead, and why. `to` is who gets the restart (the
@@ -404,35 +566,48 @@ function markStoppageNow(reason: Stoppage, to?: 'us' | 'opp'): TrackMark | null 
 }
 
 /** Why an earlier stoppage happened: Tag asks when the video reaches a
-    whistle that Track didn't give a reason for. Whose ball it was is read
-    from just before it. `makeEvent` false: its penalty, free kick or
-    handling error is tagged already (advantage was played), so none is
-    made to be counted twice. */
-export function setStoppageReason(id: string, reason: Stoppage, makeEvent = true): TrackMark | null {
+    whistle with no reason and no offence tagged for it, and Check asks of
+    every one. Whose ball it was is read from just before it. */
+export function setStoppageReason(id: string, reason: Stoppage): TrackMark | null {
   const m = state.marks.find(x => x.id === id && x.kind === 'ball' && x.value === 'dead');
   if(!m) return null;
-  return undoGroup('why the ball was dead', () => giveReason(m, reason, undefined, contextAt(m.t - 0.01, m.half).poss, makeEvent));
+  return undoGroup('why the ball was dead', () => giveReason(m, reason, undefined, contextAt(m.t - 0.01, m.half).poss));
 }
 
-function giveReason(m: TrackMark, reason: Stoppage, to: 'us' | 'opp' | undefined, poss: 'us' | 'opp' | undefined, makeEvent = true): TrackMark {
-  // The side with the ball knocked on, took it into touch, or scored: the
-  // restart (scrum feed, lineout throw, kick-off) goes to the other side.
-  if((reason === 'handling' || reason === 'touch' || reason === 'try') && !to && poss) to = poss === 'us' ? 'opp' : 'us';
-  if(m.ev && (m.reason !== reason || m.to !== to)){ removeEvent(m.ev); delete m.ev; }
+function giveReason(m: TrackMark, reason: Stoppage, to: 'us' | 'opp' | undefined, poss: 'us' | 'opp' | undefined): TrackMark {
+  // Whose restart the laws make it (a knock-on: the other side's scrum).
+  const rel = STOPPAGES[reason].to;
+  if(rel && !to && poss) to = rel === 'had' ? poss : other(poss);
+  const had = whistleEvent(m);
   m.reason = reason;
   if(to) m.to = to; else delete m.to;
   if(m.option && m.option !== 'tap' && !STOPPAGES[reason].options?.some(o => o[0] === m.option)) delete m.option;
-  if(!m.ev && makeEvent) stoppageEvent(m);
+  // Older builds linked the event they made; it's found by time now.
+  delete m.ev;
+  giveOffence(m, had);
   putMark(m);
   changed();
   return m;
 }
 
+/* The same for a set piece given a penalty or free kick (awardedAt): the
+   click after it, with no Kick marked between, is the tap, set on its
+   linked event if it has no option yet (tagging.ts setPieceAward). */
+function awardedTap(t: number, half: HalfNum){
+  const ms = marksIn(half).filter(m => m.t <= t);
+  const last = [...ms].reverse().find(m => awardedAt(m) || (m.kind === 'ball' && m.value === 'dead') || m.kind === 'zone');
+  if(!last || !awardedAt(last) || ms.some(m => m.kind === 'kick' && m.t > last.t)) return;
+  const sp = setPieceEventFor(last);
+  const e = sp && state.events.find(x => x.link === sp.id && (x.type === 'penalty' || x.type === 'freeKick'));
+  if(e && !e.attrs?.option){ e.attrs = {...e.attrs, option: 'tap'}; saveEdit(e); }
+}
+
 function markTapped(m: TrackMark){
+  if(isExternal(m)) return;
   m.option = 'tap';
   putMark(m);
-  const e = state.events.find(x => x.id === m.ev);
-  if(e){ e.attrs = {...e.attrs, option: 'tap'}; saveEdit(e); }
+  const e = whistleEvent(m);
+  if(e && !e.attrs?.option){ e.attrs = {...e.attrs, option: 'tap'}; saveEdit(e); }
 }
 
 /* Restart buttons on the video: how play restarted, by whom, and whether
@@ -448,6 +623,10 @@ const other = (t: 'us' | 'opp'): 'us' | 'opp' => t === 'us' ? 'opp' : 'us';
     Track doesn't know until a restart button says. */
 export function restartTeam(m: TrackMark | null): 'us' | 'opp' | undefined {
   if(!m) return undefined;
+  // The offence's side, once known, says it: the other side restarts (its
+  // side can change after the whistle, e.g. read at the advantage).
+  const ev = whistleEvent(m), k = ev && roleKey(ev.type, 'side'), by = k ? ev.attrs?.[k] : undefined;
+  if(by === 'us' || by === 'opp') return other(by);
   if(m.to) return m.to;
   // Veo's try or conversion: whoever had the ball scored; the other side restarts.
   if(m.label){ const p = contextAt(m.t - 0.01, m.half).poss; return p ? other(p) : undefined; }
@@ -479,10 +658,11 @@ export function markRestart(how: string, team?: 'us' | 'opp'): TrackMark | null 
 function markRestartNow(how: string, team?: 'us' | 'opp'): TrackMark | null {
   const half = videoHalf() ?? (state.currentHalf === 'all' ? 1 : state.currentHalf);
   const st = currentStoppage();
-  if(st && !isExternal(st) && team && (st.reason === 'penalty' || st.reason === 'freeKick') && (how === 'throw' || how === 'feed')){
+  const why = st && stoppageOf(st);
+  if(st && !isExternal(st) && team && (why === 'penalty' || why === 'freeKick') && (how === 'throw' || how === 'feed')){
     st.to = team;
     putMark(st);
-    const e = state.events.find(x => x.id === st.ev);
+    const e = whistleEvent(st);
     if(e){ e.attrs = {...e.attrs, side: other(team)}; delete e.needs; saveEdit(e); patchEvent(e.id, {needs: null}); }
   }
   ensureHalfStarted();
@@ -499,9 +679,11 @@ function markRestartNow(how: string, team?: 'us' | 'opp'): TrackMark | null {
 function restartAfter(dead: TrackMark | undefined): string {
   if(!dead) return '';
   if(dead.kind === 'period') return dead.value === 'start' ? 'kick-off' : '';
-  if(!dead.reason) return dead.label === 'Try' ? 'kick-off' : '';
-  if(dead.option) return OPTION_RESTART[dead.option] ?? '';
-  return STOPPAGES[dead.reason].restart ?? '';
+  const why = stoppageOf(dead);
+  if(!why) return dead.label === 'Try' ? 'kick-off' : '';
+  const option = dead.option ?? whistleEvent(dead)?.attrs?.option;
+  if(option) return OPTION_RESTART[option] ?? '';
+  return STOPPAGES[why].restart ?? '';
 }
 
 export function toggleMatchClock(): TrackMark | null {
@@ -520,16 +702,12 @@ export function removeMark(id: string){
     const m = state.marks.find(x => x.id === id);
     if(!m) return;
     noteUndo({t: 'mark-', m: copyMark(m)});
-    if(m.ev && state.events.some(e => e.id === m.ev)) removeEvent(m.ev);
     state.marks = state.marks.filter(x => x.id !== id);
     deleteMark(id);
   });
   changed();
 }
 
-/** A small correction to when a change happened (Track's ⇆ slider). The
-    event a stoppage made moves with it, unless Review has already moved
-    that event back to the offence. */
 /** Whose ball a position says it was: swapped from the adjust panel. */
 export function setMarkPoss(id: string, poss: 'us' | 'opp'){
   const m = state.marks.find(x => x.id === id);
@@ -540,22 +718,17 @@ export function setMarkPoss(id: string, poss: 'us' | 'opp'){
   changed();
 }
 
+/** A small correction to when a change happened (Track's ⇆ slider).
+    Events are their own: a whistle's offence stays where it was tagged. */
 export function moveMark(id: string, t: number){
   const m = state.marks.find(x => x.id === id);
   if(!m) return;
   t = Math.max(0, Math.round(t*10)/10);
   if(t === m.t) return;
-  const e = m.ev ? state.events.find(x => x.id === m.ev) : undefined;
-  const follow = e && (e.videoTime != null ? e.videoTime === m.t : e.time === m.time);
-  noteUndo({t: 'mark=', m: copyMark(m), ...(follow && e ? {e: {id: e.id, time: e.time, videoTime: e.videoTime}} : {})});
+  noteUndo({t: 'mark=', m: copyMark(m)});
   m.t = t;
   m.time = timeLabelAt(t).slice(0, 8);
   putMark(m);
-  if(follow && e){
-    e.time = m.time;
-    if(e.videoTime != null) e.videoTime = t;
-    patchEvent(e.id, {time: e.time, ...(e.videoTime != null ? {videoTime: t} : {})});
-  }
   changed();
 }
 
@@ -565,11 +738,29 @@ export function moveEvent(id: string, t: number){
   if(!e || e.videoTime == null) return;
   t = Math.max(0, Math.round(t*10)/10);
   if(t === e.videoTime) return;
-  noteUndo({t: 'event=', e: {id: e.id, time: e.time, videoTime: e.videoTime}});
+  noteUndo({t: 'event=', e: {id: e.id, time: e.time, videoTime: e.videoTime, moved: !!e.auto?.moved}});
   e.videoTime = t;
   e.time = timeLabelAt(t).slice(0, 8);
-  patchEvent(e.id, {time: e.time, videoTime: t});
+  // A suggestion keeps the time it's given: the rules no longer move it.
+  if(isSuggested(e) && !e.auto!.moved){
+    e.auto = {...e.auto, moved: true};
+    patchEvent(e.id, {time: e.time, videoTime: t, auto: e.auto});
+  } else patchEvent(e.id, {time: e.time, videoTime: t});
   changed();
+}
+
+/** Set to video time, on every discrete box's clip row: an event, or a mark
+    of Trace's, moved to where the video is now (an offence back to before
+    advantage was played, a dead ball marked late). Veo's markers have
+    Confirm's own Time row (setVeoTime), as they keep Veo's time beside. */
+export const canMoveToVideo = (id: string) =>
+  canSeek() && (state.events.some(e => e.id === id && e.videoTime != null) || state.marks.some(m => m.id === id && !isExternal(m)));
+
+export function moveToVideo(id: string){
+  const t = currentVideoSeconds();
+  if(t === undefined) return;
+  if(state.events.some(e => e.id === id)) moveEvent(id, t);
+  else moveMark(id, t);
 }
 
 /** Track's Delete all: every change tracked on this match (not Veo's own
@@ -603,15 +794,15 @@ export function markLabel(m: TrackMark): string {
     const how = m.how ? RESTARTS[m.how] ?? m.how : restartAfter(dead);
     return 'Ball live · '+(how ? how+' · ' : '')+where;
   }
-  if(m.kind === 'ball' && m.value === 'dead' && m.reason && m.reason !== 'other'){
-    const st = STOPPAGES[m.reason];
+  const why = m.kind === 'ball' && m.value === 'dead' ? stoppageOf(m) : undefined;
+  if(why && why !== 'other'){
+    const st = STOPPAGES[why];
     const side = (t: 'us' | 'opp') => t === 'us' ? 'ours' : 'theirs';
-    const who = !m.to ? ''
-      : m.reason === 'handling' ? ' · by '+(m.to === 'us' ? 'them' : 'us')+', scrum '+side(m.to)
-      : m.reason === 'touch' ? ' · '+(m.to === 'us' ? 'our' : 'their')+' throw'
-      : m.reason === 'try' ? ' · '+side(other(m.to))
-      : ' · '+side(m.to);
-    const opt = m.option ? ' · '+(m.option === 'tap' ? 'tap' : (st.options?.find(o => o[0] === m.option)?.[1] ?? m.option).toLowerCase()) : '';
+    const to = restartTeam(m);
+    const who = to ? ' · '+(st.restart ? st.restart+' ' : '')+side(to) : '';
+    // How it was taken: Trace's tap, else as its event says.
+    const ev = whistleEvent(m), o = m.option ?? ev?.attrs?.option;
+    const opt = o ? ' · '+(o === 'tap' ? 'tap' : (ev && ev.attrs?.option === o ? optionName(ev.type, 'option', o) : st.options?.find(x => x[0] === o)?.[1] ?? o).toLowerCase()) : '';
     // "Ball dead · penalty": the whistle, so it doesn't read as a second
     // penalty next to the event it made.
     return 'Ball dead · '+st.name.toLowerCase()+who+opt;
@@ -633,67 +824,26 @@ export function markLabel(m: TrackMark): string {
     from it rather than from the entry buttons. */
 export const zonesTracked = (half: HalfNum) => state.marks.some(m => m.half === half && m.kind === 'zone');
 
-const KICK_LEAD = 12; // seconds: an entry this soon after our kick was made by the kick
+const KICK_LEAD = 12; // seconds: an entry this soon after the side's kick was made by the kick
 
 /** 22m entries from the ball's position: into their 22 with our ball, or
-    ours with theirs. One of ours within a few seconds of our kick from
+    ours with theirs. One within a few seconds of that side's kick from
     hand counts as a kicked entry. */
 export function trackedEntries(half: HalfNum): {t: number; side: 'us' | 'opp'; via: 'kick' | 'carry'; m: TrackMark}[] {
   const out: {t: number; side: 'us' | 'opp'; via: 'kick' | 'carry'; m: TrackMark}[] = [];
-  const kicks = state.events.filter(e => e.type === 'kick' && e.half === half && e.attrs?.by !== 'opp').map(eventSeconds).filter((t): t is number => t !== null);
+  const kicksBy = (opp: boolean) => state.events.filter(e => e.type === 'kick' && e.half === half && (e.attrs?.by === 'opp') === opp)
+    .map(eventSeconds).filter((t): t is number => t !== null);
+  const ours = kicksBy(false), theirs = kicksBy(true);
+  const via = (kicks: number[], t: number) => kicks.some(k => k <= t && t - k <= KICK_LEAD) ? 'kick' : 'carry';
   let zone: string | undefined, poss: string | undefined;
   for(const m of marksIn(half)){
     if(m.kind !== 'zone') continue;
     if(m.value === 'opp22' && m.poss === 'us' && !(zone === 'opp22' && poss === 'us')){
-      out.push({t: m.t, side: 'us', via: kicks.some(k => k <= m.t && m.t - k <= KICK_LEAD) ? 'kick' : 'carry', m});
+      out.push({t: m.t, side: 'us', via: via(ours, m.t), m});
     }
-    if(m.value === 'our22' && m.poss === 'opp' && !(zone === 'our22' && poss === 'opp')) out.push({t: m.t, side: 'opp', via: 'carry', m});
+    if(m.value === 'our22' && m.poss === 'opp' && !(zone === 'our22' && poss === 'opp')) out.push({t: m.t, side: 'opp', via: via(theirs, m.t), m});
     zone = m.value; poss = m.poss;
   }
   return out;
 }
 
-/* Time between marks, attributed to what held, up to the half's end
-   (marked in Track). Without an end, a half's last span has nothing to
-   close it and isn't counted. */
-export function trackStats(half: Half){
-  const halves: HalfNum[] = half === 'all' ? [1, 2] : [half];
-  let total = 0, live = 0, ours = 0, theirs = 0, inOppHalf = 0, clockOff = 0;
-  for(const h of halves){
-    const ms = marksIn(h);
-    // Dead before kick-off where the ball is tracked; else all of it counts.
-    const c: Context = {ball: ballTracked(h) ? 'dead' : 'live', clock: 'on'};
-    for(let i = 0; i < ms.length; i++){
-      const m = ms[i];
-      if(m.kind === 'zone'){ c.zone = m.value as ZoneKey; c.poss = m.poss; c.ball = 'live'; c.clock = 'on'; }
-      else if(m.kind === 'ball'){
-      c.ball = m.value === 'dead' ? 'dead' : 'live';
-      // Whose ball it is after a stoppage (a lineout, scrum or penalty) is
-      // left to the next click: until then it isn't known.
-      if(m.value === 'dead' || isSetPieceRestart(m)) c.poss = undefined;
-    }
-      else if(m.kind === 'clock') c.clock = m.value === 'off' ? 'off' : 'on';
-      // After the final whistle nothing more counts towards the half.
-      else if(m.value === 'end') break;
-      const next = ms[i + 1];
-      if(!next) break;
-      const d = next.t - m.t;
-      total += d;
-      if(c.clock === 'off') clockOff += d;
-      if(c.ball !== 'live') continue;
-      live += d;
-      if(c.poss === 'us') ours += d; else if(c.poss === 'opp') theirs += d;
-      if(c.zone === 'opp22' || c.zone === 'oppHalf') inOppHalf += d;
-    }
-  }
-  const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : null;
-  const ent = halves.flatMap(h => trackedEntries(h));
-  const entries = ent.filter(x => x.side === 'us').length, oppEntries = ent.filter(x => x.side === 'opp').length;
-  return {
-    tracked: state.marks.some(m => halves.includes(m.half)),
-    total, live, livePct: pct(live, total),
-    possPct: pct(ours, ours + theirs),
-    territoryPct: pct(inOppHalf, live),
-    clockOff, entries, oppEntries,
-  };
-}

@@ -55,8 +55,9 @@ function takeOver(){
   changed();
 }
 
-/** Open another window on this match. */
-export function openWindow(){
-  const url = location.href.replace(/#.*$/, '');
-  window.open(url, '_blank', 'popup,width=520,height=900');
+/** Open another window on this match: the app, or with `kind` 'stats'
+    the Stats window (main.tsx). */
+export function openWindow(kind?: 'stats'){
+  const url = location.href.replace(/[?#].*$/, '') + (kind ? '?kind='+kind : '');
+  window.open(url, '_blank', kind === 'stats' ? 'popup,width=760,height=900' : 'popup,width=520,height=900');
 }

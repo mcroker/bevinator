@@ -9,10 +9,10 @@ import { cleanMark } from '../sanitize';
 import type { TrackMark } from '../types';
 
 export const SESSION_KEYS = [
-  'currentHalf', 'pendingKickId', 'tagMode', 'measureId', 'openRuckId', 'reviewId', 'reviewClip',
+  'currentHalf', 'pendingKickId', 'tagMode', 'measureId', 'confirmId', 'checkId', 'placeId', 'openRuckId', 'reviewId', 'clip', 'clipMore',
   'myEventIds', 'myMarkIds', 'myMapItemIds', 'playerQuery', 'external', 'view',
-  'whyId', 'whyTagged', 'sp', 'armed', 'pausedForAsk', 'heldJump', 'nudge',
-  'play', 'controlOut', 'pauseAsk', 'overlay', 'tagNames', 'hideTypes', 'allTags', 'share', 'account', 'msg',
+  'armed', 'pausedForAsk', 'heldJump', 'nudge',
+  'play', 'progress', 'teamProgress', 'controlOut', 'overlay', 'tagNames', 'hideTypes', 'allTags', 'share', 'account', 'msg',
 ] as const satisfies readonly (keyof State)[];
 
 type SessionKey = typeof SESSION_KEYS[number];
@@ -69,7 +69,8 @@ export function applySession(p: SessionPatch){
     // Veo's markers carry a label, which stored marks never do.
     if(k === 'external') v = Array.isArray(v) ? v.flatMap(m => {
       const c = cleanMark(m);
-      return c ? [{...c, ...(typeof m?.label === 'string' ? {label: m.label.slice(0, 40)} : {})} as TrackMark] : [];
+      return c ? [{...c, ...(typeof m?.label === 'string' ? {label: m.label.slice(0, 40)} : {}),
+        ...(typeof m?.veoT === 'number' && isFinite(m.veoT) ? {veoT: m.veoT} : {})} as TrackMark] : [];
     }) : [];
     (state as Record<string, unknown>)[k] = v;
     last[k] = JSON.stringify(v);

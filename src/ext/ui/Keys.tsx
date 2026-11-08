@@ -5,12 +5,11 @@
    floats over the panel (Keys ⌨ or ?), or has a window of its own
    (panel.tsx with ?kind=keys), which follows the pass the session is on. */
 
-import { createRoot } from 'react-dom/client';
 import { state } from '../../state';
 import { useStore, useVideo } from '../../ui/hooks';
 import { liveRows } from '../../keys';
-import { PASSES, PANE_KEY, possTracked, toggleKeys, viewKeys } from '../passes';
-import { PANEL_CSS } from './Panel';
+import { passName, PANE_KEY, toggleKeys, viewKeys } from '../passes';
+import { mountWindow } from './Panel';
 
 function KeyList({window: own}: {window?: boolean}){
   useStore();
@@ -23,12 +22,11 @@ function KeyList({window: own}: {window?: boolean}){
       <h4>{group}</h4>
       {rows.map(([keys, label], i) => <div key={i} className="lt-key"><kbd>{keys}</kbd><span>{label}</span></div>)}
     </div>)}
-    {v === 'tag' && !possTracked() && <p className="lt-keys-note">Tag's letters work once Track has possession in this half.</p>}
     {!groups.length && <p className="lt-keys-note">No keys on this view.</p>}
   </>;
 }
 
-const viewName = () => PASSES.find(([k]) => k === state.view)?.[2] ?? '';
+const viewName = () => passName(state.view);
 
 /** Over the panel, top right. */
 export function KeysPane({detach}: {detach?: () => void}){
@@ -51,13 +49,5 @@ function KeysWindow(){
 }
 
 export function mountKeys(host: HTMLElement){
-  host.style.setProperty('--livetag-w', '100vw');
-  const root = host.attachShadow({mode: 'open'});
-  const style = document.createElement('style');
-  style.textContent = PANEL_CSS;
-  root.appendChild(style);
-  const box = document.createElement('div');
-  box.style.display = 'contents';
-  root.appendChild(box);
-  createRoot(box).render(<KeysWindow/>);
+  mountWindow(host, <KeysWindow/>);
 }

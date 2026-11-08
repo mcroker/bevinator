@@ -15,6 +15,7 @@ import { newId } from './ids';
 import { isSharing, joinSharing, sharedCode, startSharing, stopSharing } from './sync/sync';
 import { connect, isHost, onCommand, promote, requestSync, type Role } from './session/link';
 import type { Bus } from './session/bus';
+import { startUsage } from './usage';
 
 export interface StartOptions {
   timeSource?: TimeSource;
@@ -60,6 +61,7 @@ export async function startApp(opts: StartOptions): Promise<boolean> {
   setTimeSource(opts.timeSource ?? null);
   setStorage(opts.storage ?? localStorageAdapter);
   shareCommands(opts);
+  startUsage();
   state.maps = defaultMaps();
   state.activeMapId = state.maps[0].id;
 

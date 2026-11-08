@@ -1,6 +1,9 @@
-/* The extension's service worker. Its one job: open a window detached
+import { padSocket, type FromPad, type PadLink, type ToPad } from '../padLink';
+
+/* The extension's service worker. It signs in to Google (below), relays
+   the StreamDock pad (at the end), and opens a window detached
    from the Veo tab when asked (a content script can't open windows): the
-   panel, the timeline, the keys or the video control. The window then talks to that tab directly,
+   panel, the timeline, the keys, the video control or the stats. The window then talks to that tab directly,
    over a port. A detached window asks on the tab's behalf, so it names
    the tab; the Veo tab is the sender. */
 
@@ -8,9 +11,10 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   if(!msg || typeof msg.open !== 'string') return;
   const tab = typeof msg.tab === 'number' ? msg.tab : sender.tab?.id;
   if(tab === undefined) return;
-  const kind = ['timeline', 'keys', 'control'].includes(msg.kind) ? msg.kind as string : null;
+  const kind = ['timeline', 'keys', 'control', 'stats'].includes(msg.kind) ? msg.kind as string : null;
   const url = chrome.runtime.getURL('panel.html')+'?tab='+tab+'&slug='+encodeURIComponent(msg.open)+(kind ? '&kind='+kind : '');
   if(kind === 'keys'){ chrome.windows.create({url, type: 'popup', width: 380, height: 620}); return; }
+  if(kind === 'stats'){ chrome.windows.create({url, type: 'popup', width: 760, height: 900}); return; }
   if(kind === 'control'){ chrome.windows.create({url, type: 'popup', width: 480, height: 190}); return; }
   if(!kind){ chrome.windows.create({url, type: 'popup', width: 480, height: 1000}); return; }
   // Wide and short, along the bottom of the screen the tab is on. Chrome
@@ -70,4 +74,44 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     chrome.storage.local.remove(HINT).then(() => reply({}));
     return true;
   }
+});
+
+/* The StreamDock pad (ext/pad.ts, padLink.ts). Its plugin listens on this
+   machine; the socket is here rather than in the Veo tab so Veo's page
+   can't see it, and a page on Veo's site isn't asked about reaching this
+   machine. Each Veo tab connects a port; the socket stays open (or keeps
+   being tried, quietly) while one does. Only one tab has the pad: the one
+   that last claimed it (opened, or came to the front), which then draws
+   every key; presses go to it alone. */
+const padPorts = new Set<chrome.runtime.Port>();
+let padOwner: chrome.runtime.Port | null = null;
+let pad: PadLink | null = null;
+let padShape: FromPad | null = null;
+
+function padClaim(port: chrome.runtime.Port | null){
+  padOwner = port;
+  if(port && padShape) port.postMessage(padShape);
+}
+
+chrome.runtime.onConnect.addListener(port => {
+  if(port.name !== 'livetag-pad') return;
+  padPorts.add(port);
+  if(!pad){
+    pad = padSocket();
+    pad.onMessage(m => {
+      if(m.t === 'pad'){ padShape = m; padOwner?.postMessage(m); }
+      else if(m.t === 'press') padOwner?.postMessage(m);
+      else { padShape = null; for(const p of padPorts) p.postMessage(m); }
+    });
+  }
+  padClaim(port);
+  port.onMessage.addListener((m: {t?: string}) => {
+    if(m?.t === 'claim') padClaim(port);
+    else if(m?.t === 'keys' && port === padOwner) pad?.send(m as ToPad);
+  });
+  port.onDisconnect.addListener(() => {
+    padPorts.delete(port);
+    if(padOwner === port) padClaim([...padPorts].pop() ?? null);
+    if(!padPorts.size){ pad?.close(); pad = null; padShape = null; }
+  });
 });

@@ -7,14 +7,10 @@
 import { state, type PlayFilter, type View } from '../state';
 import { changed } from '../store';
 import { playFilter } from '../play-filter';
-import { needsInfo, playOnFor, typeForLabel } from '../catalogue';
 import { gameSpans, liveSpans } from '../track';
-import { LEAD, startReviewQueue, tailFor } from '../review';
-import { pendingStep, locateList, ruckDone, ruckList } from '../measure';
-import { playerList } from '../players';
-import { getVideo } from '../session/video';
-import { needsWhy, questionKey } from './passes';
-import { delayFor } from './veo';
+import { startReviewQueue } from '../review';
+import { PASS_DEFS, questionKey } from './passes';
+import { pushProgress } from '../sync/sync';
 import { createPlaylist, type Segment } from './playlist';
 
 export { playFilter };
@@ -25,29 +21,6 @@ export const PLAY_FILTERS: [PlayFilter, string, string][] = [
   ['live', 'Live', 'Ball-in-play time only, from Track, jumping the stoppages'],
   ['queue', 'Queue', 'Only round what this pass still has to do'],
 ];
-
-/* Queue windows: [lead before, run after] each moment. The lead matches
-   where the pass's own select seeks to. */
-const around = (ts: number[], before: number, after: number): Segment[] => ts.map(t => ({start: Math.max(0, t - before), end: t + after}));
-/* Events' windows, run on by their type's `playOn` (tailFor). */
-const aroundEvents = (es: {type: string, videoTime?: number}[], before: number, after: number): Segment[] =>
-  es.filter(e => e.videoTime != null).map(e => ({start: Math.max(0, e.videoTime! - before), end: e.videoTime! + tailFor(e, after)}));
-
-function queueSpans(view: View): Segment[] | null {
-  switch(view){
-    case 'track': return (getVideo()?.markers ?? []).map(m => {
-      const t = m.seconds + delayFor(m.label);
-      const type = typeForLabel(m.label);
-      return {start: Math.max(0, t - 3), end: t + 5 + (type ? playOnFor(type) : 0)};
-    });
-    case 'tag': return [...aroundEvents(state.events, 3, 3), ...around(state.marks.filter(needsWhy).map(m => m.t), 3, 3)];
-    case 'review': return aroundEvents(state.events.filter(needsInfo), LEAD, 2.5);
-    case 'measure': return aroundEvents(locateList().filter(e => pendingStep(e)), 2, 6);
-    case 'rucks': return aroundEvents(ruckList().filter(e => !ruckDone(e)), 1, 8);
-    case 'players': return aroundEvents(playerList().filter(e => !e.players?.length), 2, 4);
-    default: return null;
-  }
-}
 
 const merge = (segs: Segment[], duration: number): Segment[] => {
   const out: Segment[] = [];
@@ -66,7 +39,7 @@ export function filterSpans(view: View, f: PlayFilter, duration: number): Segmen
     case 'all': return [{start: 0, end: duration}];
     case 'game': return gameSpans(duration);
     case 'live': return liveSpans(duration);
-    case 'queue': { const q = queueSpans(view); return q?.length ? merge(q, duration) : null; }
+    case 'queue': { const q = PASS_DEFS[view].play?.queue?.(); return q?.length ? merge(q, duration) : null; }
   }
 }
 
@@ -82,10 +55,42 @@ export function setPlayFilter(view: View, f: PlayFilter){
   changed();
 }
 
-/* The queue passes answer one thing at a time: at the end of each window
-   playback stops for the answer (which plays the next) rather than
-   running on to the next window. */
-const STOP_EACH: View[] = ['review', 'measure', 'rucks', 'players'];
+export interface Progress { t: number; share: number }
+export interface PassProgress { mine: Progress | null; all: Progress | null; who: string }
+
+/** How far a pass has played the video, as the furthest second reached
+    and its share of game time (the halves, else the whole video): this
+    person's (this device's, or their entry on the club match from another),
+    and everyone's on the match, with whose that is. */
+export function passProgress(view: View, duration: number): PassProgress | null {
+  if(!isFinite(duration) || duration <= 0) return null;
+  const spans = gameSpans(duration) ?? [{start: 0, end: duration}];
+  const total = spans.reduce((n, s) => n + s.end - s.start, 0);
+  const of = (t: number | undefined): Progress | null => t === undefined ? null
+    : {t, share: total > 0 ? spans.reduce((n, s) => n + Math.max(0, Math.min(t, s.end) - s.start), 0) / total : 0};
+  const me = state.account.email, team = state.teamProgress;
+  const own = Math.max(state.progress[view] ?? -1, (me ? team[me]?.[view] : undefined) ?? -1);
+  let best = own, who = me;
+  for(const [email, p] of Object.entries(team)) if((p[view] ?? -1) > best){ best = p[view]!; who = email; }
+  if(best < 0) return null;
+  return {mine: of(own < 0 ? undefined : own), all: of(best), who: who === me ? 'you' : who.split('@')[0]};
+}
+
+/* Only playing counts, not a seek: a step forward of under 2 s from the
+   last time seen on the same pass. Stored every 5 s of progress, which is
+   plenty for a bar and keeps the autosave quiet. */
+function createProgress(){
+  let lastT = -1, lastView = '';
+  return (t: number, playing: boolean) => {
+    const view = state.view, step = t - lastT, same = view === lastView;
+    lastT = t; lastView = view;
+    if(!playing || !same || step <= 0 || step > 2 || PASS_DEFS[view].kind === 'special') return;
+    if(t < (state.progress[view] ?? 0) + 5) return;
+    state.progress = {...state.progress, [view]: Math.round(t)};
+    pushProgress();
+    changed();
+  };
+}
 
 /** The Veo tab's (or the harness's) playlist, run on each time update. A
     question on screen when it would skip on: stop there instead, and make
@@ -94,7 +99,7 @@ export function createPlayFollower(seek: (s: number) => void, pause: () => void)
   let stopEach = false;
   const playlist = createPlaylist(seek, pause, next => {
     if(stopEach){ pause(); return true; }
-    if(!questionKey() || !state.pauseAsk) return false;
+    if(!questionKey()) return false;
     pause();
     state.pausedForAsk = true;
     state.heldJump = next;
@@ -103,8 +108,23 @@ export function createPlayFollower(seek: (s: number) => void, pause: () => void)
   });
   const strict = createPlaylist(seek, pause, undefined, true);
   let sig = '', choice = '';
+  const progress = createProgress();
   return (t: number, playing: boolean, duration: number) => {
-    const view = state.view, f = playFilter(view);
+    progress(t, playing);
+    const view = state.view, f = playFilter(view), def = PASS_DEFS[view];
+    /* The open item's clip (opened by a step, a tap, ▶) plays whole,
+       whatever the filter. At its end it's over, and with the pass's
+       `stopAfterClip` playback pauses there for the answer; a seek out of
+       it ends it where it is. */
+    const clip = def.clip?.now();
+    if(clip){
+      if(!playing) return;
+      if(t >= clip.start - 1 && t < clip.end) return;
+      def.clip!.end();
+      if(t >= clip.end && t <= clip.end + 5 && def.play?.stopAfterClip) pause();
+      changed();
+      return;
+    }
     const spans = f === 'all' ? null : filterSpans(view, f, duration);
     // Game time is strict: playback is moved out of the gaps even when it starts there.
     const s = view+'|'+f+'|'+(spans ?? []).map(x => x.start.toFixed(1)+'-'+x.end.toFixed(1)).join(',');
@@ -112,7 +132,8 @@ export function createPlayFollower(seek: (s: number) => void, pause: () => void)
     if(view+'|'+f !== choice){ choice = view+'|'+f; playlist.fresh(); }
     if(s !== sig){
       sig = s;
-      stopEach = f === 'queue' && STOP_EACH.includes(view);
+      // A pass answering one thing at a time stops at each window's end for the answer.
+      stopEach = f === 'queue' && !!def.play?.stopAfterClip;
       playlist.set(f === 'game' ? null : spans);
       strict.set(f === 'game' ? spans : null);
     }

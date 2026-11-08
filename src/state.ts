@@ -1,21 +1,25 @@
 import type { UndoEntry } from './undo';
-import type { CameraSetup, EventType, Half, Observations, PitchMap, Player, TagEvent, TagMode, TimedList, TrackMark, Workflow } from './types';
+import type { CameraSetup, EventType, Half, MatchCard, Observations, PitchMap, Player, TagEvent, TagMode, TimedList, TrackMark, Workflow } from './types';
 import { MAP_COLOURS } from './maps/tools';
 import { EVENT_TYPES, def } from './catalogue';
 
 /** The extension's passes (views), in order. */
-export type View = 'setup' | 'track' | 'tag' | 'review' | 'measure' | 'rucks' | 'players' | 'stats';
+/* The extension's passes (ext/passes.ts PASSES), by their keys in code:
+   Confirm, Trace (`track`), Check, Tag, Details (`review`: Review and Locate),
+   Timing (`rucks`), Players. */
+export type View = 'setup' | 'confirm' | 'track' | 'check' | 'tag' | 'review' | 'rucks' | 'players' | 'stats';
+/** The discrete passes, each with one list and filter (listFilter.ts). */
+export type ListId = 'confirm' | 'track' | 'check' | 'tag' | 'review' | 'rucks' | 'players';
 /** What a pass plays: the whole video, the halves, ball-in-play time, or its queue. */
 export type PlayFilter = 'all' | 'game' | 'live' | 'queue';
 
 /** A scrum or lineout tagged in Tag, being confirmed. winner 'none': a scrum not completed. */
-export interface SetPieceAsk { id: string; /** the put-in detail: throw, feed */ key: string; /** the guess's reasons */ why?: string; team?: 'us' | 'opp'; winner?: 'us' | 'opp' | 'none' }
 
 /** Track's ⇆: a change's time being adjusted, `off` seconds from where it was. */
 export interface Nudge { id: string; t0: number; poss?: 'us' | 'opp'; off: number }
 
 /** One-line messages under a card, set by whatever was just done. */
-export type MsgKey = 'track' | 'meas' | 'ruck' | 'players' | 'setup' | 'vid' | 'review' | 'share' | 'file' | 'deck' | 'map' | 'obs' | 'copy';
+export type MsgKey = 'confirm' | 'track' | 'ruck' | 'players' | 'setup' | 'vid' | 'review' | 'share' | 'file' | 'deck' | 'map' | 'obs' | 'copy' | 'nudge' | 'card';
 export interface Msg { text: string; error?: boolean }
 
 /* Everything the app remembers, in three tiers:
@@ -33,6 +37,7 @@ function initialState(){ return {
   marks: [] as TrackMark[],     // Pass 1: zone and possession, ball live/dead, clock on/off
   team: '',
   opp: '',
+  date: '',     // the match's date, YYYY-MM-DD ('' unknown; the extension takes it from Veo) (shared)
   workflow: 'full' as Workflow, // 'reduced' (Simplified) skips Track (1), Locate (4), Rucks (5) and Players (6)
   clockSeconds: 0,
   clockRunning: false,
@@ -42,24 +47,38 @@ function initialState(){ return {
   dismissed: [] as string[],
   // Veo's markers accepted in Track (ids 'veo-…'; shared). Dismissed ones go in `dismissed`.
   accepted: [] as string[],
+  // Veo's markers whose time was corrected in Confirm: id → seconds (shared).
+  veoTimes: {} as Record<string, number>,
   camera: {} as CameraSetup,     // the extension's calibration and H1 attack (shared)
   squad: [] as Player[],          // pass 6: numbers and names for this match (shared)
+  card: null as MatchCard | null,  // the RFU match card, if one was imported (matchcard.ts; shared)
   // Pass 6 asks who for these; a new match ticks the catalogue's players: 'on'.
   playerTypes: EVENT_TYPES.filter(t => def(t).players === 'on') as string[],
   observations: {defence:[], attack:[], setpiece:[], kicking:[]} as Observations,
   observationsTouched: false,
+  summary: '',  // the Report's key messages, typed by hand (shared)
 
   /* ---- session ---- */
   currentHalf: 1 as Half,
   pendingKickId: null as string | null,
   myMarkIds: [] as string[],
   tagMode: 'quick' as TagMode,
-  // Pass 4, per person: the kick or carry being measured, and a ruck being timed.
+  // Timing, per person: the tackle whose ruck is being timed.
   measureId: null as string | null,
+  // Confirm: the marker open in its box, and the set piece being placed on the video.
+  confirmId: null as string | null,
+  // Check: the item open in its box (a dead ball, or an event Trace's clicks made),
+  // and its "already tagged" tick when changed by hand.
+  checkId: null as string | null,
+  placeId: null as string | null,
   openRuckId: null as string | null,
   // Pass 3 review: the event open.
   reviewId: null as string | null,
-  reviewClip: null as string | null, // the open event, while its clip plays (Play clip)
+  // The open item whose clip is playing, on a discrete pass (Details, Confirm, Timing, Players;
+  // ext/passes.ts): the play follower stands aside until its end.
+  clip: null as string | null,
+  // The open item's clip, its ends moved by its card's Start / End −3 s / +3 s (clip.ts).
+  clipMore: null as {id: string; start: number; end: number} | null,
   undo: [] as UndoEntry[],     // this person's actions, newest last (undo.ts)
   myEventIds: [] as string[],   // tagged by this person: undo only takes these back
   myMapItemIds: [] as string[],
@@ -68,18 +87,19 @@ function initialState(){ return {
   external: [] as TrackMark[],
   // The extension's pass on show. Its keys and the video's overlays follow it.
   view: 'tag' as View,
-  // Questions over the video (ext/passes.ts).
-  whyId: null as string | null,          // a dead ball being asked why
-  whyTagged: null as boolean | null,     // its "already tagged" tick, when changed by hand
-  sp: null as SetPieceAsk | null,
-  armed: [] as string[],                 // suggestions playback has run past since the last seek
+  // What playback holds for (ext/passes.ts).
+  armed: [] as string[],                 // Veo's markers playback has run past since the last seek
   pausedForAsk: false,
   heldJump: null as number | null,
   nudge: null as Nudge | null,
   // What each pass plays (play-filter.ts): all, game time, live time or its queue.
   play: {} as Partial<Record<View, PlayFilter>>,
+  // How far each pass has played the video to: the furthest second reached by playing, not seeking (ext/play.ts).
+  // This person's on this device, in their autosave; on a club match it also goes up as their entry in `teamProgress`.
+  progress: {} as Partial<Record<View, number>>,
+  // Everyone's `progress` on a club match, by email (the match doc's `progress`). Read from Firestore, never saved here.
+  teamProgress: {} as Record<string, Partial<Record<View, number>>>,
   controlOut: false, // the video control is in a window of its own (set by the Veo tab)
-  pauseAsk: true,
   overlay: true, // Track's zone band on the video, in every pass (Z)
   tagNames: true, // each event's name over the video as it's reached, in every pass
   hideTypes: [] as EventType[], // types whose names don't show over the video
@@ -92,12 +112,15 @@ function initialState(){ return {
   msg: {} as Partial<Record<MsgKey, Msg>>,
 
   /* ---- window ---- */
-  tab: 'defence' as Tab,  // the tagging tab, or Review / Maps / Stats (web)
+  tab: 'defence' as Tab,  // the tagging tab, or Review / Maps / Report (web)
   reviewNowId: null as string | null, // the event the video has reached, in Review
-  reviewType: '' as EventType | '',
-  reviewTodoOnly: false,
-  reviewFollow: true,   // against a video: the list keeps pace while it plays
-  listTime: {track: 3, tag: 0, review: 0} as Record<TimedList, number>, // each list spaced by time: px per second, 0 stacked (ui/timeLayout.tsx); Track starts in Time
+  // The discrete passes' lists (listFilter.ts): keys shown or hidden by hand, and Only to do.
+  listOverride: {} as Partial<Record<ListId, Record<string, boolean>>>,
+  listTodo: {} as Partial<Record<ListId, boolean>>,
+  listFollow: true,     // against a video: every discrete pass's list keeps pace while it plays
+  filtersOpen: false,   // the filters (what plays, what's listed), behind their button
+  viewOpen: false,      // the view options (what's drawn over the video), a pop-over in the panel's top bar
+  listTime: {track: 3, tag: 0} as Record<TimedList, number>, // each list spaced by time: px per second, 0 stacked (ui/timeLayout.tsx); Track starts in Time. Review's is always stacked
   activeMapId: null as string | null,
   mapTool: 'ruck',
   mapColour: MAP_COLOURS[0],
@@ -111,7 +134,7 @@ function initialState(){ return {
 export type Tab = 'defence' | 'attack' | 'setpiece' | 'scoring' | 'review' | 'maps' | 'stats';
 export const TABS: [Tab, string][] = [
   ['defence', 'Defence'], ['attack', 'Attack'], ['setpiece', 'Set Piece & Kicking'], ['scoring', 'Scoring'],
-  ['review', 'Review'], ['maps', 'Maps'], ['stats', 'Stats & Export'],
+  ['review', 'Review'], ['maps', 'Maps'], ['stats', 'Report'],
 ];
 
 export type AccountStatus = 'loading' | 'out' | 'checking' | 'in' | 'notMember' | 'error';

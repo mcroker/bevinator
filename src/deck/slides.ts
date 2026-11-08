@@ -23,7 +23,7 @@ function kickOutcomeRows(s: Stats): PeriodRow[] {
     const c = s.kickOutcomes[o.key] || 0;
     return {
       label:o.name,
-      value: s.kicksTotal ? c+' ('+Math.round((c/s.kicksTotal)*100)+'%)' : String(c),
+      value: s.kicksTotal ? c+' ('+s.kickOutcomePct[o.key]+'%)' : String(c),
       tiny:true
     };
   });
@@ -396,6 +396,11 @@ export function addObservationsSlide(pptx: PptxGenJS, _team: string, _opp: strin
   slide.addText('full match', {
     x:6.6, y:0.7, w:3.05, h:0.28, fontFace:BODY, fontSize:9.5, color:BRAND.muted,
     align:'right', margin:0
+  });
+  // The Report's summary, in the room between the title and the panels.
+  if(state.summary.trim()) slide.addText(state.summary.trim().replace(/\s*\n\s*/g, ' · '), {
+    x:0.35, y:0.92, w:9.3, h:0.36, fontFace:BODY, fontSize:10, color:BRAND.white,
+    margin:0, valign:'middle', fit:'shrink'
   });
 
   const cols: { heading: string; bullets: string[] }[][] = [

@@ -5,11 +5,13 @@
    nothing moves on). Names come from the squad set in Setup.
 ---------------------------------------------------------------- */
 
-import { changed } from './store';
+import { changed, perVersion } from './store';
 import { state } from './state';
 import type { Half, TagEvent } from './types';
 import { CATALOGUE, PLAYER_TYPES, attrOf, isEventType, isSuggested } from './catalogue';
 import { playVideo, seekVideo } from './clock';
+import { shifted } from './clip';
+import { offenceTime } from './track';
 import { patchEvent, pushSettings, pushSquad } from './sync/sync';
 import { cleanSquad } from './sanitize';
 
@@ -25,11 +27,17 @@ export function playerList(): TagEvent[] {
 
 export const toName = () => playerList().filter(e => !e.players?.length);
 
-export function selectPlayerEvent(id: string | null){
+/** An event's clip: from 2 s before to 4 s after. */
+// From the offence, where advantage was played: that's who did it.
+export const playerClip = (e: TagEvent) => e.videoTime == null ? null : {start: Math.max(0, offenceTime(e)! - 2), end: offenceTime(e)! + 4};
+
+/** Open an event to name; `play`: its clip plays (and stops at its end). */
+export function selectPlayerEvent(id: string | null, play = true){
   state.measureId = id;
   state.playerQuery = '';
   const e = state.events.find(x => x.id === id);
-  if(e?.videoTime != null){ seekVideo(e.videoTime - 2); playVideo(); }
+  const c = e && playerClip(e);
+  if(play && c){ state.clip = e!.id; seekVideo(shifted(e!.id, c).start); playVideo(); }
 }
 
 const openOne = () => state.events.find(x => x.id === state.measureId && state.playerTypes.includes(x.type)) ?? null;
@@ -93,8 +101,9 @@ export interface PlayerLine {
   tackles: number; missed: number; carries: number; kicks: number; lineBreaks: number; turnovers: number; errors: number;
 }
 
-/** What each named player was in on. */
-export function playerStats(half: Half): PlayerLine[] {
+/** What each named player was in on: the one place per-player numbers
+    come from, as stats.ts is for the team's. */
+export const playerStats = perVersion((half: Half): PlayerLine[] => {
   const lines = new Map<number, PlayerLine>();
   const line = (num: number) => {
     if(!lines.has(num)) lines.set(num, {num, name: playerName(num), tackles: 0, missed: 0, carries: 0, kicks: 0, lineBreaks: 0, turnovers: 0, errors: 0});
@@ -114,7 +123,7 @@ export function playerStats(half: Half): PlayerLine[] {
     }
   }
   return [...lines.values()].sort((a, b) => a.num - b.num);
-}
+});
 
 /** The types offered in Setup for pass 6: ours, in the catalogue's order. */
 export const PLAYER_TYPE_CHOICES = PLAYER_TYPES.map(t => ({type: t, name: CATALOGUE[t].name}));

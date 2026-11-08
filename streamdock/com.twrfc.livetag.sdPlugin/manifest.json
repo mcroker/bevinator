@@ -1,0 +1,31 @@
+{
+  "Name": "Live Tag",
+  "Version": "1.0.0",
+  "Author": "TWRFC",
+  "Description": "The keys for Live Tag's pass on show: put the Live Tag key action on every key.",
+  "Icon": "static/icon.png",
+  "Category": "Live Tag",
+  "CategoryIcon": "static/icon.png",
+  "CodePathMac": "plugin/index.js",
+  "CodePathWin": "plugin/index.js",
+  "SDKVersion": 1,
+  "Actions": [
+    {
+      "UUID": "com.twrfc.livetag.key",
+      "Name": "Live Tag key",
+      "Icon": "static/icon.png",
+      "Tooltip": "Shows and runs Live Tag's buttons for the pass on show. Put it on every key.",
+      "States": [{"Image": "static/key.png"}],
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "DisableAutomaticStates": true
+    }
+  ],
+  "OS": [
+    {"Platform": "mac", "MinimumVersion": "10.11"},
+    {"Platform": "windows", "MinimumVersion": "7"}
+  ],
+  "Software": {"MinimumVersion": "3.10.188.226"},
+  "Nodejs": {"Version": "20"}
+}

@@ -25,3 +25,20 @@ export function subscribe(fn: () => void): () => void {
 
 /** Bumped on every change: React's snapshot of the store. */
 export const storeVersion = () => version;
+
+/** fn by its argument, worked out once per change: the stats are read by
+    several views (and by each other) in one render. Kept only to the end
+    of the task too, as some code reads them between changing state and
+    calling changed(). */
+export function perVersion<A, R>(fn: (a: A) => R): (a: A) => R {
+  let at = -1;
+  const cache = new Map<A, R>();
+  return a => {
+    if(at !== version){ at = version; cache.clear(); }
+    if(!cache.has(a)){
+      if(!cache.size) queueMicrotask(() => { at = -1; cache.clear(); });
+      cache.set(a, fn(a));
+    }
+    return cache.get(a)!;
+  };
+}

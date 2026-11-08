@@ -5,9 +5,9 @@
    receives through the sanitiser, as it would a file. */
 
 import { state } from '../state';
-import type { CameraSetup, MapItem, Observations, Player, Snapshot, TagEvent, TrackMark, Workflow } from '../types';
+import type { CameraSetup, MapItem, MatchCard, Observations, Player, Snapshot, TagEvent, TrackMark, Workflow } from '../types';
 import {
-  cleanCamera, cleanEvent, cleanGenInDeck, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanName, cleanSquad, cleanTypes,
+  cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanName, cleanSquad, cleanSummary, cleanTypes, cleanVeoTimes, cleanDate,
 } from '../sanitize';
 import { applySharedClock, type SharedClock } from '../clock';
 import { validId } from '../ids';
@@ -18,12 +18,18 @@ export interface MatchFields {
   team?: string; opp?: string;
   squad?: Player[];
   dismissed?: string[]; accepted?: string[];
+  veoTimes?: Record<string, number>;
   observations?: Observations; observationsTouched?: boolean;
   clock?: SharedClock;
   workflow?: Workflow;
   genInDeck?: Record<string, boolean>;
   playerTypes?: string[];
   camera?: CameraSetup;
+  card?: MatchCard | null;
+  summary?: string;
+  date?: string;
+  /** This person's progress moved (state.progress): the host writes it as their entry on the match doc. */
+  progress?: true;
 }
 
 export type Op =
@@ -122,8 +128,12 @@ export function applyMatchFields(f: MatchFields){
   if('opp' in f) state.opp = cleanName(f.opp);
   if('squad' in f) state.squad = cleanSquad(f.squad);
   if('camera' in f) state.camera = cleanCamera(f.camera);
+  if('card' in f) state.card = cleanCard(f.card);
   if('dismissed' in f) state.dismissed = cleanIds(f.dismissed);
   if('accepted' in f) state.accepted = cleanIds(f.accepted);
+  if('veoTimes' in f) state.veoTimes = cleanVeoTimes(f.veoTimes);
+  if('summary' in f) state.summary = cleanSummary(f.summary);
+  if('date' in f) state.date = cleanDate(f.date);
   if('observationsTouched' in f) state.observationsTouched = !!f.observationsTouched;
   if(f.observations && typeof f.observations === 'object'){
     const o = f.observations;

@@ -2,7 +2,7 @@ import { oppName, state, teamName } from './state';
 import { changed, subscribe } from './store';
 import { FILE_FORMAT, FILE_FORMATS_ACCEPTED, FILE_VERSION, STORAGE_KEY } from './constants';
 import type { PitchMap, Snapshot, TagEvent, TrackMark } from './types';
-import { cleanCamera, cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanSquad, cleanTypes } from './sanitize';
+import { cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanProgress, cleanSquad, cleanSummary, cleanTypes, cleanVeoTimes, cleanDate } from './sanitize';
 import { validId } from './ids';
 import { toggleClock } from './clock';
 import { keepTagMode, setHalf } from './tagging';
@@ -22,6 +22,7 @@ export function snapshot(): Snapshot {
     savedAt: new Date().toISOString(),
     team: teamName() || '',
     opp: oppName() || '',
+    date: state.date,
     currentHalf: state.currentHalf,
     pendingKickId: state.pendingKickId,
     clockSeconds: state.clockSeconds,
@@ -37,8 +38,12 @@ export function snapshot(): Snapshot {
     squad: state.squad,
     dismissed: state.dismissed,
     accepted: state.accepted,
+    veoTimes: state.veoTimes,
     playerTypes: state.playerTypes,
     camera: state.camera,
+    card: state.card,
+    summary: state.summary,
+    progress: state.progress,
   };
 }
 
@@ -79,8 +84,13 @@ export function applySnapshot(st: Partial<Snapshot>){
   state.observationsTouched = !!st.observationsTouched;
   state.squad = cleanSquad(st.squad);
   state.camera = cleanCamera(st.camera);
+  state.card = cleanCard(st.card);
   state.dismissed = cleanIds(st.dismissed);
   state.accepted = cleanIds(st.accepted);
+  state.veoTimes = cleanVeoTimes(st.veoTimes);
+  state.summary = cleanSummary(st.summary);
+  state.date = cleanDate(st.date);
+  state.progress = cleanProgress(st.progress);
   const types = cleanTypes(st.playerTypes);
   if(types) state.playerTypes = types;
   changed();

@@ -11,6 +11,7 @@ import { SHARE_LABELS, flashShareMsg, watchMatches, type MatchSummary } from '..
 import { discardSaved, openMatchFileFrom } from '../persistence';
 import { AccountChip } from './SignIn';
 import { Msg } from './common';
+import { fmtDate } from '../clock';
 
 /* A #m= link being opened: "Opening…" rather than the list meanwhile. */
 let opening = false;
@@ -68,7 +69,7 @@ function MatchList(){
             <button onClick={() => open(m.id)}>
               <b>{(m.team || 'Team')+' v '+(m.opp || 'Opposition')}</b>
               {m.veoSlug && <span className="match-veo">Veo</span>}
-              <span className="match-when">{when(m.createdAt)}{m.updatedAt > m.createdAt + 60_000 ? ' · last tagged '+when(m.updatedAt) : ''}</span>
+              <span className="match-when">{m.date ? fmtDate(m.date)+' · ' : ''}{when(m.createdAt)}{m.updatedAt > m.createdAt + 60_000 ? ' · last tagged '+when(m.updatedAt) : ''}</span>
             </button>
           </li>)}</ul>}
     </div>

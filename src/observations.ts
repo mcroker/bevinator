@@ -11,7 +11,7 @@ import type { Observations } from './types';
 import { computeStats } from './stats';
 import { changed } from './store';
 import { flash } from './flash';
-import { pushObservations } from './sync/sync';
+import { pushObservations, pushSummary } from './sync/sync';
 
 function n1(v: number){ return (Math.round(v*10)/10).toFixed(1); }
 function plural(n: number, one: string, many: string){ return n === 1 ? one : many; }
@@ -54,7 +54,7 @@ export function generateObservations(): Observations {
     D.push(s.oppLineBreak+' opposition line break'+(s.oppLineBreak===1?'':'s')+' from '+s.gainlineConceded+' gainlines conceded. Getting past the point of contact is one thing, breaking the line entirely is what turns into points.');
   }
   if(s.oppEntries > 0){
-    const per = n1(s.oppPoints / s.oppEntries);
+    const per = s.oppPointsPer22;
     D.push(s.oppEntries+' opposition entries into the 22 for '+s.oppPoints+' points, '+per+' per entry. Holding that under 3 is what keeps a defence in the game.');
   }
   if(s.penalties >= 10) D.push(s.penalties+' penalties conceded is too many. Worth checking on the footage whether they cluster around one part of the pitch or one type of offence.');
@@ -95,14 +95,14 @@ export function generateObservations(): Observations {
   }
 
   /* ---- set piece ---- */
-  const lTotal = s.lineoutWon + s.lineoutLost;
+  const lTotal = s.lineoutTotal;
   if(lTotal){
-    const lp = Math.round((s.lineoutWon/lTotal)*100);
+    const lp = s.lineoutPct!;
     if(lp === 100) S.push('Lineout returned '+s.lineoutWon+' from '+lTotal+' on our own throw. A platform that reliable is worth attacking from, and shortened lineouts with a pass off the top would get the ball wider quicker.');
     else if(lp >= 80) S.push('Lineout returned '+s.lineoutWon+' from '+lTotal+', '+lp+'% on our own throw. Sound, and it is the set piece that most increases the speed of attack when it works.');
     else S.push('Lineout returned '+s.lineoutWon+' from '+lTotal+', '+lp+'% on our own throw. Losing that much of our own ball costs attacking platform, and a shorter lineout may be the simpler fix.');
   }
-  const scTotal = s.scrumWon + s.scrumLost;
+  const scTotal = s.scrumTotal;
   if(scTotal){
     if(s.scrumLost === 0) S.push('Scrum held '+s.scrumWon+' from '+scTotal+' on our own feed with nothing lost.');
     else S.push('Scrum returned '+s.scrumWon+' from '+scTotal+' on our own feed, with '+s.scrumLost+' lost.');
@@ -122,15 +122,15 @@ export function generateObservations(): Observations {
     else K.push(s.kicksTotal+' kicks from hand with '+p+'% leading to a positive attacking outcome. That is below the 40 to 50% band, so kicking presents an opportunity to improve the attacking game.');
 
     const ranked = KICK_OUTCOMES
-      .map(o => ({name:o.name, c:s.kickOutcomes[o.key]||0}))
+      .map(o => ({name:o.name, c:s.kickOutcomes[o.key]||0, p:s.kickOutcomePct[o.key]}))
       .filter(o => o.c > 0)
       .sort((x,y) => y.c - x.c);
     if(ranked.length){
       const top = ranked[0];
-      K.push(top.name.toLowerCase().charAt(0).toUpperCase()+top.name.toLowerCase().slice(1)+' was the most common outcome, '+top.c+' of '+s.kicksTotal+' kicks, '+Math.round((top.c/s.kicksTotal)*100)+'%.');
+      K.push(top.name.toLowerCase().charAt(0).toUpperCase()+top.name.toLowerCase().slice(1)+' was the most common outcome, '+top.c+' of '+s.kicksTotal+' kicks, '+top.p+'%.');
     }
-    const none = s.kicksTotal - s.kicksWithAdvantage;
-    if(none > 0) K.push(none+' of '+s.kicksTotal+' kicks gained nothing, '+Math.round((none/s.kicksTotal)*100)+'%. Worth looking at the starting position and the angle to touch on those.');
+    const none = s.kicksNoAdvantage;
+    if(none > 0) K.push(none+' of '+s.kicksTotal+' kicks gained nothing, '+s.kicksNoAdvantagePct+'%. Worth looking at the starting position and the angle to touch on those.');
     if(s.kicksTotal <= 3) K.push('Only '+s.kicksTotal+' kick'+(s.kicksTotal===1?'':'s')+' from hand, so there is not much to read into the percentage.');
   }
 
@@ -148,6 +148,14 @@ export function onObsEdit(key: keyof Observations, text: string){
   state.observationsTouched = true;
   state.observations = {...state.observations, [key]: text.split('\n').map(l => l.trim()).filter(Boolean)};
   pushObservations();
+  changed();
+}
+
+/** The Report's summary: typed, never drafted, so it leaves the
+    observations' drafting alone. */
+export function onSummaryEdit(text: string){
+  state.summary = text.slice(0, 4000);
+  pushSummary();
   changed();
 }
 

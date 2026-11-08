@@ -1,11 +1,79 @@
 /* ---------------------------------------------------------------
    STATS
+   The one place the match's numbers come from: the tagged events and
+   Track's play (flowStats). Every view and report reads them from here
+   and works nothing out for itself. Per-player numbers are players.ts's
+   playerStats. Each is worked out once per change (perVersion).
 ---------------------------------------------------------------- */
 
 import { state } from './state';
+import { perVersion } from './store';
 import { KICK_OUTCOMES } from './constants';
 import { attrOf, def, fits, isSuggested, metresGained, metresLong, needsReview } from './catalogue';
-import type { EventType, Half, KickOutcomeKey, TagEvent } from './types';
+import { awardedAt, ballTracked, isSetPieceRestart, marksIn, setPieceWinner, setPieceZone, trackedEntries, ZONES, type Context } from './track';
+import type { EventType, Half, HalfNum, KickOutcomeKey, TagEvent, ZoneKey } from './types';
+
+const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : null;
+
+/* Time between Track's marks, attributed to what held, up to the half's
+   end (marked in Track). Without an end, a half's last span has nothing
+   to close it and isn't counted. */
+function flowStats(half: Half){
+  const halves: HalfNum[] = half === 'all' ? [1, 2] : [half];
+  let total = 0, live = 0, clockOff = 0;
+  const poss = {us: 0, opp: 0, none: 0};
+  const zone = Object.fromEntries(ZONES.map(z => [z.key, {us: 0, opp: 0, none: 0}])) as Record<ZoneKey, {us: number; opp: number; none: number}>;
+  let zoneUnknown = 0;
+  for(const h of halves){
+    const ms = marksIn(h);
+    // Dead before kick-off where the ball is tracked; else all of it counts.
+    const c: Context = {ball: ballTracked(h) ? 'dead' : 'live', clock: 'on'};
+    for(let i = 0; i < ms.length; i++){
+      const m = ms[i];
+      if(m.kind === 'zone'){ c.zone = m.value as ZoneKey; c.poss = m.poss; c.ball = 'live'; c.clock = 'on'; }
+      else if(m.kind === 'ball'){
+        c.ball = m.value === 'dead' ? 'dead' : 'live';
+        // As contextAt: unknown after a stoppage, a set piece's confirmed winner's, where it was.
+        if(m.value === 'dead' || isSetPieceRestart(m)) c.poss = setPieceWinner(m);
+        const z = setPieceZone(m);
+        if(z) c.zone = z;
+        if(awardedAt(m)) c.ball = 'dead';
+      }
+      else if(m.kind === 'clock') c.clock = m.value === 'off' ? 'off' : 'on';
+      // After the final whistle nothing more counts towards the half.
+      else if(m.value === 'end') break;
+      const next = ms[i + 1];
+      if(!next) break;
+      const d = next.t - m.t;
+      total += d;
+      if(c.clock === 'off') clockOff += d;
+      if(c.ball !== 'live') continue;
+      live += d;
+      const who = c.poss ?? 'none';
+      poss[who] += d;
+      if(c.zone && zone[c.zone]) zone[c.zone][who] += d; else zoneUnknown += d;
+    }
+  }
+  // Each zone's share of the ball-in-play time whose zone is known, and our share of the ball there.
+  const placed = live - zoneUnknown;
+  const zones = Object.fromEntries(ZONES.map(z => {
+    const t = zone[z.key], secs = t.us + t.opp + t.none;
+    return [z.key, {secs, us: t.us, opp: t.opp, pct: pct(secs, placed), usPct: pct(t.us, t.us + t.opp)}];
+  })) as Record<ZoneKey, {secs: number; us: number; opp: number; pct: number | null; usPct: number | null}>;
+  const ent = halves.flatMap(h => trackedEntries(h));
+  return {
+    tracked: state.marks.some(m => halves.includes(m.half)),
+    total, live, livePct: pct(live, total),
+    possSecs: poss,
+    possPct: pct(poss.us, poss.us + poss.opp),
+    oppPossPct: pct(poss.opp, poss.us + poss.opp),
+    zones, zoneUnknownSecs: zoneUnknown,
+    territoryPct: pct(zone.opp22.us + zone.opp22.opp + zone.opp22.none + zone.oppHalf.us + zone.oppHalf.opp + zone.oppHalf.none, placed),
+    clockOff,
+    entries: ent.filter(x => x.side === 'us').length,
+    oppEntries: ent.filter(x => x.side === 'opp').length,
+  };
+}
 
 /* Ratios that depend on an outcome count only events that have one, so a
    match tagged in Detailed mode reads right as it's reviewed. Counts that
@@ -15,7 +83,7 @@ function inHalf(half: Half): TagEvent[] {
   return state.events.filter(e => (half==='all' || e.half===half) && !isSuggested(e));
 }
 
-export function computeStats(half: Half){
+export const computeStats = perVersion((half: Half) => {
   const evs = inHalf(half);
   const count = (type: EventType, outcome?: string, attrs?: Record<string, string>) =>
     evs.filter(e => fits(e, type, outcome, attrs)).length;
@@ -46,14 +114,14 @@ export function computeStats(half: Half){
   const oppTackleAttempt = count('oppTackleAttempt') + count('tackle', undefined, {side:'opp'});
   const ourPapda = oppTackleAttempt ? (ourPass/oppTackleAttempt).toFixed(1) : null;
 
-  const ourTry = count('ourTry');
-  const ourConv = count('ourConv');
+  const ourTry = count('try', undefined, {side:'us'});
+  const ourConv = count('conversion', 'made', {side:'us'});
   const ourPen = count('ourPen');
   const ourDrop = count('dropGoal', 'made', {side:'us'});
   const ourPoints = (ourTry*5) + (ourConv*2) + (ourPen*3) + (ourDrop*3);
 
-  const oppTry = count('oppTry');
-  const oppConv = count('oppConv');
+  const oppTry = count('try', undefined, {side:'opp'});
+  const oppConv = count('conversion', 'made', {side:'opp'});
   const oppPen = count('oppPen');
   const oppDrop = count('dropGoal', 'made', {side:'opp'});
   const oppPoints = (oppTry*5) + (oppConv*2) + (oppPen*3) + (oppDrop*3);
@@ -74,11 +142,11 @@ export function computeStats(half: Half){
   const lineBreakPct = carries ? Math.round((lineBreaks/carries)*100) : null;
 
   // 22m entries split by how the ball got there: the entry events
-  // (suggested from Track's positions by infer.ts, counted once accepted)
-  // and the kick outcome.
-  const entriesCarry = count('entry22Carry');
-  const entriesKick = count('kick', 'entry22', {by:'us'});
-  const oppEntries = count('oppEntry22');
+  // (suggested from Track's positions by infer.ts, counted once accepted),
+  // carried or kicked (`via`), and our kicks with the entry outcome.
+  const entriesCarry = count('entry22', undefined, {side:'us', via:'carry'});
+  const entriesKick = count('entry22', undefined, {side:'us', via:'kick'}) + count('kick', 'entry22', {by:'us'});
+  const oppEntries = count('entry22', undefined, {side:'opp'});
   const entries = entriesCarry + entriesKick;
   const pointsPer22 = entries ? (ourPoints/entries).toFixed(1) : null;
   const entriesSplit = entries ? (entriesCarry+' carry, '+entriesKick+' kick') : '';
@@ -98,6 +166,10 @@ export function computeStats(half: Half){
   const lineoutTotal = lineoutWon + lineoutLost;
   const lineoutPct = lineoutTotal ? Math.round((lineoutWon/lineoutTotal)*100) : null;
   const lineoutSteals = count('lineout', 'won', {throw:'opp'});
+  const lineoutPensFor = count('lineout', 'won', {award:'penalty'});
+  const lineoutPensAgainst = count('lineout', 'lost', {award:'penalty'});
+  const lineoutFKsFor = count('lineout', 'won', {award:'freeKick'});
+  const lineoutFKsAgainst = count('lineout', 'lost', {award:'freeKick'});
   const lineoutByZone: Record<string, {won: number; lost: number}> = {};
   for(const [zone] of def('lineout').attrs.find(a => a.key === 'zone')!.options){
     const won = evs.filter(e => fits(e, 'lineout', 'won', {throw:'us', zone})).length;
@@ -105,9 +177,16 @@ export function computeStats(half: Half){
     if(won || lost) lineoutByZone[zone] = {won, lost};
   }
 
+  // A penalty or free kick at the scrum is won by the side awarded it, so
+  // it's in won / lost; Awarded says which.
   const scrumWon = count('scrum', 'won', {feed:'us'});
   const scrumLost = count('scrum', 'lost', {feed:'us'});
+  const scrumTotal = scrumWon + scrumLost;
   const scrumAgainstHead = count('scrum', 'won', {feed:'opp'});
+  const scrumPensFor = count('scrum', 'won', {award:'penalty'});
+  const scrumPensAgainst = count('scrum', 'lost', {award:'penalty'});
+  const scrumFKsFor = count('scrum', 'won', {award:'freeKick'});
+  const scrumFKsAgainst = count('scrum', 'lost', {award:'freeKick'});
 
   // Kicks with an outcome. A kick still to review isn't counted either way.
   // Our kicks from hand only.
@@ -118,8 +197,12 @@ export function computeStats(half: Half){
   const kickAdvantage = kicksTotal ? Math.round((kicksWithAdvantage/kicksTotal)*100) : null;
   const kickTerritorial = count('kick', 'territorialGain', {by:'us'});
   const kickTerritorialPct = kicksTotal ? Math.round((kickTerritorial/kicksTotal)*100) : null;
+  const kicksNoAdvantage = kicksTotal - kicksWithAdvantage;
+  const kicksNoAdvantagePct = pct(kicksNoAdvantage, kicksTotal);
   const kickOutcomes = {} as Record<KickOutcomeKey, number>;
-  KICK_OUTCOMES.forEach(o => { kickOutcomes[o.key] = count('kick', o.key, {by:'us'}); });
+  // Each outcome's share of kicks from hand with an outcome.
+  const kickOutcomePct = {} as Record<KickOutcomeKey, number | null>;
+  KICK_OUTCOMES.forEach(o => { kickOutcomes[o.key] = count('kick', o.key, {by:'us'}); kickOutcomePct[o.key] = pct(kickOutcomes[o.key], kicksTotal); });
 
   // Pass 4: distances and ruck speed, from whatever has been measured.
   const avg = (xs: number[]) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
@@ -153,10 +236,11 @@ export function computeStats(half: Half){
   return {tackleMade,tackleMissed,tackleTotal,tacklePct,turnoverWon,turnoverLost,penalties,oppPass,
     tackleAttempts,papda,gainlineMade,gainlineNo,carries,gainlinePct,entries,lineoutWon,lineoutLost,lineoutTotal,lineoutPct,
     lineoutSteals,lineoutByZone,
-    scrumWon,scrumLost,scrumAgainstHead,kicksTagged,kicksTotal,kicksWithAdvantage,kickAdvantage,kickTerritorial,kickTerritorialPct,
+    scrumWon,scrumLost,scrumAgainstHead,scrumPensFor,scrumPensAgainst,scrumFKsFor,scrumFKsAgainst,lineoutPensFor,lineoutPensAgainst,lineoutFKsFor,lineoutFKsAgainst,kicksTagged,kicksTotal,kicksWithAdvantage,kickAdvantage,kickTerritorial,kickTerritorialPct,
     lineBreaks,lineBreakPct,handlingErrors,handlingPer100,kickOutcomes,
     gainlineConceded,oppNoGainline,oppCarries,gainlineConcededPct,oppLineBreak,oppLineBreakPct,oppEntries,oppPointsPer22,
     ourPass,oppTackleAttempt,ourPapda,ourTry,ourConv,ourPen,ourPoints,oppTry,oppConv,oppPen,oppPoints,pointsPer22,
     entriesCarry,entriesKick,entriesSplit,penaltyReasons,toReview,measured,penaltiesWon,freeKicks,oppHandlingErrors,
-    goalsMade,goalsTried,goalPct,penChoices};
-}
+    goalsMade,goalsTried,goalPct,penChoices,kicksNoAdvantage,kicksNoAdvantagePct,kickOutcomePct,scrumTotal,
+    flow: flowStats(half)};
+});

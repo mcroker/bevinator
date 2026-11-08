@@ -1,12 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Live Tag for Veo",
-  "version": "12.0.0",
+  "version": "0.0.0",
   "description": "Tag Veo match recordings with Live Tag, in a panel beside the video. Private build for club analysts.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlU+KKl2dot9qcfqSOsF6PNeKGoEYYg4jQATbW1wcGXxeffI2/et95yPez5q4ld3+OzsYWl+46IOSxqAFZojIcbDOz8aBXFklM1koCiSu59s81CdkkXLXPbGuaUiNEeoBzIfesqSih311Yaaciu5IQSJ/DVenlOgIvejzT3l9cyIY69N1b4czsVg0wwXezXYf6BGL6yLtDm1RIGRS2IB8eKOyI0z30cQ/L0LDW5AUXvhyJNLdPznV8ww2ozN0fpsXRFB8nVu1JWcKnMGm4i7fbmx311UOaek+VInVEzn8CUgZcQA3VIW6Anu96+4i6xfzQdq3ycvzw69CFgmOQyOlTwIDAQAB",
   "permissions": [
     "storage",
     "identity"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
   ],
   "background": {
     "service_worker": "background.js",

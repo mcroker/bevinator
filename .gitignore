@@ -30,3 +30,7 @@ extension-key.pem
 
 # Firebase CLI deploy cache
 .firebase/
+
+# The StreamDock plugin's build (npm run build:pad)
+streamdock/com.twrfc.livetag.sdPlugin/plugin/
+streamdock/Live Tag.streamDockProfile

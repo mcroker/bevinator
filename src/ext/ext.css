@@ -49,11 +49,6 @@
   color: var(--amber); letter-spacing: .06em;
 }
 
-/* Times come from Veo's video, so the match clock controls go. */
-.veo-mode .clockbtn,
-.veo-mode .timebar .hint{ display: none; }
-.veo-mode .timebar input{ cursor: default; }
-
 /* Veo's own detected events — a jump list, not tags. */
 .veo-events{ margin: 10px 0 0; padding: 6px 10px; }
 .veo-events summary{
@@ -86,15 +81,21 @@
 .lt-view b{ font-family: 'Barlow Condensed'; font-size: 15px; }
 .lt-view span{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .lt-view.active{ background: var(--amber); color: var(--ink); border-color: var(--amber); }
+.lt-view{ position: relative; overflow: hidden; }
+/* How far the pass has played the video, along the button's foot: yours, and faint the furthest anyone has got. */
+.lt-view .lt-prog{ position: absolute; left: 0; bottom: 0; height: 3px; background: var(--amber); }
+.lt-view .lt-prog.all{ opacity: .35; }
+.lt-view.active .lt-prog{ background: var(--ink); opacity: .55; }
+.lt-view.active .lt-prog.all{ opacity: .2; }
 .veo-mode:not(.stats-view) #allbtn,
 .veo-mode .tab[data-arg="stats"],
 .veo-mode .tab[data-arg="review"],
 .app.veo-mode.viewonly .viewnote{ display: none; } /* must outrank .app.viewonly .viewnote */
+/* The panel's add buttons tag at the video's half, whatever half is on show. */
+.app.veo-mode.viewonly .lt-add .tagbtn:not(:disabled){ opacity: 1; pointer-events: auto; } /* outranks .app.viewonly .tagbtn */
 .stats-view .tabs,
-.stats-view .timebar,
 .stats-view .veo-events,
 .review-view .tabs,
-.review-view .timebar,
 .review-view .veo-events{ display: none; }
 
 /* The header is reduced to the H1 / H2 / Match filter, which only Stats
@@ -105,48 +106,42 @@
   margin-left: 6px; font-weight: 600; font-size: 12px; letter-spacing: .1em;
 }
 
-/* Tagging takes the half from Veo's "Half start" markers and shows it
-   read-only beside the time. Without both markers it is picked by hand. */
-.lt-half{ display: none; gap: 4px; align-items: center; }
-.veo-mode:not(.stats-view) .lt-half{ display: inline-flex; }
-/* Plain text, like a readout: nothing here to press. */
-.lt-half-now{
-  font-family: 'Barlow Condensed'; font-weight: 700; font-size: 18px;
-  letter-spacing: .02em; color: var(--amber); cursor: default;
+/* The view options: a pop-over from the top bar (Panel.tsx ViewMenu). */
+/* Anchored to the top bar, so it stays inside the panel's column. */
+.lt-head{ position: relative; }
+.lt-viewmenu{ position: static; }
+.lt-hide.on{ border-color: var(--amber); }
+.lt-pop-shade{ position: fixed; inset: 0; z-index: 40; }
+.lt-pop{
+  position: absolute; top: calc(100% + 6px); left: 12px; right: 12px; z-index: 41;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-alt);
+  box-shadow: 0 6px 20px rgba(0,0,0,.4);
+  font: 500 12.5px Barlow, sans-serif; letter-spacing: normal; text-transform: none;
 }
-.lt-half button{
-  display: none; background: var(--surface-alt); border: 1px solid var(--line); color: var(--text);
-  font-family: 'Barlow'; font-weight: 600; font-size: 12.5px; padding: 7px 12px;
-  border-radius: 6px; cursor: pointer;
+.lt-layers{ font-size: 12.5px; color: var(--muted); }
+.lt-layers-row{ display: flex; flex-direction: column; gap: 6px; }
+.lt-layers-types{ margin-top: 8px; }
+.lt-layers-h{
+  margin: 12px 0 6px; padding-top: 8px; border-top: 1px solid var(--line);
+  font: 700 11px 'Barlow Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--text);
 }
-.lt-half button.active{ background: var(--amber); color: var(--ink); border-color: var(--amber); }
-.no-halves .lt-half-now{ display: none; }
-.no-halves .lt-half button{ display: inline-block; }
-
-/* The playback bar for Tag (live time only) and Review (the queue). */
-.lt-passbar{ display: none; margin-bottom: 10px; padding: 8px 10px; }
-.tag-view .lt-passbar, .review-view .lt-passbar{ display: block; }
-.lt-passbar .lt-play{ margin-bottom: 6px; }
-.lt-passbar label{ font-size: 12.5px; color: var(--muted); margin-right: 12px; }
-.lt-layers{ margin: 0 0 8px; font-size: 12.5px; color: var(--muted); }
-.lt-layers-row{ display: flex; flex-wrap: wrap; gap: 4px 14px; }
-.lt-layers-types{ display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.lt-ltype{
-  background: var(--surface-alt); border: 1px solid var(--line); color: var(--text); border-radius: 12px;
-  font-family: 'Barlow'; font-size: 11.5px; padding: 1px 8px; cursor: pointer;
-}
-.lt-ltype.off{ color: var(--muted); text-decoration: line-through; opacity: 0.6; }
+.lt-layers .lt-listfilter{ margin-top: 8px; }
+.lt-filters-gh{ font-family: 'Barlow Condensed'; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.lt-pop{ max-height: 70vh; overflow-y: auto; }
 .lt-layers kbd{ font: 600 10.5px Barlow, sans-serif; padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; margin-left: 2px; }
-.review-view .lt-only-tag{ display: none; }
 
-/* Track (pass 1) and Measure (pass 4): the video does the work; the panel
-   shows what holds. The Simplified workflow drops both. */
-.lt-track, .lt-measure, .lt-rucks, .lt-players{ display: none; }
-.track-view .lt-track, .measure-view .lt-measure, .rucks-view .lt-rucks, .players-view .lt-players{ display: block; }
-:is(.track-view, .measure-view, .rucks-view, .players-view) :is(.tabs, .veo-events, .timebar .ball-tog, .timebar .mode-toggle){ display: none; }
-:is(.track-view, .measure-view, .rucks-view, .players-view) .panel{ display: none !important; } /* see .setup-view .panel */
+/* The tag pad on a discrete pass: its own types big, the rest small. */
+.lt-add-tags{ margin: 8px 0 10px; }
+
+/* Confirm, Trace, Timing and Players: the video does the work; the panel
+   shows what holds. The Simplified workflow drops them. */
+.lt-confirm, .lt-track, .lt-rucks, .lt-players{ display: none; }
+.confirm-view .lt-confirm, .track-view .lt-track, .rucks-view .lt-rucks, .players-view .lt-players{ display: block; }
+:is(.confirm-view, .track-view, .check-view, .rucks-view, .players-view) :is(.tabs, .veo-events){ display: none; }
+:is(.confirm-view, .track-view, .check-view, .rucks-view, .players-view) .panel{ display: none !important; } /* see .setup-view .panel */
+.reduced-flow .lt-view[data-arg="confirm"],
+.reduced-flow .lt-view[data-arg="check"],
 .reduced-flow .lt-view[data-arg="track"],
-.reduced-flow .lt-view[data-arg="measure"],
 .reduced-flow .lt-view[data-arg="rucks"],
 .reduced-flow .lt-view[data-arg="players"]{ display: none; }
 .lt-query{ font-family: 'Barlow Condensed'; font-weight: 700; font-size: 22px; color: var(--amber); align-self: center; min-width: 40px; }
@@ -154,24 +149,13 @@
   background: var(--surface-alt); border: 1px solid #2F80ED; color: var(--text); border-radius: 12px;
   font-family: 'Barlow'; font-size: 11.5px; padding: 2px 8px; cursor: pointer; margin-left: 4px;
 }
-/* Pass 2 with possession known: one compact grid, the side worked out. */
+/* Pass 2: one compact grid, the side worked out from possession (a
+   question when it isn't known). All buttons shows the catalogue's tabs. */
 .lt-ptag{ display: none; padding: 8px 10px; margin-bottom: 8px; }
-.veo-mode.tag-view.poss-tag .lt-ptag{ display: block; }
-.veo-mode.tag-view.poss-tag:not(.all-tags) :is(.tabs, .panel){ display: none !important; }
-.lt-ptag-head{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-.lt-poss{ font-family: 'Barlow Condensed'; font-weight: 700; font-size: 16px; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); }
-.lt-poss.us{ color: #5B9DF5; border-color: #2F80ED; }
-.lt-poss.opp{ color: var(--negative); border-color: var(--negative); }
+.veo-mode.tag-view .lt-ptag{ display: block; }
+.veo-mode.tag-view:not(.all-tags) :is(.tabs, .panel){ display: none !important; }
+.lt-ptag-head{ display: flex; align-items: center; justify-content: flex-end; margin-bottom: 6px; }
 .lt-ptag-all{ background: none; border: 1px solid var(--line); color: var(--muted); font-family: 'Barlow'; font-size: 11.5px; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
-.lt-spconfirm{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12.5px; color: var(--muted); }
-.lt-spconfirm:not(:empty){ margin-bottom: 8px; padding: 8px; border: 1px dashed var(--amber); border-radius: 8px; }
-.lt-spconfirm b{ color: var(--amber); }
-.lt-spchip{ margin-left: 4px; background: var(--surface-alt); border: 1px solid var(--line); color: var(--text); font-family: 'Barlow'; font-size: 12px; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
-.lt-spchip.us.on{ background: #2F80ED; border-color: #2F80ED; color: #fff; }
-.lt-spchip:not(.us):not(.opp).on{ background: var(--amber); border-color: var(--amber); color: var(--ink); }
-.lt-spchip.opp.on{ background: var(--negative); border-color: var(--negative); color: #fff; }
-.lt-spok{ background: var(--amber); color: var(--ink); border: none; border-radius: 6px; font-weight: 700; padding: 5px 12px; cursor: pointer; }
-.lt-splater{ background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 4px 8px; cursor: pointer; }
 /* Adding events and marks (AddPad), on Track, Tag and Rucks: a grid, and a
    small row under it, boxed so it reads apart from the video control. */
 .lt-add{ margin-bottom: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--ink); }
@@ -192,9 +176,9 @@
 .lt-add-minor{ display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .lt-add-minor .tagbtn{ padding: 4px 2px; font-size: 11px; min-height: 0; color: var(--muted); }
 .lt-add-minor .tagbtn.on{ color: var(--ink); }
-/* Maps live under Locate in the panel, not among the tagging tabs. */
+/* Maps live under Details in the panel, not among the tagging tabs. */
 .veo-mode .tab[data-arg="maps"]{ display: none; }
-.measure-view #panel-maps.active{ display: block !important; }
+.review-view #panel-maps.active{ display: block !important; }
 .lt-squad{ margin-top: 10px; }
 .lt-squad .gh{ font-family: 'Barlow Condensed'; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 8px 0 4px; }
 .lt-squad textarea{
@@ -202,45 +186,55 @@
   font-family: 'Barlow'; font-size: 13px; padding: 8px; border-radius: 6px; resize: vertical;
 }
 .lt-ptypes{ display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--muted); }
-/* In the panel, the workflow is chosen in Setup. */
-.veo-mode .timebar .flow-toggle{ display: none; }
 /* With the ball's position tracked, 22m entries come from it. */
 .veo-mode:not(.reduced-flow) .a-entry,
-.veo-mode:not(.reduced-flow) .tagbtn[data-arg="oppEntry22"]{ display: none; }
+.veo-mode:not(.reduced-flow) .tagbtn[data-arg^="entry22:"]{ display: none; }
 .lt-meas-list{ padding-bottom: 64px; } /* clear of the undo bar: see .lt-track-log */
 .lt-meas-list{ max-height: calc(100vh - 330px); min-height: 200px; overflow-y: auto; margin-top: 6px; }
 .lt-meas-list .lm[data-action]{ cursor: pointer; }
 .lt-meas-list .lm[data-action]:hover{ color: var(--amber); }
-.lt-now{ display: flex; gap: 6px; align-items: stretch; flex-wrap: wrap; margin-bottom: 8px; }
-.lt-now-zone{
-  flex: 1 1 160px; display: flex; align-items: center; padding: 8px 12px; border-radius: 8px;
-  background: var(--ink); border: 1px solid var(--line);
-  font-family: 'Barlow Condensed'; font-weight: 700; font-size: 20px; color: var(--muted);
-}
-.lt-now-zone.ours{ color: #5B9DF5; border-color: #2F80ED; }
-.lt-now-zone.theirs{ color: var(--negative); border-color: var(--negative); }
-.lt-play{ display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.lt-play{ display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; margin-bottom: 8px; }
 .lt-play button{
   background: var(--surface-alt); border: 1px solid var(--line); color: var(--text);
   font-family: 'Barlow'; font-weight: 600; font-size: 12.5px; padding: 7px 10px; border-radius: 6px; cursor: pointer;
 }
-.lt-play .lt-pp, .lt-play .lt-mute{ display: inline-flex; align-items: center; justify-content: center; min-width: 40px; }
+.lt-play .lt-pp, .lt-play .lt-mute, .lt-play .lt-end{ display: inline-flex; align-items: center; justify-content: center; min-width: 40px; }
 .lt-play svg{ width: 16px; height: 16px; fill: currentColor; }
-.lt-rates{ display: inline-flex; gap: 4px; margin-left: auto; }
 .lt-play .lt-mute.active{ color: var(--amber); border-color: var(--amber); }
-.lt-rates button.active{ background: var(--amber); color: var(--ink); border-color: var(--amber); }
+.lt-play .lt-rate{ margin-left: auto; min-width: 40px; }
+.lt-play .lt-rate.active{ background: var(--amber); color: var(--ink); border-color: var(--amber); }
 .lt-play .lt-jump{ min-width: 32px; font-size: 16px; line-height: 1; padding: 5px 9px; }
+.lt-play button:disabled{ opacity: .4; cursor: default; }
 /* The video control (PlayBar.tsx): ⧉ top right moves it to its own window. */
 .lt-vc{ position: relative; }
-/* Two lines in the 440px panel: the transport and speeds, then what plays. */
+/* One line in the 440px panel; what plays is under View ▾. */
 .lt-vc .lt-play{ gap: 4px; margin-bottom: 6px; }
-.lt-vc .lt-play button{ padding: 5px 7px; font-size: 12px; }
-.lt-vc .lt-play .lt-pp, .lt-vc .lt-play .lt-mute{ min-width: 32px; }
-.lt-vc .lt-play .lt-jump{ min-width: 26px; padding: 3px 7px; font-size: 15px; }
-.lt-vc .lt-rates{ gap: 3px; }
-.lt-vc .lt-rates button{ padding: 5px 6px; }
-.lt-vc.detachable{ padding-right: 24px; }
-.lt-vc-detach{ position: absolute; top: 0; right: 0; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 4px; }
+.lt-vc .lt-play button{ padding: 5px 6px; font-size: 12px; min-width: 0; flex: 1 1 0; }
+.lt-vc .lt-play .lt-pp{ flex-grow: 1.4; }
+.lt-vc .lt-play .lt-jump{ padding: 3px 6px; font-size: 15px; }
+.lt-vc .lt-play .lt-rate{ margin-left: 0; }
+/* The match bar (PlayBar.tsx NowBar), under the stepper on every pass:
+   time, half and whose ball over the video control. */
+.lt-nowbar{ position: relative; padding: 8px 10px 2px; margin-bottom: 10px; }
+.lt-nowbar.detachable{ padding-right: 28px; }
+.lt-nb-line{ display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.lt-nb-time{ font-family: 'Barlow Condensed'; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; color: var(--text); }
+.lt-nb-half{ font-family: 'Barlow Condensed'; font-weight: 700; font-size: 18px; color: var(--amber); }
+.lt-nb-pick{ display: inline-flex; gap: 4px; }
+.lt-nb-pick button{
+  background: var(--surface-alt); border: 1px solid var(--line); color: var(--text);
+  font-family: 'Barlow'; font-weight: 600; font-size: 12px; padding: 3px 9px; border-radius: 6px; cursor: pointer;
+}
+.lt-nb-pick button.active{ background: var(--amber); color: var(--ink); border-color: var(--amber); }
+.lt-nb-ball{
+  margin-left: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-family: 'Barlow Condensed'; font-weight: 700; font-size: 16px; padding: 2px 10px;
+  border-radius: 6px; border: 1px solid var(--line); color: var(--muted);
+}
+.lt-nb-ball.us{ color: #5B9DF5; border-color: #2F80ED; }
+.lt-nb-ball.opp{ color: var(--negative); border-color: var(--negative); }
+.lt-nb-ball.dead{ color: var(--muted); border-style: dashed; }
+.lt-vc-detach{ position: absolute; top: 4px; right: 4px; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 4px; }
 .lt-vc-detach:hover{ color: var(--text); }
 .lt-vc-out{ font-size: 12px; color: var(--muted); margin: 0 0 8px; }
 .lt-playfilter{ display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
@@ -253,7 +247,6 @@
 .lt-playfilter button.active{ background: var(--amber); color: var(--ink); border-color: var(--amber); }
 .lt-playfilter button:disabled{ opacity: .4; cursor: default; }
 .lt-vc-window{ padding: 10px 14px; border-left: none; }
-.lt-vc-time{ color: var(--text); font-variant-numeric: tabular-nums; }
 .lt-track-hint{ font-size: 12px; color: var(--muted); line-height: 1.45; margin: 0 0 4px; }
 .lt-track-hint b{ color: var(--text); }
 .lt-track-head{
@@ -276,7 +269,6 @@
 .lt-details{ display: none; }
 .setup-view .lt-details{ display: block; }
 .setup-view .tabs,
-.setup-view .timebar,
 .setup-view .veo-events{ display: none; }
 /* !important: the tagging panels' own layouts are by id (#panel-defence.active),
    which no class selector here can outrank. */
@@ -294,15 +286,16 @@
   background: var(--surface-alt); border: 1px solid var(--line); color: var(--text);
   font-family: 'Barlow'; font-weight: 600; font-size: 12px; padding: 5px 10px; border-radius: 6px; cursor: pointer;
 }
-.lt-check .lt-cam{ display: none; }
-.has-camera .lt-check .lt-cam{ display: flex; }
+.lt-check li > button:disabled{ opacity: .4; cursor: default; }
+.lt-check input.lt-date{
+  background: var(--ink); border: 1px solid var(--line); color: var(--text); color-scheme: dark;
+  font-family: 'Barlow'; font-size: 13px; padding: 4px 6px; border-radius: 6px;
+}
 .lt-chk-mode .mode-toggle{ margin-left: auto; }
 .lt-check input[type="number"]{
   width: 52px; background: var(--ink); border: 1px solid var(--line); color: var(--text);
   font-family: 'Barlow'; font-size: 13px; padding: 5px 6px; border-radius: 6px;
 }
-.veo-mode .timebar .mode-toggle{ margin-left: auto; }
-.veo-mode .tagmode-toggle{ display: none; } /* always Detailed: outcomes come in Review */
 .lt-names{ margin-bottom: 10px; }
 .lt-names .named-input{ flex: 1; }
 .lt-names input{ width: 100%; box-sizing: border-box; }
@@ -374,3 +367,4 @@
 /* In a window of its own (?kind=keys). */
 .lt-keys-window{ padding: 12px 16px; overflow-y: auto; font-size: 13px; border-left: none; }
 .lt-keys-window .lt-key{ grid-template-columns: 96px 1fr; }
+.lt-reset{ display: flex; align-items: center; gap: 6px; margin-top: 12px; }

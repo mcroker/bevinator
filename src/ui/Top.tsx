@@ -3,16 +3,16 @@
 
 import { useState } from 'react';
 import { state, TABS, type Tab } from '../state';
-import type { Half, HalfNum } from '../types';
-import { useEnv, useStore, useTick, useVideo } from './hooks';
+import type { Half } from '../types';
+import { useEnv, useStore, useTick } from './hooks';
 import { Info, SharedInput, Toggle } from './common';
-import { setHalf, setTab, setTagMode, setTeams, undoLast, undoState } from '../tagging';
+import { setDate, setHalf, setTab, setTagMode, setTeams, undoLast, undoState } from '../tagging';
 import { discardSaved, resumeSaved } from '../persistence';
 import { computeStats } from '../stats';
+import { APP_VERSION } from '../constants';
 import { clockLabel, currentSeconds, resetClock, setClockFrom, toggleClock } from '../clock';
 import { contextAt, toggleBall } from '../track';
-import { chooseWorkflow, pickHalf } from '../ext/passes';
-import { getVideo, halvesKnown } from '../session/video';
+import { chooseWorkflow } from '../ext/passes';
 import { openWindow } from '../session/web';
 
 export function NameInputs(){
@@ -48,12 +48,18 @@ export function Header(){
   return <header>
     <div className="brand">
       <h1>Live Tag</h1>
-      <span className="ver">V12</span>
-      {!env.veo && <button className="ghost newwin" onClick={openWindow}
+      <span className="ver">V{APP_VERSION.split('.')[0]}</span>
+      {!env.veo && <button className="ghost newwin" onClick={() => openWindow()}
         title="Another window on this match: tag in one, review or watch the stats in the other. They stay in step.">New window</button>}
+      {!env.veo && <button className="ghost newwin" onClick={() => openWindow('stats')}
+        title="The stats in their own window: H1, H2 and the match side by side (possession, time in each zone and the rest), kept up to date as you tag. Put it on a second screen.">Stats ⧉</button>}
     </div>
     <div className="meta-inputs">
       {!env.veo && <NameInputs/>}
+      {!env.veo && <div className="named-input">
+        <label htmlFor="matchDate">Date</label>
+        <input id="matchDate" type="date" value={state.date} onChange={e => setDate(e.target.value)} title="The match's date"/>
+      </div>}
       <HalfToggle/>
     </div>
   </header>;
@@ -82,27 +88,15 @@ export function Scorebar(){
   </div>;
 }
 
-/* The half beside the time in the extension. Read-only once Veo has
-   marked both halves; until then it is the manual H1/H2 choice. */
-function HalfBadge(){
-  const h = state.currentHalf === 'all' ? null : state.currentHalf;
-  const pick = (n: HalfNum) => pickHalf(n);
-  return <span className="lt-half">
-    <span className="lt-half-now" title="From Veo's Half start markers">{h ? 'H'+h : ''}</span>
-    <button className={h === 1 ? 'active' : ''} onClick={() => pick(1)}>H1</button>
-    <button className={h === 2 ? 'active' : ''} onClick={() => pick(2)}>H2</button>
-  </span>;
-}
-
-/** The clock, or the video's time; it fills the time on each tap. */
-function ClockField({veo}: {veo: boolean}){
+/** The match clock; it fills the time on each tap. (The extension's
+    time, from the video, is in its match bar: ext/ui/PlayBar.tsx NowBar.) */
+function ClockField(){
   const [draft, setDraft] = useState<string | null>(null);
-  useVideo();
-  useTick(250, state.clockRunning || (veo && !getVideo()?.paused));
+  useTick(250, state.clockRunning);
   const commit = () => { if(draft !== null) setClockFrom(draft); setDraft(null); };
-  return <input id="matchTime" placeholder="mm:ss" readOnly={veo}
+  return <input id="matchTime" placeholder="mm:ss"
     value={draft ?? clockLabel()}
-    onFocus={() => { if(!veo) setDraft(clockLabel()); }}
+    onFocus={() => setDraft(clockLabel())}
     onChange={e => setDraft(e.target.value)}
     onBlur={commit}
     onKeyDown={e => { if(e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}/>;
@@ -110,13 +104,10 @@ function ClockField({veo}: {veo: boolean}){
 
 export function TimeBar(){
   useStore();
-  const env = useEnv();
-  const known = halvesKnown(getVideo()?.halfStarts ?? []);
   const ball = state.currentHalf === 'all' ? null : contextAt(currentSeconds(), state.currentHalf).ball;
   return <div className="timebar">
-    <label htmlFor="matchTime">{env.veo && !known ? 'Video time' : 'Match time'}</label>
-    <ClockField veo={env.veo}/>
-    {env.veo && <HalfBadge/>}
+    <label htmlFor="matchTime">Match time</label>
+    <ClockField/>
     <button className={'clockbtn'+(state.clockRunning ? ' running' : '')} onClick={toggleClock}>{state.clockRunning ? 'Pause' : 'Start'}</button>
     <button className="clockbtn ghost" onClick={resetClock}>Reset</button>
     <button className={'clockbtn ball-tog'+(ball === 'dead' ? ' off' : '')} onClick={() => { toggleBall(); }}

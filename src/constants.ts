@@ -1,4 +1,9 @@
 import type { KickOutcomeKey } from './types';
+import { version } from '../package.json';
+
+// The app's version, shown in the header badge (and the extension's
+// manifest). Set it in package.json. Not the file format: that's FILE_VERSION.
+export const APP_VERSION = version;
 
 export const KICK_OUTCOMES: { key: KickOutcomeKey; name: string }[] = [
   {key:'entry22', name:'22m Entry'},

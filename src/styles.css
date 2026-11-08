@@ -44,6 +44,7 @@ header{
   font-family:'Barlow'; font-size:13px; padding:8px 10px; border-radius:6px;
 }
 .meta-inputs input{width:130px;}
+.meta-inputs input[type="date"]{color-scheme:dark;}
 .named-input{display:flex; flex-direction:column; gap:2px;}
 .named-input label{
   font-family:'Barlow Condensed'; font-weight:700; font-size:9px; letter-spacing:.14em;
@@ -403,9 +404,8 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
   font-family:'Barlow'; font-weight:700; font-size:13px; padding:7px 12px; border-radius:6px; cursor:pointer;
 }
 .rv-nav button:disabled{color:var(--muted); cursor:default; opacity:.5;}
-.rv-nav .rv-next-todo{margin-left:auto; border-color:var(--amber); color:var(--amber);}
-/* With a suggestion to take, it's the thing to press. */
-.rv-nav .rv-next-todo.sug{background:var(--amber); color:var(--ink); font-weight:700;}
+/* Next to do ››: to the far right, in the amber of what's still to do. */
+.rv-nav .rv-nav-todo{margin-left:auto; color:var(--amber); border-color:var(--amber);}
 .rv-pos{font-family:'Barlow Condensed'; font-size:13px; color:var(--muted); min-width:56px; text-align:center;}
 .rv-line{display:flex; align-items:center; gap:10px; padding:10px 0 2px; font-size:15px; font-weight:600;}
 .rv-t{font-family:'Barlow Condensed'; color:var(--muted); font-size:14px; flex:none; font-weight:400;}
@@ -415,6 +415,16 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
   font-family:'Barlow'; font-weight:700; font-size:12.5px; padding:5px 10px;
 }
 .rv-clip.on{background:transparent; color:var(--amber);}
+.rv-clips{display:flex; gap:4px; flex:none;}
+/* The open item's clip: its start, ▶, its end, each end moved ±3 s. */
+.rv-cliprow{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 10px; margin-top:6px;}
+.rv-clip-plays{display:flex; gap:6px;}
+.rv-clip-end{display:flex; align-items:center; gap:4px; font-family:'Barlow Condensed'; font-size:12.5px; color:var(--muted);}
+.rv-clip-end i{font-style:normal; color:var(--amber); margin-right:2px;}
+.rv-more{
+  background:transparent; color:var(--amber); border:1px solid var(--line); border-radius:6px; cursor:pointer;
+  font-family:'Barlow Condensed'; font-size:12.5px; padding:5px 7px;
+}
 .rv-badge{
   flex:none; font-family:'Barlow Condensed'; font-weight:700; font-size:11px; letter-spacing:.08em;
   text-transform:uppercase; color:var(--ink); background:var(--amber); border-radius:4px; padding:2px 6px;
@@ -429,12 +439,37 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 .rv-row.need .gh{color:var(--amber);}
 .rv-row.need .gh::after{content:' · needed';}
 .rv-chips{display:flex; flex-wrap:wrap; gap:6px;}
+/* Type chips: which event types show (the video's names; the discrete
+   passes' lists, ui/MatchList.tsx). Hidden ones greyed out. */
+.lt-layers-types{ display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.lt-ltype{
+  background: var(--surface-alt); border: 1px solid var(--line); color: var(--text); border-radius: 12px;
+  font-family: 'Barlow'; font-size: 11.5px; padding: 1px 8px; cursor: pointer;
+}
+.lt-ltype.off{ color: var(--muted); opacity: 0.6; }
+/* A list's filter: its type chips, then All / None / Default and Only to do. */
+.lt-listfilter{ margin: 0 0 6px; }
+.lt-listfilter-row{ display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.lt-lf-btn{ background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; font-family: 'Barlow Condensed'; font-size: 12px; padding: 2px 8px; cursor: pointer; }
+.lt-lf-btn:hover{ color: var(--amber); }
+/* Why a suggestion or guess was made, small under its line or label. */
+.rv-why{font-size:12px; color:var(--muted); font-style:normal; text-transform:none; letter-spacing:0;}
+.rv-tick{display:flex; align-items:center; gap:6px; margin-top:6px; font-size:12.5px; color:var(--muted);}
+/* A divider between groups of chips on one row (Won by │ PK FK). */
+.rv-chip-gap{width:1px; align-self:stretch; background:var(--line); margin:0 4px;}
+/* Where it was (Locate): each place, done or the one to click now. */
+.rv-where{display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center;}
+.rv-step{font-size:13px; color:var(--muted);}
+.rv-step.done{color:var(--positive);}
+.rv-step.now{color:var(--amber); font-weight:600;}
 .rv-chip{
   background:var(--surface); border:1px solid var(--line); color:var(--text);
   font-family:'Barlow'; font-weight:600; font-size:13px; padding:8px 11px; border-radius:7px; cursor:pointer;
 }
 .rv-chip.positive{color:var(--positive); border-color:rgba(76,175,109,0.4);}
 .rv-chip.negative{color:var(--negative); border-color:rgba(232,69,44,0.45);}
+/* Check's why: reasons the restart doesn't fit, after the ones it does. */
+.rv-chip.unlikely{opacity:.55;}
 .rv-chip.suggested{border-style:dashed; border-color:var(--amber); color:var(--amber);}
 .rv-suggest{display:flex; gap:8px; align-items:center; margin-bottom:8px; font-size:12px; color:var(--muted);}
 .rv-suggest button{
@@ -463,7 +498,13 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
   background:var(--surface); border:1px solid var(--line); color:var(--text);
   font-family:'Barlow'; font-weight:600; font-size:12.5px; padding:7px 10px; border-radius:6px; cursor:pointer;
 }
-.rv-tools button.rv-del{color:var(--negative); margin-left:auto;}
+/* Delete and Accept stay together at the right, wrapping as one. */
+.rv-tools .rv-end{display:flex; gap:6px; margin-left:auto;}
+.rv-tools button.rv-del{color:var(--negative);}
+.rv-tools button.rv-next-todo{border-color:var(--amber); color:var(--amber); font-weight:700;}
+/* With a suggestion to take, it's the thing to press. */
+.rv-tools button.rv-next-todo.sug{background:var(--amber); color:var(--ink);}
+.rv-tools button:disabled{color:var(--muted); cursor:default; opacity:.5;}
 .review-note{margin:0 0 10px; font-size:12px; color:var(--amber);}
 .review-note:empty{display:none;}
 
@@ -498,6 +539,59 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 .ptable td{text-align:right; padding:5px 6px; border-bottom:1px solid var(--line);}
 .ptable th:first-child, .ptable td:first-child{text-align:left;}
 .gh-note{font-weight:500; letter-spacing:.04em; text-transform:none; color:var(--muted); font-size:11px; margin-left:6px;}
+
+/* Report: its three parts, and the stats card's pop-out */
+.report-part{
+  font-family:'Barlow Condensed'; font-size:15px; font-weight:700; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--muted); margin:18px 2px 8px;
+}
+.report-part:first-child{margin-top:4px;}
+.card h3 .pop-out{
+  float:right; background:none; border:1px solid var(--line); color:var(--muted); border-radius:5px;
+  font-family:'Barlow'; font-size:12px; font-weight:600; padding:2px 8px; cursor:pointer; text-transform:none; letter-spacing:0;
+}
+.card h3 .pop-out:hover{border-color:var(--amber); color:var(--text);}
+
+/* The Stats window (StatsWindow.tsx): H1 | H2 | Match */
+.stats-window{padding:12px 16px 24px; overflow-y:auto; min-height:100vh; box-sizing:border-box; background:var(--ink); color:var(--text);}
+.sw-head{display:flex; align-items:center; justify-content:center; gap:16px; font-family:'Barlow Condensed'; font-weight:700; margin-bottom:8px;}
+/* The names either side of the score, close to it, each with its tries under it. */
+.sw-side{display:flex; flex-direction:column; align-items:flex-end; min-width:0; flex:0 1 auto;}
+.sw-side.opp{align-items:flex-start;}
+.sw-team{font-size:28px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.sw-tries{font-size:15px; font-weight:500; letter-spacing:.06em; color:var(--muted);}
+.sw-score{font-size:42px; color:var(--amber); white-space:nowrap;}
+/* At most three groups of Match | H1 | H2, each at least 420px wide. */
+.sw-sections{columns:420px 3; column-gap:32px;}
+.sw-table{width:100%; border-collapse:collapse; font-size:16px; table-layout:fixed; break-inside:avoid; margin-bottom:18px;}
+.sw-table thead th{
+  font-family:'Barlow Condensed'; font-size:16px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted);
+  text-align:right; padding:6px 0 6px 10px; border-bottom:1px solid var(--line);
+}
+.sw-table thead th:first-child{width:34%; padding-left:0; font-weight:700; letter-spacing:.12em; color:var(--amber); text-align:left; line-height:1.2;}
+.sw-table tbody th{
+  font-weight:500; text-align:left; color:var(--muted); padding:7px 8px 7px 0; border-bottom:1px solid var(--line);
+  line-height:1.2;
+}
+.sw-table td{text-align:right; padding:7px 0 7px 10px; border-bottom:1px solid var(--line); cursor:default;}
+.sw-val{font-family:'Barlow Condensed'; font-size:23px; font-weight:700;}
+.sw-table td.small .sw-val{font-size:15px; font-weight:500; font-family:'Barlow';}
+.sw-table tr.sw-has-bars > *{border-bottom:none;}
+.sw-bars td{padding:0 0 8px; text-align:left;}
+.sw-bar-line{display:flex; align-items:center; gap:8px; margin-top:4px;}
+.sw-bar-line .sw-bar{flex:1; margin-top:0; height:26px;}
+.sw-bar-line .sw-bar > span{font-size:17px; line-height:26px;}
+.sw-bar-half{flex:none; width:44px; font-family:'Barlow Condensed'; font-size:14px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);}
+.sw-bar-none{color:var(--muted);}
+.sw-bar{display:flex; height:22px; margin-top:5px; border-radius:4px; overflow:hidden; background:var(--line);}
+.sw-bar > span{
+  flex-basis:0; min-width:0; overflow:hidden; text-align:center; white-space:nowrap;
+  font-family:'Barlow Condensed'; font-size:15px; font-weight:700; line-height:22px; color:#fff;
+}
+.sw-bar .sw-us{background:#2F80ED;}
+.sw-bar .sw-us-light{background:#8DB8F2; color:var(--ink);}
+.sw-bar .sw-opp-light{background:#F2A596; color:var(--ink);}
+.sw-bar .sw-opp{background:var(--negative);}
 
 /* Log */
 .log{max-height:260px; overflow-y:auto;}
@@ -616,6 +710,28 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
 }
 .matches button.ghost, .matches .ghost-btn{background:transparent; border:1px solid var(--amber); color:var(--amber);}
 .match-list{list-style:none; margin:0; padding:0;}
+
+/* The match card (optional, ui/MatchCard.tsx) */
+.match-card{margin-top:12px;}
+.match-card .gh{font-family:'Barlow Condensed'; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:8px 0 4px;}
+.match-card .mc-btn{
+  background:transparent; border:1px solid var(--amber); color:var(--amber); font-family:'Barlow'; font-weight:700;
+  font-size:12.5px; padding:7px 14px; border-radius:6px; cursor:pointer;
+}
+.mc-result{font-size:14px; color:var(--text); margin-bottom:6px;}
+.mc-sub{display:block; font-size:12px; color:var(--muted);}
+.mc-scoring .mc-sub{display:inline;}
+.mc-check{font-size:12.5px; color:var(--amber); margin-bottom:6px;}
+.mc-scoring{margin:0 0 8px; padding-left:18px; font-size:12.5px; color:var(--text);}
+.mc-sheets{margin-bottom:8px; font-size:12.5px; color:var(--text);}
+.mc-sheets summary{cursor:pointer; color:var(--muted);}
+.mc-sheets[open]{display:grid; grid-template-columns:1fr 1fr; gap:0 12px;}
+.mc-sheets summary{grid-column:1 / -1;}
+.mc-sheet ol{list-style:none; margin:0; padding:0;}
+.mc-sheet b{display:inline-block; min-width:20px; color:var(--muted);}
+.mc-fr{font-size:10.5px; color:var(--muted);}
+.mc-msg{display:block; font-size:12px; color:var(--muted); margin-top:6px;}
+
 .match-list li + li{border-top:1px solid var(--line);}
 .matches .match-list button{
   display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; width:100%; text-align:left;

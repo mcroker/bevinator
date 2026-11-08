@@ -3,9 +3,9 @@ import { flash } from './flash';
 import { KICK_OUTCOMES } from './constants';
 import type { Half } from './types';
 import { computeStats } from './stats';
-import { trackStats } from './track';
 import { playerStats, playerTag } from './players';
-import { fmtClock } from './clock';
+import { fmtClock, fmtDate } from './clock';
+import { ZONES } from './track';
 import { eventLabel, optionName } from './catalogue';
 
 function buildExportText(): string {
@@ -13,8 +13,9 @@ function buildExportText(): string {
   const opp = oppName() || 'Opposition';
   const events = state.events;
   let out = 'MATCH TAGGING SUMMARY\n';
-  out += team+' vs '+opp+'\n';
+  out += team+' vs '+opp+(state.date ? ' · '+fmtDate(state.date) : '')+'\n';
   out += '================================\n\n';
+  if(state.summary.trim()) out += 'SUMMARY\n'+state.summary.trim()+'\n\n';
 
   ['1','2','all'].forEach(h=>{
     const halfKey = (h==='all' ? 'all' : parseInt(h)) as Half;
@@ -63,12 +64,16 @@ function buildExportText(): string {
     });
     out += '  Scrums won/lost: '+s.scrumWon+'/'+s.scrumLost+' (won against head: '+s.scrumAgainstHead+')\n\n';
 
-    const f = trackStats(halfKey);
+    const f = s.flow;
     if(f.tracked){
       out += 'MATCH FLOW (tracked)\n';
       if(f.total) out += '  Ball in play: '+fmtClock(f.live)+' ('+f.livePct+'% of '+fmtClock(f.total)+')\n';
       if(f.possPct !== null) out += '  Possession: '+f.possPct+'%\n';
       if(f.territoryPct !== null) out += '  Territory (time in their half): '+f.territoryPct+'%\n';
+      ZONES.forEach(z => {
+        const n = f.zones[z.key];
+        if(n.pct !== null) out += '    '+z.name+': '+n.pct+'%'+(n.usPct !== null ? ' (our ball '+n.usPct+'%)' : '')+'\n';
+      });
       out += '  22m entries from position: '+f.entries+' ours, '+f.oppEntries+' theirs\n\n';
     }
 
@@ -87,11 +92,11 @@ function buildExportText(): string {
     out += 'KICKING (from hand)\n';
     out += '  KPAO % (Kick with Positive Attacking Outcome): '+(s.kickAdvantage!==null? s.kickAdvantage+'% ('+s.kicksWithAdvantage+' of '+s.kicksTotal+' kicks)':'n/a')+'\n';
     out += '  Kicks from hand: '+s.kicksTotal+'\n';
-    out += '  No advantage: '+(s.kicksTotal - s.kicksWithAdvantage)+(s.kicksTotal?' ('+Math.round(((s.kicksTotal-s.kicksWithAdvantage)/s.kicksTotal)*100)+'% of kicks from hand)':'')+'\n';
+    out += '  No advantage: '+s.kicksNoAdvantage+(s.kicksTotal?' ('+s.kicksNoAdvantagePct+'% of kicks from hand)':'')+'\n';
     out += '  Outcomes\n';
     KICK_OUTCOMES.forEach(o => {
       const c = s.kickOutcomes[o.key] || 0;
-      out += '    '+o.name+': '+c+(s.kicksTotal?' ('+Math.round((c/s.kicksTotal)*100)+'%)':'')+'\n';
+      out += '    '+o.name+': '+c+(s.kicksTotal?' ('+s.kickOutcomePct[o.key]+'%)':'')+'\n';
     });
     out += '\n';
   });

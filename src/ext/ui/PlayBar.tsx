@@ -1,20 +1,26 @@
-/* The video control, on every pass: −5 s, play / pause, +5 s, sound,
-   speed, and the pass's previous / next thing (as ⇧← ⇧→). With `filters`,
-   what the pass plays too: all, game time, live time or its queue, each
-   with its length. In a detached window the buttons are commands to the
-   Veo tab. */
+/* The match bar, under the pass stepper on every pass (`NowBar`): where
+   the video is in the match (its time, its half, and from Trace where
+   the ball is and whose), over the video control.
+
+   The video control, one line: back to the video's start
+   or a half's, the pass's previous / next thing (as ⇧← ⇧→), on a discrete
+   pass Next to do, −5 s, play / pause, +5 s, on to a half's start or how
+   far this pass has got, sound and speed (a button that cycles). In a detached
+   window the buttons are commands to the Veo tab. What the pass plays
+   (all, game time, live time or its queue, each with its length) is
+   under Playback in the View ▾ pop-over (`PlaybackOptions`). */
 
 import { createContext, useContext } from 'react';
-import { createRoot } from 'react-dom/client';
-import { state } from '../../state';
+import { state, type View } from '../../state';
 import { command } from '../../session/link';
-import { getVideo, videoNow } from '../../session/video';
-import { fmtClock } from '../../clock';
+import { getVideo, halvesKnown, videoNow } from '../../session/video';
+import { clockLabel } from '../../clock';
 import { useStore, useVideo } from '../../ui/hooks';
 import { keyFor } from '../../keys';
-import { JUMPS, PASSES, jumpItem } from '../passes';
-import { PLAY_FILTERS, filterSpans, playFilter, setPlayFilter, spanLength } from '../play';
-import { PANEL_CSS } from './Panel';
+import { PASS_DEFS, halfNow, itemNav, jumpItem, jumpOf, nextToDo, passName, pickHalf } from '../passes';
+import { PLAY_FILTERS, filterSpans, passProgress, playFilter, setPlayFilter, spanLength } from '../play';
+import { contextAt, gameSpans, zoneName } from '../../track';
+import { mountWindow } from './Panel';
 
 const RATES = [1, 1.5, 2, 3];
 
@@ -23,8 +29,23 @@ const Pause = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.
 const Sound = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3.5v11L5 10H2z"/><path d="M11 5.2a4 4 0 0 1 0 5.6M12.8 3.4a6.5 6.5 0 0 1 0 9.2" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg>;
 const Muted = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3.5v11L5 10H2z"/><path d="M11 5.5l4 5M15 5.5l-4 5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg>;
 
-function PlayFilters(){
-  const view = state.view;
+const ToStart = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h2v11h-2zM14 2.5v11L5.5 8z"/></svg>;
+const ToEnd = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.5 2.5h2v11h-2zM2 2.5v11L10.5 8z"/></svg>;
+
+/* The bookends' stops. Back: the video's start and each half's (from just
+   before its kick-off, `gameSpans`). On: each half's start and how far this
+   person has played this pass (`passProgress`). A press goes to the nearest
+   more than a second away, so presses step through them. */
+function bookend(view: View, dir: 1 | -1){
+  const dur = getVideo()?.duration ?? 0, t = videoNow();
+  const starts = (gameSpans(dur) ?? []).map(s => s.start);
+  const high = passProgress(view, dur)?.mine?.t;
+  const to = dir < 0 ? [0, ...starts].filter(x => x < t - 1).sort((a, b) => b - a)[0]
+    : [...starts, ...(high != null ? [high] : [])].filter(x => x > t + 1).sort((a, b) => a - b)[0];
+  if(to !== undefined) command('seek', to);
+}
+
+function PlayFilters({view = state.view}: {view?: View}){
   const dur = getVideo()?.duration ?? 0;
   const on = playFilter(view);
   return <div className="lt-playfilter"><span>Play</span>{PLAY_FILTERS.map(([f, name, tip]) => {
@@ -36,56 +57,102 @@ function PlayFilters(){
   })}</div>;
 }
 
-/* In the panel, ⧉ moves the control to a window of its own (the panel
+/** What a pass plays, for the View ▾ pop-over's Playback. */
+export function PlaybackOptions({view = state.view}: {view?: View}){
+  useStore();
+  useVideo();
+  return <PlayFilters view={view}/>;
+}
+
+/* In the panel, ⧉ moves the bar to a window of its own (the panel
    provides how); while one is open the panel shows a line in its place. */
 const DetachContext = createContext<(() => void) | null>(null);
 export const ControlDetach = DetachContext.Provider;
 
-export function PlayBar({filters = false}: {filters?: boolean}){
+/* The half: the video's once Veo has marked both halves; until then
+   picked by hand, except on a pass that shows the whole match (Details,
+   Report), where H1 / H2 is what's shown, not where the video is. */
+function Half(){
+  const known = halvesKnown(getVideo()?.halfStarts ?? []);
+  if(known) return <span className="lt-nb-half" title="From Veo's Half start markers">H{halfNow()}</span>;
+  if(PASS_DEFS[state.view].wholeMatch) return null;
+  const h = state.currentHalf;
+  return <span className="lt-nb-pick" title="No Half start markers in Veo: pick the half by hand">
+    {([1, 2] as const).map(n => <button key={n} className={h === n ? 'active' : ''} onClick={() => pickHalf(n)}>H{n}</button>)}
+  </span>;
+}
+
+/* What holds at the video's time, from Trace: the ball dead or the clock
+   off, else where it is and whose. */
+function Ball(){
+  const c = contextAt(videoNow(), halfNow());
+  const [cls, text] = c.ball === 'dead' ? ['dead', 'Ball dead']
+    : c.clock === 'off' ? ['dead', 'Clock off']
+    : [c.poss === 'us' ? 'us' : c.poss === 'opp' ? 'opp' : '',
+      [c.zone && zoneName(c.zone), c.poss === 'us' ? 'our ball' : c.poss === 'opp' ? 'their ball' : c.loose ? 'nobody\'s ball' : 'ball not known'].filter(Boolean).join(' · ')];
+  return <span className={'lt-nb-ball '+cls} title="From Trace's clicks: blue our ball, red theirs">{text.charAt(0).toUpperCase()+text.slice(1)}</span>;
+}
+
+/** Time, half and possession over the video control: one bar on every pass. */
+export function NowBar(){
   useStore();
   useVideo();
   const detach = useContext(DetachContext);
+  if(detach && state.controlOut) return <p className="lt-vc-out">Match bar and video control: in their own window</p>;
+  const known = halvesKnown(getVideo()?.halfStarts ?? []);
+  return <div className={'card lt-nowbar'+(detach ? ' detachable' : '')}>
+    {detach && <button className="lt-vc-detach" onClick={detach} title="Open the match bar and video control in a window of its own, following the pass on show">⧉</button>}
+    <div className="lt-nb-line">
+      <span className="lt-nb-time" title={known ? 'Match time in the half' : 'Video time: no Half start markers in Veo yet'}>{clockLabel()}</span>
+      <Half/>
+      <Ball/>
+    </div>
+    <PlayBar/>
+  </div>;
+}
+
+/** The video's buttons, in the match bar and the timeline window. */
+export function PlayBar(){
+  useStore();
+  useVideo();
   const v = getVideo();
   const playing = !!v && !v.paused;
-  const jump = JUMPS[state.view];
-  if(detach && state.controlOut) return <p className="lt-vc-out">Video control: in its own window</p>;
-  return <div className={'lt-vc'+(detach ? ' detachable' : '')}>
-    {detach && <button className="lt-vc-detach" onClick={detach} title="Open the video control in a window of its own, following the pass on show">⧉</button>}
+  const jump = jumpOf(state.view);
+  const todo = PASS_DEFS[state.view].kind === 'discrete' ? itemNav(state.view).left : null;
+  const rate = v?.rate ?? 1;
+  const jumpTip = jump ? jump[0]+' ('+keyFor('prevItem')+' '+keyFor('nextItem')+')' : '';
+  return <div className="lt-vc">
     <div className="lt-play">
-      {jump && <button className="lt-jump" onClick={() => jumpItem(state.view, -1)} title={jump[0]+' ('+keyFor('prevItem')+' '+keyFor('nextItem')+')'} aria-label="Previous">‹</button>}
-      <button onClick={() => command('skip', -5)} title={'Back 5 s ('+keyFor('back5')+')'}>−5 s</button>
-      <button className="lt-pp" onClick={() => command('togglePlay')} aria-label={playing ? 'Pause' : 'Play'}
+      <button data-usage="toStart" className="lt-end" onClick={() => bookend(state.view, -1)} title="Back to the start of the video, or of a half" aria-label="Back to a start"><ToStart/></button>
+      {jump && <button data-usage="prevItem" className="lt-jump" onClick={() => jumpItem(state.view, -1)} title={jumpTip} aria-label="Previous">‹</button>}
+      {jump && <button data-usage="nextItem" className="lt-jump" onClick={() => jumpItem(state.view, 1)} title={jumpTip} aria-label="Next">›</button>}
+      {todo !== null && <button data-usage="nextTodo" className="lt-jump lt-todo" disabled={!todo} onClick={() => nextToDo(state.view)}
+        title={todo ? 'Next to do ('+todo+' left), round from the start if need be' : 'Nothing else to do'} aria-label="Next to do">››</button>}
+      <button data-usage="back5" onClick={() => command('skip', -5)} title={'Back 5 s ('+keyFor('back5')+')'}>−5</button>
+      <button data-usage="playPause" className="lt-pp" onClick={() => command('togglePlay')} aria-label={playing ? 'Pause' : 'Play'}
         title={(playing ? 'Pause' : 'Play')+' ('+keyFor('playPause')+')'}>{playing ? <Pause/> : <Play/>}</button>
-      <button onClick={() => command('skip', 5)} title={'On 5 s ('+keyFor('on5')+')'}>+5 s</button>
-      {jump && <button className="lt-jump" onClick={() => jumpItem(state.view, 1)} title={jump[0]+' ('+keyFor('prevItem')+' '+keyFor('nextItem')+')'} aria-label="Next">›</button>}
-      <button className={'lt-mute'+(v?.muted ? ' active' : '')} onClick={() => command('toggleMute')} aria-label={v?.muted ? 'Unmute' : 'Mute'}
+      <button data-usage="on5" onClick={() => command('skip', 5)} title={'On 5 s ('+keyFor('on5')+')'}>+5</button>
+      <button data-usage="toEnd" className="lt-end" onClick={() => bookend(state.view, 1)} title="On to a half's start, or as far as you've played this pass" aria-label="On to a start or how far you've got"><ToEnd/></button>
+      <button data-usage="mute" className={'lt-mute'+(v?.muted ? ' active' : '')} onClick={() => command('toggleMute')} aria-label={v?.muted ? 'Unmute' : 'Mute'}
         title={v?.muted ? 'Unmute' : 'Mute'}>{v?.muted ? <Muted/> : <Sound/>}</button>
-      <span className="lt-rates">{RATES.map(r => <button key={r} className={v?.rate === r ? 'active' : ''} onClick={() => command('rate', r)}>{r}×</button>)}</span>
+      <button data-usage="rate" className={'lt-rate'+(rate !== 1 ? ' active' : '')} onClick={() => command('rate', RATES[(RATES.indexOf(rate) + 1) % RATES.length])}
+        title={'Speed: '+RATES.map(r => r+'×').join(' · ')+' (click for the next)'}>{rate}×</button>
     </div>
-    {filters && <PlayFilters/>}
   </div>;
 }
 
 function ControlWindow(){
   useStore();
   useVideo();
-  const pass = PASSES.find(([k]) => k === state.view)?.[2] ?? '';
+  const pass = passName(state.view);
   document.title = 'Live Tag video · '+pass;
   return <div className="lt-body lt-vc-window">
-    <div className="lt-keys-head"><span>Video · {pass}</span><span className="lt-vc-time">{fmtClock(videoNow())}</span></div>
-    <PlayBar filters/>
+    <div className="lt-keys-head"><span>Match · {pass}</span></div>
+    <NowBar/>
   </div>;
 }
 
 /** The control in a window of its own (panel.html?kind=control). */
 export function mountControl(host: HTMLElement){
-  host.style.setProperty('--livetag-w', '100vw');
-  const root = host.attachShadow({mode: 'open'});
-  const style = document.createElement('style');
-  style.textContent = PANEL_CSS;
-  root.appendChild(style);
-  const box = document.createElement('div');
-  box.style.display = 'contents';
-  root.appendChild(box);
-  createRoot(box).render(<ControlWindow/>);
+  mountWindow(host, <ControlWindow/>);
 }
