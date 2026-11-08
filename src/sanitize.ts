@@ -175,7 +175,20 @@ export function cleanCamera(v: unknown): CameraSetup {
   const c = v.cal;
   if(isObj(c)){
     const halfX = num(c.halfX, -1e4, 1e4), halfZ = num(c.halfZ, -1e4, 1e4), angle = num(c.angle, -1, 1), perMetre = num(c.perMetre, 0, 1e4);
-    if(halfX !== null && halfZ !== null && angle !== null && perMetre) out.cal = {halfX, halfZ, angle, perMetre};
+    if(halfX !== null && halfZ !== null && angle !== null && perMetre){
+      out.cal = {halfX, halfZ, angle, perMetre};
+      const near = num(c.near, -1e4, 0);
+      if(near !== null) out.cal.near = near;
+    }
+  }
+  if(isObj(v.pts)){
+    const pts: NonNullable<CameraSetup['pts']> = {};
+    for(const k of ['halfNear', 'halfFar', 'left22', 'right22', 'touch'] as const){
+      const g = v.pts[k];
+      const x = isObj(g) ? num(g.x, -1e4, 1e4) : null, z = isObj(g) ? num(g.z, -1e4, 1e4) : null;
+      if(x !== null && z !== null) pts[k] = {x, z};
+    }
+    if(Object.keys(pts).length) out.pts = pts;
   }
   if(v.attack === 'left' || v.attack === 'right') out.attack = v.attack;
   return out;

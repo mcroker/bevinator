@@ -93,8 +93,10 @@ export function SetupCard(){
       <Check ok={halves} title="Halves" text={halves ? 'From Veo\'s Half start markers' : 'No Half start markers in Veo: pick H1 / H2 while tagging'}/>
       <Check ok={!!state.date} title="Date" text={state.date ? fmtDate(state.date) : 'Not set'}>
         <input type="date" className="lt-date" value={state.date} onChange={e => setDate(e.target.value)} title="The match's date. Taken from Veo's recording; change it if the recording was another day."/></Check>
-      <Check ok={!!cam?.calibrated} title="Pitch calibration" text={cam?.calibrated ? 'Done' : cam ? 'Click halfway, then a 22, on the video' : noCam ? 'Not available: Veo gives no camera data for this recording' : 'Waiting for Veo\'s camera data…'}>
-        <button disabled={!cam} onClick={() => command('calibrate')}>Calibrate</button></Check>
+      <li className="lt-chk-video"><button className={'lt-setup-video'+(cam?.calibrating ? ' active' : cam && (!cam.calibrated || !cam.attack) ? ' needed' : '')} disabled={!cam} onClick={() => command('calibrate')}>
+        {cam?.calibrating ? 'Close video setup' : 'Setup video'}</button>
+        <Info tip="Steps through the video: shows a view of halfway (near and far side), each 22 and the near touchline for you to click on, then asks which way we attack. Each click is a marker you can drag, or clear, later; open it again any time."/></li>
+      <Check ok={!!cam?.calibrated} title="Pitch calibration" text={cam?.calibrated ? 'Done'+(cam.points ? ' · '+cam.points+' of 5 points' : '') : cam ? 'Setup video: halfway, a 22, the touchline' : noCam ? 'Not available: Veo gives no camera data for this recording' : 'Waiting for Veo\'s camera data…'}/>
       <Check ok={!!cam?.attack} title="H1 attack direction" text={cam?.attack ? 'Towards the camera\'s '+cam.attack : cam ? 'Not set' : 'Needs Veo\'s camera data'}>
         <button disabled={!cam} onClick={() => command('toggleAttack')}>Swap</button></Check>
       <li className="lt-chk-mode"><span className="ck">·</span><span className="ct">Workflow</span>

@@ -292,6 +292,9 @@
   font-family: 'Barlow'; font-size: 13px; padding: 4px 6px; border-radius: 6px;
 }
 .lt-chk-mode .mode-toggle{ margin-left: auto; }
+.lt-check li > button.lt-setup-video{ flex: 1; font-size: 14px; padding: 8px 12px; }
+.lt-check li > button.lt-setup-video.needed{ border-color: var(--amber); color: var(--amber); }
+.lt-check li > button.lt-setup-video.active{ background: var(--amber); border-color: var(--amber); color: var(--ink); }
 .lt-check input[type="number"]{
   width: 52px; background: var(--ink); border: 1px solid var(--line); color: var(--text);
   font-family: 'Barlow'; font-size: 13px; padding: 5px 6px; border-radius: 6px;

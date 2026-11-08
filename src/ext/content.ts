@@ -381,7 +381,7 @@ async function mount(slug: string){
     if(current !== entry) return;
     if(!data){ noCam = true; sendVideo(); return; }
     // The half of the frame being clicked, else the half being tagged.
-    videoPlace = createVideoPlace(data, slug, halfNow, () => sendVideo());
+    videoPlace = createVideoPlace(data, slug, halfNow, () => sendVideo(), () => halfStarts()[0] ?? null);
     const vp = videoPlace;
     setCameraLook(t => vp.lookAt(t));
     setVideoClicks();
