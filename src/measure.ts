@@ -77,6 +77,16 @@ export function measureClick(p: {x: number; y: number}): string {
   return isClickStep(pendingStep(e)) ? '' : 'Placed';
 }
 
+/** A place dragged on the video (its pin, ext/video-place.ts): moved there. */
+export function movePlace(id: string, which: 'pos' | 'end', p: {x: number; y: number}){
+  const e = state.events.find(x => x.id === id);
+  if(!e || !e[which]) return;
+  const pt = {x: Math.round(p.x), y: Math.round(p.y)};
+  e[which] = pt;
+  patchEvent(e.id, {[which]: pt});
+  changed();
+}
+
 /** Place it again: its places cleared, so the prompt asks afresh. */
 export function replace(id: string){
   const e = state.events.find(x => x.id === id);
