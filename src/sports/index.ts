@@ -1,0 +1,10 @@
+/* The sport being analysed. Everything that differs between sports is read
+   through sport(); for now there is only rugby (the match's own sport
+   comes with Phase 2 of the plan: state.sport). */
+
+import { rugby } from './rugby';
+
+export type { Sport } from './types';
+export type { RugbyType } from './rugby/catalogue';
+
+export const sport = () => rugby;
