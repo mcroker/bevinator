@@ -22,7 +22,7 @@ import { mountPanel, mountStatsWindow } from '../ext/ui/Panel';
 import { mountTimeline } from '../ext/ui/Timeline';
 import { mountKeys } from '../ext/ui/Keys';
 import { mountControl } from '../ext/ui/PlayBar';
-import { passKey, watchWhistles } from '../ext/passes';
+import { openingPass, passKey, watchWhistles } from '../ext/passes';
 import { fixTagMode } from '../tagging';
 import { createPlayFollower } from '../ext/play';
 import { startPad } from '../ext/pad';
@@ -120,7 +120,9 @@ startApp({timeSource: follower ? remoteTime : fakeTime, storage: {load: async ()
       .map(m => state.veoTimes[m.id] == null ? m : {...m, t: state.veoTimes[m.id], veoT: m.t}));
     send();
   };
-  if(!follower){ applyVeo(); changed(); }
+  // The pass to open on, as the Veo tab picks it; with no names to keep
+  // and no camera, the harness counts Setup as done.
+  if(!follower){ applyVeo(); openingPass(true); changed(); }
   // As the Veo tab does: the host keeps the suggestions and app-made events
   // (goal kicks) in line with every change.
   subscribe(() => { if(follower) return; applyVeo(); if(suggestFromTrack()) changed(); });

@@ -52,6 +52,28 @@ export function setView(next: View){
   changed();
 }
 
+/** Where a recording opens, once what it reads has loaded: Setup while
+    Setup isn't done; else Confirm, on its first marker still to confirm
+    (the halves first, as Next to do), while anything is left to confirm;
+    else Tag. The first marker's clip is cued, not played. */
+export function openingPass(setupDone: boolean){
+  if(!setupDone) return setView('setup');
+  const d = discreteOf('confirm');
+  if(d && passesShown().includes('confirm')){
+    const first = firstOnes(d, d.items().filter(d.todo))[0];
+    if(first || halvesMissing()){
+      setView('confirm');
+      if(first){
+        openItem('confirm', first, false);
+        const c = itemClip('confirm', first);
+        if(c) seekVideo(shifted(first.id, c).start);
+      }
+      return;
+    }
+  }
+  setView('tag');
+}
+
 /** The passes on show in this workflow, in order. */
 export const passesShown = (): View[] => PASS_ORDER.filter(v => state.workflow === 'full' || !PASS_DEFS[v].full);
 

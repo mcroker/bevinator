@@ -34,7 +34,7 @@ import { mountPanel } from './ui/Panel';
 import { startPad } from './pad';
 import type { FromPad, PadLink } from '../padLink';
 import {
-  PASS_DEFS, halfNow, passKey, videoOverlay, videoPins, watchWhistles,
+  PASS_DEFS, halfNow, openingPass, passKey, videoOverlay, videoPins, watchWhistles,
 } from './passes';
 
 /* ---- the club: Google sign-in, and every recording saved ----
@@ -304,7 +304,8 @@ async function mount(slug: string){
   });
   if(current !== entry) return; // navigated away while it was loading
   fixTagMode('detailed');
-  // An autosave may have been left on another pass; open on Tag.
+  // Until what decides the opening pass has loaded (below): Setup on a
+  // first visit, else Tag (an autosave may have been left on another pass).
   state.view = firstVisit ? 'setup' : 'tag';
   state.controlOut = controlWindows > 0; // startApp reset it
 
@@ -542,6 +543,21 @@ async function mount(slug: string){
   };
   readVeo();
   const veoTimer = setInterval(readVeo, 2000);
+
+  /* The pass to open on (passes.ts openingPass), once the club's copy,
+     Veo's markers and its camera data are in (or have had long enough):
+     Setup while it isn't done, else Confirm's first marker to confirm,
+     else Tag. Not if a pass was picked meanwhile. */
+  const provisional = state.view, openedAt = Date.now();
+  const openTimer = setInterval(() => {
+    if(current !== entry){ clearInterval(openTimer); return; }
+    const late = Date.now() - openedAt > 90_000;
+    if(!late && !(veoSettled && matchLoaded() && (videoPlace || noCam))) return;
+    clearInterval(openTimer);
+    if(state.view !== provisional) return;
+    const cam = videoPlace?.status();
+    openingPass(!!(state.team && state.opp && state.date && (!cam || (cam.calibrated && cam.attack))));
+  }, 500);
   const timelineRows = createTimelineRows(s => veoTime.seek(s));
 
   /* Pass keys, wherever the focus is on this page: caught before Veo's
@@ -572,6 +588,7 @@ async function mount(slug: string){
     clearInterval(veoTimer);
     clearInterval(videoTimer);
     clearTimeout(settleTimer);
+    clearInterval(openTimer);
     setExternalMarks([]);
     for(const type of ['keydown', 'keyup', 'keypress'] as const) document.removeEventListener(type, onKey, true);
     document.removeEventListener('timeupdate', onTimeEvt, true);
