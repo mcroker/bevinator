@@ -9,7 +9,7 @@ import { state } from '../state';
 import type { TagEvent } from '../types';
 import { useEnv, useStore, useVideo } from './hooks';
 import { Msg } from './common';
-import { ClipRow, ItemBox, PassCard } from './PassCard';
+import { ClipRow, DecideRow, ItemBox, ItemLine, PassCard } from './PassCard';
 import { type LogRow } from './LogList';
 import { FilterBox, ListFilter, MatchList, PlainItem, type Source } from './MatchList';
 import { sourceById } from '../listFilter';
@@ -27,34 +27,27 @@ import { videoNow } from '../session/video';
 import { suggestionWhy } from '../engines';
 import { EventFields } from './EventFields';
 
-function Editor({e}: {e: TagEvent}){
+/** Change an event's type, for a mis-tap: another from the same tab (a
+    follow-up flag can become anything). Every box has it. */
+export function TypeSelect({e}: {e: TagEvent}){
   const d = def(e.type);
-  // For a mis-tap: another type from the same tab. A follow-up flag can become anything.
   const same = d.section === 'other' ? EVENT_TYPES : EVENT_TYPES.filter(t => CATALOGUE[t].section === d.section);
-  return <div className="rv-edit">
-    {/* The shared card (EventFields): its put-in and first details, the
-        outcome reading against them, the rest, and where it was (clicked
-        on the video while it's open). */}
-    <EventFields {...detailsSpec(e)} numbered/>
-    <div className="rv-row rv-tools">
-      <select title="Change the type" value={e.type} onChange={ev => changeType(ev.target.value)}>
-        {same.map(t => <option key={t} value={t}>{CATALOGUE[t].name}</option>)}
-      </select>
-      <span className="rv-end">
-        <button data-usage="reject" className="rv-del" onClick={reviewDelete}>Delete</button>
-        <AcceptNext e={e}/>
-      </span>
-    </div>
-  </div>;
+  return <select title="Change the type" value={e.type} onChange={ev => changeType(ev.target.value, e)}>
+    {same.map(t => <option key={t} value={t}>{CATALOGUE[t].name}</option>)}
+  </select>;
+}
+
+/** Where the ball was and whose, from Trace, for an event's line. */
+export function eventWhere(e: TagEvent){
+  const ctx = eventContext(e);
+  return ctx?.zone ? zoneName(ctx.zone)+(ctx.poss === 'opp' ? ' · theirs' : ctx.poss === 'us' ? ' · ours' : '') : '';
 }
 
 /* Accept, and on to the next event still to review; just Accept when none is left. */
-function AcceptNext({e}: {e: TagEvent}){
+function acceptTip(e: TagEvent){
   const next = hasNextToReview();
-  const tip = e.auto ? 'Take the suggestion ('+suggestionWhy(e)+')'+(next ? ', then go on to the next event still to review' : '')
+  return e.auto ? 'Take the suggestion ('+suggestionWhy(e)+')'+(next ? ', then go on to the next event still to review' : '')
     : next ? 'Go on to the next event still to review' : 'Nothing left to review';
-  return <button data-usage="accept" className={'rv-next-todo'+(e.auto ? ' sug' : '')} onClick={reviewAcceptNext} disabled={!canAcceptNext()}
-    title={tip+' · '+keyFor('accept')}>Accept</button>;
 }
 
 const when = (half: number, time: string) => (state.currentHalf === 'all' ? 'H'+half+' ' : '')+time;
@@ -73,20 +66,20 @@ function Current(){
   </ItemBox>;
 }
 
-/** Details' open event, in its box (here, and the extension's discrete
-    card): what it is, its clip, and everything about it. */
-export function DetailsItem({e}: {e: TagEvent}){
-  const ctx = eventContext(e);
-  const where = ctx?.zone ? zoneName(ctx.zone)+(ctx.poss === 'opp' ? ' · theirs' : ctx.poss === 'us' ? ' · ours' : '') : '';
+/** The web's Review: its open event, in the same pieces as the
+    extension's box (ext/ui/Cards.tsx ItemCard): its line, clip, fields
+    and foot. */
+function DetailsItem({e}: {e: TagEvent}){
   return <>
-    <div className="rv-line">
-      <span className="rv-t">{when(e.half, e.time)}</span>
-      <span className="rv-l">{eventLabel(e)}</span>
-      {where && <span className="rv-ctx">{where}</span>}
-      {toDetail(e) && <span className="rv-badge">{needsInfo(e) ? 'Review' : 'Place'}</span>}
-    </div>
+    <ItemLine t={when(e.half, e.time)} label={eventLabel(e)} ctx={eventWhere(e)} todo
+      badge={toDetail(e) ? (needsInfo(e) ? 'Review' : 'Place') : undefined}/>
     {canSeek() && reviewClipOf(e) && <ClipRow id={e.id} base={reviewClipOf(e)!} play={reviewPlayClip}/>}
-    <Editor e={e}/>
+    <div className="rv-edit">
+      <EventFields {...detailsSpec(e)} numbered/>
+      <DecideRow left={<TypeSelect e={e}/>} buttons={[
+        {label: 'Delete', del: true, run: reviewDelete, title: 'Delete this event', usage: 'reject'},
+        {label: 'Accept', run: reviewAcceptNext, disabled: !canAcceptNext(), sug: !!e.auto, title: acceptTip(e), hint: keyFor('accept'), usage: 'accept'}]}/>
+    </div>
   </>;
 }
 
