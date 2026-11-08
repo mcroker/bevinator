@@ -21,7 +21,7 @@ import { VEO } from './veo';
 import { RUGBY } from './rugby';
 
 export type { EngineId } from './types';
-export { setCameraLook } from './veo';
+export { setCameraLook, cameraCentredAfter } from './veo';
 
 /** Every engine, in the filter's order. */
 export const ENGINES: Engine[] = [VEO, RUGBY];

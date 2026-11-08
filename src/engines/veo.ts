@@ -22,6 +22,25 @@ import { ENGINE_NAMES, type Engine, type Made } from './types';
 let cameraLook: ((t: number) => number | null) | null = null;
 export const setCameraLook = (fn: typeof cameraLook) => { cameraLook = fn; };
 
+/* After a score the players walk back to halfway for the restart kick, and
+   the follow-cam with them: the first moment from `from` (up to `within`
+   s on) that it looks at the middle of the pitch, and holds there for
+   HOLD_FOR s (so a pan sweeping past doesn't count). Null without the
+   camera data (a detached window, the harness), or if it never does. */
+const MIDDLE = 0.08, STEP = 0.5, HOLD_FOR = 2;
+export function cameraCentredAfter(from: number, within = 180): number | null {
+  if(!cameraLook) return null;
+  let since: number | null = null;
+  for(let s = from; s <= from + within; s += STEP){
+    const f = cameraLook(s);
+    if(f != null && isFinite(f) && Math.abs(f - 0.5) < MIDDLE){
+      since ??= s;
+      if(s - since >= HOLD_FOR) return since;
+    } else since = null;
+  }
+  return null;
+}
+
 /* A try is scored at the end the camera has followed play to, and a
    conversion kicked at the posts there, so that end says who scored it:
    ours if it's the end we attack (state.camera.attack, swapped for the
