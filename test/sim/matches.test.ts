@@ -69,6 +69,56 @@ test('a full match', async () => {
   await snapshotOutputs('sim-full-match');
 });
 
+test('Details, Timing and Players', async () => {
+  const v = await simVeo([
+    {label: 'Half start', seconds: 60}, {label: 'Lineout', seconds: 300}, {label: 'Try', seconds: 600},
+    {label: 'Conversion', seconds: 660}, {label: 'Half start', seconds: 2700},
+  ]);
+  // The event of a type tagged at a second of the video.
+  const at = (type: string, t: number) => {
+    const e = state.events.find(x => x.type === type && Math.abs((x.videoTime ?? -99) - t) < 1);
+    if(!e) throw new Error('No '+type+' at '+t+' (events: '+state.events.map(x => x.type+'@'+x.videoTime).join(', ')+')');
+    return e.id;
+  };
+
+  v.view('setup').squad('1 Ann\n9 Bea\n10 Cat\n12 Dee');
+  v.view('track')
+    .at(65).click('ourHalf', 'us').at(70).key('c').at(75).key('k')
+    .at(80).click('oppHalf', 'opp').at(90).key('t').at(95).key('t').at(100).key('m')
+    .at(110).click('oppHalf', 'us').at(120).key('P').at(140).key('k')
+    .at(306).click('opp22', 'us').at(320).key('c').at(330).key('c')
+    .at(2705).click('ourHalf', 'opp').at(2720).key('t').at(2740).key('m');
+  v.view('confirm')
+    .confirm('veo-lo-3000', ['attr:throw:us', 'out:won'])
+    .confirm('veo-score-6000', ['attr:side:us'])
+    .confirm('veo-score-6600', ['attr:side:us', 'out:made']);
+
+  // Details: outcomes by key and by choice, details, places.
+  v.view('review')
+    .open(at('carry', 70)).choose('out:gainline')
+    .open(at('carry', 320)).key('1')
+    .open(at('carry', 330)).choose('out:lineBreak')
+    .open(at('kick', 75)).choose('out:territorialGain').place(350, 700).place(320, 300)
+    .open(at('penalty', 120)).choose('attr:side:opp', 'attr:option:kick').place(200, 500)
+    .open(at('lineout', 303)).place(20, 260)
+    .open(at('goalKick', 663)).place(300, 90).choose('out:made')
+    .open(at('tackle', 90)).choose('attr:dominant:yes').key('Enter');
+
+  // Timing: U at the ball out, ⇧U first when the ruck formed later, N no ruck.
+  v.view('rucks')
+    .open(at('tackle', 90)).at(93.5).key('u')
+    .open(at('tackle', 95)).key('n')
+    .open(at('tackle', 2720)).at(2722).key('U').at(2725.2).key('u');
+
+  // Players: shirt numbers typed, Enter adds each.
+  v.view('players')
+    .open(at('tackle', 90)).key('9').key('Enter').key('1').key('2').key('Enter')
+    .open(at('carry', 70)).key('1').key('0').key('Enter')
+    .open(at('tackle', 100)).key('1').key('Enter');
+
+  await snapshotOutputs('sim-details-timing-players');
+});
+
 test('Veo corrected in Confirm', async () => {
   const v = await simVeo([
     {label: 'Half start', seconds: 75}, {label: 'Lineout', seconds: 300}, {label: 'Scrum', seconds: 420},

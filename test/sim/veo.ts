@@ -21,7 +21,9 @@ import { setHalf } from '../../src/tagging';
 import { halfOf, halvesKnown } from '../../src/session/video';
 import { readMarkers, type VeoMarker } from '../../src/ext/veo';
 import { rehalveEvents, veoHalfStarts, veoTime, veoTrackMarks } from '../../src/ext/veoMarks';
-import { checkWhy, confirmChoose, confirmDecide, passKey, setVeoTime, setView } from '../../src/ext/passes';
+import { checkWhy, confirmChoose, confirmDecide, detailsClick, PASS_DEFS, passKey, setVeoTime, setView } from '../../src/ext/passes';
+import { reviewChoose } from '../../src/review';
+import { setSquadFromText } from '../../src/players';
 import type { Stoppage } from '../../src/catalogue';
 import type { TrackMark, ZoneKey } from '../../src/types';
 import type { View } from '../../src/state';
@@ -104,6 +106,22 @@ export async function simVeo(markers: VeoMarker[], duration = 5400){
     veoTime(id: string, t: number | null){ setVeoTime(mark(id), t); return did(this); },
     /** Check's why for a dead ball. */
     why(id: string, r: Stoppage | 'other'){ checkWhy(mark(id), r); return did(this); },
+    /** A tap on a row of the pass's list: opens it in the box (and plays its clip). */
+    open(id: string){
+      const x = state.events.find(e => e.id === id) ?? [...state.external, ...state.marks].find(m => m.id === id);
+      if(!x) throw new Error('No event or mark '+id);
+      const d = PASS_DEFS[state.view].discrete;
+      if(!d) throw new Error(state.view+' opens nothing');
+      d.open(x, true);
+      return did(this);
+    },
+    /** A choice in Details' box for the open event ('out:won', 'attr:side:us'). */
+    choose(...keys: string[]){ for(const k of keys) reviewChoose(k); return did(this); },
+    /** A click on the video while the open event wants placing, as Veo's
+        camera would project it (map units, our attack up). */
+    place(x: number, y: number){ detailsClick({x, y}); return did(this); },
+    /** Setup's squad: a line per player, number then name. */
+    squad(text: string){ setSquadFromText(text); return did(this); },
     /** ✓ on a suggestion. */
     accept(eventId: string){
       const e = state.events.find(x => x.id === eventId);
