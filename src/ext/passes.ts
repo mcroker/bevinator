@@ -835,29 +835,34 @@ function tagPad(): PadKey[] {
    What its box asks, one key per choice, so the common work needs no
    mouse: the pass's own choices first (a dead ball's why), then each
    field's (fields.ts fieldRows, from the same FieldSpec as the box), then
-   Locate. A row's Us and Them are one toggle key. Places on the video are
-   still a click: Locate pauses for it, and Later leaves it. */
+   Locate. A row's Us and Them (or a row of just two, Made / Missed) are
+   one toggle key. Places on the video are still a click: Locate pauses
+   for it, and Later leaves it. */
 
 const US_THEM_WORD = {us: 'Us', opp: 'Them'} as const;
 /** A choice's colour as the box's chip has it (good for us blue, bad red). */
 const teamTone = (t: FieldOption['tone']): Team | undefined => t === 'us' || t === 'positive' ? 'us' : t === 'opp' || t === 'negative' ? 'opp' : undefined;
 
-/** A field's choices as keys: a row's Us / Them as one toggle (it shows
-    what's chosen, else what's suggested; a press sets the other side, or
-    Us with nothing shown), the rest one key each. In the box's order, so
+/** A field's choices as keys: a row's Us / Them, or a row of just two
+    (Made / Missed), as one toggle (it shows what's chosen, else what's
+    suggested; a press sets the other, or Us / the first with nothing
+    shown), the rest one key each. In the box's order, so
     a key stays put as it's answered. */
 function fieldKeys(f: FieldSpec): AddBtn[] {
   const out: AddBtn[] = [];
   for(const r of fieldRows(f.type, f.e, f.fields, f.guess)){
+    // Us / Them, else a row of just two (Made / Missed): one key.
     const sides = r.options.filter(o => o.side);
-    const pair = sides.length === 2;
+    const pair = sides.length === 2 ? sides : r.options.length === 2 ? r.options : null;
     if(pair){
-      const chosen = sides.find(o => o.on), shown = chosen ?? sides.find(o => o.sug);
-      const to = shown ? sides.find(o => o !== shown)! : sides.find(o => o.side === 'us')!;
-      out.push({id: 'toggle-'+r.field, label: r.label+' '+(shown ? US_THEM_WORD[shown.side!] : '?'), on: !!chosen, sug: !chosen && !!shown,
-        tone: shown && teamTone(shown.tone), title: r.label+': '+(shown ? 'press for '+US_THEM_WORD[to.side!] : 'Us or Them'), run: () => f.choose(to.key)});
+      const chosen = pair.find(o => o.on), shown = chosen ?? pair.find(o => o.sug);
+      const to = shown ? pair.find(o => o !== shown)! : pair.find(o => o.side === 'us') ?? pair[0];
+      const word = (o: FieldOption) => o.side ? US_THEM_WORD[o.side] : o.label;
+      out.push({id: 'toggle-'+r.field, label: pair[0].side ? r.label+' '+(shown ? word(shown) : '?') : shown ? word(shown) : pair.map(word).join(' / '),
+        on: !!chosen, sug: !chosen && !!shown, tone: shown && teamTone(shown.tone),
+        title: r.label+': '+(shown ? 'press for '+word(to) : pair.map(word).join(' or ')), run: () => f.choose(to.key)});
     }
-    for(const o of r.options) if(!(pair && o.side))
+    for(const o of r.options) if(!pair?.includes(o))
       out.push({id: o.key, label: o.label, on: o.on, sug: !o.on && !!o.sug, tone: teamTone(o.tone), title: r.label, run: () => f.choose(o.key)});
   }
   const w = whereKey(f);
