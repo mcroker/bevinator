@@ -93,7 +93,7 @@ export interface TrackMark {
   option?: string;
   ev?: string;
   // ball live (a position, or a plain ball-live): how play restarted, when
-  // it was a restart button rather than a click (see RESTARTS in track.ts)
+  // it was a restart rather than a click: a key of the sport's RESTART_HOWS
   how?: string;
   tv?: 'no';            // a position: its suggested turnover was dismissed
 }

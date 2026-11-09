@@ -4,7 +4,7 @@
 
 import type { CameraSetup, Capture, CardTeam, MapItem, MarkerShape, MatchCard, PitchMap, TagEvent, TrackMark, Workflow } from './types';
 import type { View } from './state';
-import { LEGACY, STOPPAGE_KEYS, attrOpts, cleanValue, def, eventSide, isEventType, kickOutcomeKey, type Stoppage } from './catalogue';
+import { LEGACY, STOPPAGE_KEYS, attrOpts, cleanValue, def, eventSide, isEventType, type Stoppage } from './catalogue';
 import { validId } from './ids';
 import { SPORT_KEYS, sport, type SportKey } from './sports';
 
@@ -32,12 +32,12 @@ export function cleanEvent(raw: unknown, id?: string): TagEvent | null {
     time: typeof raw.time === 'string' ? raw.time.slice(0, 8) : '',
   };
   const d = def(type);
-  // Set by a later edit, else as the legacy type implied. A pre-v14 kick's
-  // detail is its outcome, and no detail meant no advantage.
+  // Set by a later edit, else as the legacy type implied, else as the
+  // sport reads its older fields (rugby: a pre-v14 kick's detail).
+  const old = sport().legacyEvent;
   const outcome = 'outcome' in raw ? raw.outcome
     : legacy ? legacy.outcome
-    : type === 'kick' && 'detail' in raw ? (kickOutcomeKey(raw.detail as string) ? raw.detail : 'none')
-    : undefined;
+    : old?.outcome?.(type, raw);
   // One outcome, or several `multi` ones (a kick's good results).
   const out = cleanValue(outcome, d.outcomes);
   if(out) e.outcome = out;
@@ -48,11 +48,14 @@ export function cleanEvent(raw: unknown, id?: string): TagEvent | null {
     const ok = cleanValue(v, attrOpts(a));
     if(ok) attrs[a.key] = ok;
   }
-  // A scrum's penalty, before it was Awarded with Won by: for us won it,
-  // against us lost it.
-  if(type === 'scrum' && !attrs.award && (given.penalty === 'for' || given.penalty === 'against')){
-    attrs.award = 'penalty';
-    if(!e.outcome || e.outcome === 'notCompleted') e.outcome = given.penalty === 'for' ? 'won' : 'lost';
+  // Details from older fields (rugby: a scrum's penalty, now its award),
+  // checked as any detail is.
+  if(old?.attrs){
+    const got = {outcome: e.outcome, attrs: {...attrs}};
+    old.attrs(type, given, got);
+    for(const a of d.attrs){ const ok = cleanValue(got.attrs[a.key], attrOpts(a)); if(ok) attrs[a.key] = ok; }
+    const o = cleanValue(got.outcome, d.outcomes);
+    if(o) e.outcome = o;
   }
   if(Object.keys(attrs).length) e.attrs = attrs;
   if(Array.isArray(raw.players)){

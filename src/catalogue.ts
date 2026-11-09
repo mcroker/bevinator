@@ -12,9 +12,8 @@
    sport()); this file is what it means and the code that reads it.
 ---------------------------------------------------------------- */
 
-import type { Capture, KickOutcomeKey, TagEvent } from './types';
+import type { Capture, TagEvent } from './types';
 import type { KeyAction } from './keys';
-import { KICK_OUTCOMES } from './constants';
 import { sport, type RugbyStoppage, type RugbyType } from './sports';
 import { US_THEM } from './sports/common';
 
@@ -521,5 +520,3 @@ export function eventLabel(e: TagEvent): string {
 }
 /** The label, with a suggestion's guesses read in: a row reads with what it suggests. */
 export const suggestedLabel = (e: TagEvent) => eventLabel(e.auto ? {...e, outcome: e.outcome ?? e.auto.outcome, attrs: {...e.auto.attrs, ...e.attrs}} : e);
-
-export const kickOutcomeKey = (k: string): k is KickOutcomeKey => KICK_OUTCOMES.some(o => o.key === k);

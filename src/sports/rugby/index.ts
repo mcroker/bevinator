@@ -4,6 +4,7 @@ import type { Sport } from '../types';
 import { DEFS, LEGACY, MEASURED, SECTION_NAMES, type RugbyType } from './catalogue';
 import { DEAD_REASONS, RESTART_HOWS, type RugbyStoppage } from './deadReasons';
 import { ZONES } from './zones';
+import { legacyEvent } from './legacy';
 import { WORKFLOWS } from './workflows';
 import { PITCH } from './pitch';
 import { MAPS } from './maps';
@@ -13,6 +14,7 @@ export const rugby = {
   name: 'Rugby union',
   catalogue: DEFS,
   legacy: LEGACY,
+  legacyEvent,
   sections: SECTION_NAMES,
   measured: MEASURED,
   deadReasons: DEAD_REASONS,

@@ -48,6 +48,16 @@ export interface SportMaps {
   defaults: string[];
 }
 
+/** How a sport reads its older files' event fields (sanitize.ts cleanEvent).
+    Both are given the raw event as loaded (untrusted: what they return or
+    set is still checked against the catalogue). */
+export interface LegacyEvent {
+  /** The outcome, when the event has none of its own. */
+  outcome?: (type: string, raw: Record<string, unknown>) => unknown;
+  /** Details (and the outcome they imply) from old fields, after today's are read. */
+  attrs?: (type: string, given: Record<string, unknown>, e: {outcome?: string; attrs: Record<string, string>}) => void;
+}
+
 export interface Sport<T extends string = string, S extends string = string> {
   key: string;
   name: string;
@@ -55,6 +65,8 @@ export interface Sport<T extends string = string, S extends string = string> {
   catalogue: Record<T, Def>;
   /** Old files' type names, read as a type with an outcome and details. */
   legacy: Record<string, {type: T; outcome?: string; attrs?: Record<string, string>}>;
+  /** Old files' event fields that no longer exist, read as today's. */
+  legacyEvent?: LegacyEvent;
   /** The catalogue's sections, by name. */
   sections: Record<Section, string>;
   /** Types whose start and end are placed, for distances. */
