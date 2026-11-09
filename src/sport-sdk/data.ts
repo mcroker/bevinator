@@ -8,12 +8,12 @@
    (test/unit/sdk.test.ts checks). */
 
 export type {
-  BarTone, CueDef, LegacyEvent, PlayerColumn, Sport, SportLogic, SportMaps, SportPitch, SportPlugin, WebCard, WebPanel, ZoneDef,
+  BarTone, CueDef, LegacyEvent, MatchCardDef, PlayerColumn, Sport, SportLogic, SportMaps, SportPitch, SportPlugin, WebCard, WebPanel, ZoneDef,
 } from '../sports/types';
 export type {
   AskField, AttrDef, DeadReason, Def, OutcomeDef, PTagDef, QuickDef, Rel, Restart, RestartHow, Section, Side, Step, Tone, When, WinnerDef,
 } from '../catalogue';
-export type { Capture, FlowStats, HalfNum, MapItem, MatchStats, Observations, PitchMap, Preset, Stoppage, TagEvent, TrackMark } from '../types';
+export type { CardTeam, Capture, FlowStats, MatchCard, HalfNum, MapItem, MatchStats, Observations, PitchMap, Preset, Stoppage, TagEvent, TrackMark } from '../types';
 export type { WordKey } from '../words';
 export type { ReportDef, SectionDef } from '../report/types';
 export type { Metric } from '../report/metric';

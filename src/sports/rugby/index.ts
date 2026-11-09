@@ -24,7 +24,6 @@ export const rugby = {
   measured: MEASURED,
   words: WORDS,
   webPanels: WEB_PANELS,
-  matchCard: true,
   // A half start, a lineout, a scrum, a try and its conversion, H2's start.
   harnessMarkers: [
     {label: 'Half start', seconds: 60}, {label: 'Lineout', seconds: 300}, {label: 'Scrum', seconds: 420},

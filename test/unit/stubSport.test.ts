@@ -26,6 +26,8 @@ test.each(ENTRIES)('%s loads', async path => {
 test('the sport is chosen before the app reads it', async () => {
   const sports = await import('../../src/sports');
   expect(sports.sport().key).toBe('stub');
+  // No match card: the box isn't offered.
+  expect((await import('../../src/matchcard')).cardDef()).toBeUndefined();
   const {SPORTS} = sports;
   expect(() => sports.useSport(SPORTS.rugby)).toThrow(/already read/);
 });

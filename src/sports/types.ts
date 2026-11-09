@@ -5,7 +5,7 @@
 
 import type { DeadReason, Def, RestartHow, Section } from '../catalogue';
 import type { WordKey } from '../words';
-import type { Capture, MatchStats, Observations, PitchMap, Preset, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
+import type { CardTeam, Capture, MatchCard, MatchStats, Observations, PitchMap, Preset, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
 import type { Counter } from '../stats';
 import type { Metric } from '../report/metric';
 import type { ReportDef } from '../report/types';
@@ -129,8 +129,6 @@ export interface Sport<T extends string = string, S extends string = string> {
   words: Record<WordKey, string>;
   /** The web build's tagging tabs, by section. */
   webPanels: Partial<Record<Section, WebPanel>>;
-  /** Reads its governing body's match card (rugby: the RFU's GMS PDF, matchcard.ts). */
-  matchCard?: true;
   /** The dev harness's fake Veo markers (src/dev/harness.tsx): Veo's labels, at video seconds. */
   harnessMarkers: {label: string; seconds: number}[];
   /** Why the ball goes dead, and how play restarts after each by the laws,
@@ -157,6 +155,25 @@ export interface Sport<T extends string = string, S extends string = string> {
     line, its words in the text export, its table heading, and the events
     of ours naming the player that count for it. */
 export interface PlayerColumn { key: string; name: string; head: string; counts: (e: TagEvent) => boolean }
+
+/** Its governing body's match card (the app's matchcard.ts keeps it on
+    the match, sets our squad from our sheet and the names where blank,
+    and checks the score against what was tagged). */
+export interface MatchCardDef<S extends MatchStats = MatchStats> {
+  /** What it is and does, in the Match card box's ⓘ. */
+  tip: string;
+  /** The files it reads, for the picker (`accept`), and their kind on its button ("PDF"). */
+  accept: string;
+  file: string;
+  /** Reads it (rugby: the RFU's GMS PDF). Throws, with why, if it can't. */
+  read: (bytes: Uint8Array) => Promise<MatchCard>;
+  /** What a side's `tries` counts (a stored name), in the box. */
+  scores: string;
+  /** Words too common in its clubs' names to tell the sides apart ("rfc"). */
+  noise?: string[];
+  /** Where the card and what was tagged differ, besides the score: a phrase each. */
+  check?: (s: S, us: CardTeam, them: CardTeam) => string[];
+}
 
 /* The sport's code (sportLogic(), sports/index.ts): its numbers, its
    reports, its suggestion engines and why the ball went dead. `S` is the
@@ -190,6 +207,8 @@ export interface SportLogic<S extends MatchStats = MatchStats> {
   /** Blanks guessed on an event suggested from a source's marker (its
       `cues`), as it's made: rugby's set piece's put-in and winner. */
   cueGuess?: (e: TagEvent) => Guess | null;
+  /** Its governing body's match card, if the app reads one. */
+  matchCard?: MatchCardDef<S>;
 }
 
 /* A sport plugin: everything about one sport, from one module

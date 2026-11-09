@@ -1,8 +1,8 @@
 /* ---------------------------------------------------------------
    MATCH CARD — an optional extra
-   The RFU's competition match card, as the PDF the clubs download from
-   GMS: both team sheets, the points and tries, and the scoring sequence
-   when it's filled in. Importing it fills the team names (if blank) and
+   The sport's governing body's card, read by the sport (its `matchCard`:
+   rugby's is the RFU's GMS PDF): both team sheets, the points and scores,
+   and the scoring sequence when it's filled in. Importing it fills the team names (if blank) and
    our squad, and keeps the card on the match to set against what was
    tagged. Nothing else depends on it.
 ---------------------------------------------------------------- */
@@ -10,17 +10,21 @@
 import { changed } from './store';
 import { state } from './state';
 import type { MatchCard } from './types';
-import { readMatchCard } from './cardpdf';
 import { cleanCard } from './sanitize';
 import { pushCard, pushSquad, pushTeams } from './sync/sync';
 import { computeStats } from './stats';
-// Rugby's: the RFU's card, read only when the sport has one (sport().matchCard).
-import type { RugbyStats } from './sports/rugby/stats';
+import { sportLogic } from './sports';
 import { say } from './flash';
+
+/** The sport's card, if it reads one. */
+export const cardDef = () => sportLogic().matchCard;
 
 /* ---- on the match ---- */
 
-const words = (s: string) => new Set(s.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2 && !['rfc', 'rugby', 'club', 'the'].includes(w)));
+const words = (s: string) => {
+  const noise = ['club', 'the', ...cardDef()?.noise ?? []];
+  return new Set(s.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2 && !noise.includes(w)));
+};
 const overlap = (a: string, b: string) => { const w = words(b); return [...words(a)].filter(x => w.has(x)).length; };
 
 /** Which side is ours: the one sharing most words with our team's name
@@ -46,7 +50,9 @@ function applyOurSide(card: MatchCard, renameFrom?: {team: string; opp: string})
 
 export async function importMatchCard(file: File){
   try{
-    const card = cleanCard(await readMatchCard(new Uint8Array(await file.arrayBuffer())))!;
+    const def = cardDef();
+    if(!def) return;
+    const card = cleanCard(await def.read(new Uint8Array(await file.arrayBuffer())))!;
     card.ours = guessOurs(card);
     state.card = card;
     pushCard();
@@ -78,15 +84,13 @@ export function removeMatchCard(){
   changed();
 }
 
-/** The card's tries and points beside what was tagged, ours first:
-    a line saying where they differ, or null when they agree. */
+/** The card beside what was tagged, ours first (the sport's checks, then
+    the score): a line saying where they differ, or null when they agree. */
 export function cardCheck(): string | null {
   const c = state.card;
   if(!c) return null;
-  const s = computeStats('all') as RugbyStats, us = ourCard(c), them = theirCard(c);
-  const off: string[] = [];
-  if(us.tries !== null && us.tries !== s.ourTry) off.push('our tries '+s.ourTry+' (card '+us.tries+')');
-  if(them.tries !== null && them.tries !== s.oppTry) off.push('their tries '+s.oppTry+' (card '+them.tries+')');
+  const s = computeStats('all'), us = ourCard(c), them = theirCard(c);
+  const off: string[] = [...cardDef()?.check?.(s, us, them) ?? []];
   if(us.pts !== null && them.pts !== null && (us.pts !== s.score.us || them.pts !== s.score.opp)) off.push('score '+s.score.us+'–'+s.score.opp+' (card '+us.pts+'–'+them.pts+')');
   return off.length ? 'Tagged: '+off.join(', ') : null;
 }

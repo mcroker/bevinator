@@ -1,10 +1,11 @@
-/* Reads the RFU match card PDF (matchcard.ts has what's done with it).
+/* Reads the RFU match card PDF (rugby's `matchCard`, logic.ts; the app's
+   matchcard.ts has what's done with it).
    Not with pdf.js (a megabyte, and a worker the single-file build and the
    content script can't load): GMS writes plain text runs, `x y Td (TEXT) Tj`,
    in deflated page streams, so inflating them and reading the runs with
    their places is enough. Pure: no state. */
 
-import type { CardTeam, MatchCard } from './types';
+import type { CardTeam, MatchCard } from '../../sport-sdk/data';
 
 interface Run { x: number; y: number; s: string }
 
