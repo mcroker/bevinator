@@ -11,7 +11,7 @@ import { say } from '../flash';
 import type { EventType, HalfNum, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
 import { fmtClock, pauseVideo, playVideo, seekVideo, timeLabelAt, videoHalf, videoPlaying, videoSeconds } from '../clock';
 import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected, isOpenPlay, suggestedLabel } from '../catalogue';
-import { deadReasons, stoppageGuess } from '../infer';
+import { sportLogic } from '../sports/logic';
 import { cameraCentredAfter, rejectSuggestion, suggestionReason } from '../engines';
 import { removeEvent, setHalf, setWorkflow, tagPlay } from '../tagging';
 import { REVIEW_KEYS, chooseOn, detailsSpec, reviewAccept, reviewClipOf, reviewItems, reviewOpenEvent, reviewStep } from '../review';
@@ -400,7 +400,7 @@ export const VEO_WHY = 'Veo\'s marker';
    letter for the same thing) takes it too. */
 export type WhyChoice = {r: Stoppage; name: string; key?: KeyAction; likely: boolean};
 export function whyChoices(m: TrackMark): WhyChoice[] {
-  const likely = deadReasons(m).map(x => x.value);
+  const likely = sportLogic().deadReasons(m).map(x => x.value);
   const all = STOPPAGE_KEYS.map(r => ({r, name: STOPPAGES[r].chip ?? STOPPAGES[r].name, key: STOPPAGES[r].key, likely: likely.includes(r)}));
   return [...likely.map(r => all.find(c => c.r === r)!), ...all.filter(c => !c.likely)];
 }
@@ -417,6 +417,8 @@ export function needsWhy(m: TrackMark){
   return isOwnMark(m) && m.kind === 'ball' && m.value === 'dead' && (!m.reason || m.reason === 'other')
     && !state.dismissed.includes(m.id) && !whistleEvent(m);
 }
+/** The likeliest reason. */
+const stoppageGuess = (m: TrackMark) => sportLogic().deadReasons(m)[0];
 const whyGuess = (m: TrackMark) => stoppageGuess(m)?.value;
 const whyReason = (m: TrackMark) => stoppageGuess(m)?.why;
 
