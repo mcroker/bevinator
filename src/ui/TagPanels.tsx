@@ -7,8 +7,9 @@ import type { EventType } from '../types';
 import { useStore } from './hooks';
 import { Info } from './common';
 import { def, fits, isEventType, isSuggested, needsReview, roleKey, type Section } from '../catalogue';
+import { word } from '../words';
 import { sport } from '../sports';
-import { logArg, startKick, resolveKick, dismissKick, tagButtons, type TagButton } from '../tagging';
+import { logArg, startPrompt, resolvePrompt, dismissPrompt, promptType, tagButtons, type TagButton } from '../tagging';
 import { computeStats } from '../stats';
 
 type Team = 'us' | 'opp';
@@ -31,7 +32,7 @@ function Grid({types, side}: {types: string; side?: Team}){
       const attrs = kv.length ? Object.fromEntries(kv.map(p => p.split('='))) : undefined;
       const count = isEventType(type) ? evs.filter(e => fits(e, type, outcome || undefined, attrs)).length : 0;
       const todo = b.todo && isEventType(type) ? evs.filter(e => fits(e, type, undefined, attrs) && needsReview(e)).length : 0;
-      const tap = () => { if(state.currentHalf === 'all') return; if(b.action === 'startKick') startKick(); else logArg(b.arg); };
+      const tap = () => { if(state.currentHalf === 'all') return; if(b.action === 'askOutcome') startPrompt(b.arg); else logArg(b.arg); };
       return <div key={b.arg+(b.only ?? '')} data-arg={b.arg} onClick={tap}
         className={'tagbtn '+b.tone+(b.only ? ' '+b.only+'-only' : '')}>
         {b.label}<span className="count">{count}</span>
@@ -49,16 +50,20 @@ function TagCard({cls, title, tip, types, side, children}: {cls?: string; title:
   </div>;
 }
 
-function KickOutcome(){
-  if(!state.pendingKickId) return null;
+/* Quick mode's outcome prompt (tagging.ts startPrompt): the type's good
+   results (its `multi` outcomes), and its other one as Dismiss. Shown on
+   the card of the type it's for. */
+function OutcomePrompt({types}: {types: string[]}){
+  const t = promptType();
+  if(!state.pendingKickId || !t || !types.includes(t)) return null;
+  const outs = def(t).outcomes, other = outs.find(o => !o.multi);
   return <div className="kick-outcome" style={{display: 'block'}}>
-    <p>Optional — only tag this if the kick led to a positive attacking outcome:</p>
+    <p>{word('tag.askOutcome')}</p>
     <div className="outcome-grid">
-      {/* The kick's good results (its `multi` outcomes; No Advantage is the Dismiss below). */}
-      {def('kick').outcomes.filter(o => o.multi).map(o => <button key={o.key} onClick={() => resolveKick(o.key)}>{o.name}</button>)}
+      {outs.filter(o => o.multi).map(o => <button key={o.key} onClick={() => resolvePrompt(o.key)}>{o.name}</button>)}
     </div>
     <div className="outcome-grid" style={{marginTop: 6}}>
-      <button onClick={dismissKick} style={{borderColor: 'var(--negative)', color: 'var(--negative)'}}>No Advantage / Dismiss</button>
+      <button onClick={() => dismissPrompt()} style={{borderColor: 'var(--negative)', color: 'var(--negative)'}}>{(other ? other.name+' / ' : '')+'Dismiss'}</button>
     </div>
   </div>;
 }
@@ -69,13 +74,12 @@ export function TagPanel({section, active}: {section: Section; active: boolean})
   const panel = sport().webPanels[section];
   if(!panel) return null;
   const s = computeStats(state.currentHalf);
-  // The kick prompt goes with a type whose Quick button opens it.
-  const prompts = (types: string[]) => types.some(t => isEventType(t) && def(t).quick?.some(q => q.action === 'startKick'));
+
   return <div className={'panel'+(panel.spread ? ' spread' : '')+(active ? ' active' : '')} id={'panel-'+section}>
     {panel.cards.map((c, i) => <TagCard key={i} cls={c.cls} tip={c.tip} types={c.types.join(' ')} side={c.side}
       title={c.score ? <><span>{(c.score === 'us' ? state.team : state.opp) || (c.score === 'us' ? 'Your team' : 'Opposition')}</span> — <span>{s.score[c.score]}</span> pts</>
         : c.tag ? <>{c.title} — <span className="tag">{c.tag}</span></> : c.title}>
-      {prompts(c.types) && <KickOutcome/>}
+      <OutcomePrompt types={c.types}/>
     </TagCard>)}
   </div>;
 }

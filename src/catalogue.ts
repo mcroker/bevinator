@@ -91,7 +91,9 @@ export function cleanValue(v: unknown, opts: {key: string; multi?: boolean}[]): 
 export const attrOpts = (a: AttrDef) => a.options.map(([key]) => ({key, multi: a.multi}));
 /** A one-tap button in Quick mode: the type with its outcome (and any
     details) already chosen. */
-export interface QuickDef { label: string; outcome?: string; attrs?: Record<string, string>; tone: Tone; action?: string }
+/** A Quick-mode button. `action: 'askOutcome'`: tags its type, then asks
+    its good results (tagging.ts startPrompt). */
+export interface QuickDef { label: string; outcome?: string; attrs?: Record<string, string>; tone: Tone; action?: 'askOutcome' }
 /** A button on the extension's Tag grid (pass 3), where the side comes
     from who has the ball (Track's possession). */
 export interface PTagDef {

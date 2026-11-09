@@ -178,33 +178,48 @@ export function keepTagMode(){
   if(fixedMode) state.tagMode = fixedMode;
 }
 
-export function startKick(){
+/* ---- Quick mode's outcome prompt ----
+   A Quick button with `action: 'askOutcome'` (rugby's kick from hand) tags
+   its type, then asks its good results (its `multi` outcomes); Dismiss is
+   its other one (a kick's No Advantage). The open one is pendingKickId
+   (a saved name: keep it). */
+
+/** What the prompt's Dismiss sets: the type's outcome that isn't `multi`. */
+const dismissOutcome = (type: EventType) => def(type).outcomes.find(o => !o.multi)?.key;
+let pendingType: EventType | null = null;
+/** The open prompt's type. */
+export const promptType = (): EventType | null =>
+  state.events.find(e => e.id === state.pendingKickId)?.type ?? (state.pendingKickId ? pendingType : null);
+
+export function startPrompt(type: EventType){
   if(state.currentHalf==='all') return;
   syncHalfToVideo();
   dismissResumeIfOpen();
-  // A kick left open when the next one comes is a kick with no advantage.
-  if(state.pendingKickId) setKickOutcome(state.pendingKickId, 'none');
-  state.pendingKickId = addEvent('kick', state.currentHalf).id;
+  // One left open when the next comes is dismissed.
+  dismissPrompt(false);
+  state.pendingKickId = addEvent(type, state.currentHalf).id;
+  pendingType = type;
   changed();
 }
 
-function setKickOutcome(id: string, outcome: string){
+function setPromptOutcome(id: string, outcome: string){
   const ev = state.events.find(e=>e.id===id);
   if(ev){ ev.outcome = outcome; saveEdit(ev); }
-  // By id: a shared match's list can briefly lag the kick just tagged.
-  else patchEvent(id, {type: 'kick', outcome, detail: null});
+  // By id: a shared match's list can briefly lag the event just tagged.
+  else patchEvent(id, {...(pendingType ? {type: pendingType} : {}), outcome, detail: null});
 }
 
-export function resolveKick(outcome: string){
-  if(state.pendingKickId) setKickOutcome(state.pendingKickId, outcome);
+export function resolvePrompt(outcome: string){
+  if(state.pendingKickId) setPromptOutcome(state.pendingKickId, outcome);
   state.pendingKickId = null;
   changed();
 }
 
-export function dismissKick(){
-  if(state.pendingKickId) setKickOutcome(state.pendingKickId, 'none');
+export function dismissPrompt(change = true){
+  const t = promptType(), o = t && dismissOutcome(t);
+  if(state.pendingKickId && o) setPromptOutcome(state.pendingKickId, o);
   state.pendingKickId = null;
-  changed();
+  if(change) changed();
 }
 
 /** A Phase 2 edit, already made to the event in state. Type, outcome and

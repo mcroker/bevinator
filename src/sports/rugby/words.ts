@@ -35,6 +35,8 @@ export const WORDS: Record<WordKey, string> = {
   'check.click': 'On the video, after Locate: where the penalty or free kick was given',
 
   // Tag
+  // Quick mode's prompt after a kick from hand (tagging.ts startPrompt).
+  'tag.askOutcome': 'Optional — only tag this if the kick led to a positive attacking outcome:',
   'tag.taggedTip': 'Tap a row to play from it. Dashed rows still want something, however they were tagged: a suggestion Live Tag worked out (✓ takes it), or a question such as whose penalty it was. Each says which pass will ask it. ⇆ moves a suggestion\'s time; once moved, it stays put when Track changes.',
 
   // Details (the web's Review)

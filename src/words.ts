@@ -22,7 +22,7 @@ export type WordKey =
   // Check
   | 'check.title' | 'check.tip' | 'check.empty' | 'check.click'
   // Tag
-  | 'tag.taggedTip'
+  | 'tag.taggedTip' | 'tag.askOutcome'
   // Details (the web's Review)
   | 'review.tip' | 'review.suggestTitle'
   // Timing

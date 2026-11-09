@@ -178,7 +178,7 @@ export const DEFS = {
       {key:'kind', name:'Kick', options:[['box','Box'],['contestable','Contestable'],['touch','To touch'],['grubber','Grubber'],['chip','Chip'],['long','Long / territorial'],['other','Other']]},
     ],
     // Live, a kick opens the outcome prompt rather than asking up front.
-    quick:[{label:'Kick from Hand', tone:'neutral', action:'startKick'}],
+    quick:[{label:'Kick from Hand', tone:'neutral', action:'askOutcome'}],
     ptag:[{label:'Kick', title:'A kick from hand by the side with the ball (with the ball dead: a kick at goal or to touch, played in Tag)', key:'kick', at:5, pad:4, side:'withBall', deadBall:'mark'}],
     locate:{steps:['pos', 'end'], when:{by:{not:'opp'}}}, players:'offered'},
 
