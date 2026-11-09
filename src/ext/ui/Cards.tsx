@@ -16,10 +16,10 @@ import { command } from '../../session/link';
 import { getVideo, halfOf, halvesKnown, videoLabelAt, videoNow } from '../../session/video';
 import { passProgress, type Progress } from '../play';
 import { fmtClock, fmtDate } from '../../clock';
-import { CATALOGUE, EVENT_TYPES, STOPPAGE_KEYS, eventLabel, isRejected, isSuggested } from '../../catalogue';
+import { CATALOGUE, EVENT_TYPES, STOPPAGE_KEYS, eventLabel, isSuggested } from '../../catalogue';
 import { stageTodo } from '../../fields';
 import { removeEvent, resetMatch, setDate } from '../../tagging';
-import { restoreSuggestion, suggestionReason } from '../../engines';
+import { suggestionReason } from '../../engines';
 import { PLAYER_TYPE_CHOICES, playerTag, removePlayer, setPlayerType, setSquadFromText, squadText } from '../../players';
 import { STOPPAGES, isExternal, markLabel, removeAllMarks, removeMark } from '../../track';
 import { isSharing } from '../../sync/sync';
@@ -29,16 +29,16 @@ import {
   PASS_DEFS, passesShown, chooseWorkflow, needsWhy, nudgeLabel, nudgePoss, nudgeRange, nudgeTo,
   closeNudge, openNudge, setView, suggestedLabel, tagAccept, toggleHideType, toggleOverlay, toggleTagNames,
   unconfirmed, VEO_WHY, confirmAcceptAll, confirmPending, veoChoice, veoConfirm, veoPending,
-  eventSpec, decideEvent, decideKeys, type AddBtn, isMark, itemAdvantage, itemClip, itemKick, playAdvantage,
-  askedOn, passName, halfWhistles, halvesMissing, markWhistle, veoShift, itemNav, openItem, stepItem, veoName,
+  isMark,
+  askedOn, passName, halfWhistles, halvesMissing, markWhistle, veoShift, itemNav, openItem, veoName,
 } from '../passes';
 import { PlaybackOptions } from './PlayBar';
 import { listOf } from '../../listFilter';
 import type { LogRow } from '../../ui/LogList';
-import { ChoiceRow, ClipRow, DecideRow, ItemBox, ItemLine, PassCard } from '../../ui/PassCard';
-import { EventFields } from '../../ui/EventFields';
-import { ListFilter, MatchList, PlainItem, type Source } from '../../ui/MatchList';
-import { DetailsActions, REVIEW_TIP, TypeSelect, detailsDecorate, eventWhere, useFollow } from '../../ui/Review';
+import { PassCard } from '../../ui/PassCard';
+import { DiscreteBox, ItemCard } from '../../ui/ItemCard';
+import { ListFilter, MatchList, type Source } from '../../ui/MatchList';
+import { DetailsActions, REVIEW_TIP, detailsDecorate, useFollow } from '../../ui/Review';
 import { MapsPanel } from '../../ui/Maps';
 import { TagPad } from './AddPad';
 
@@ -161,67 +161,6 @@ const PLAYERS_TIP = `Each event of the kinds chosen in Setup plays from 2 s befo
 
 type Item = TagEvent | TrackMark;
 export type DiscreteView = 'confirm' | 'check' | 'review' | 'rucks' | 'players';
-
-/* The box: the open item, ‹ Prev / Next › through the tab's list. */
-function DiscreteBox({view, className, empty, children}: {view: View; className?: string; empty: string; children: (x: Item) => ReactNode}){
-  const n = itemNav(view);
-  return <ItemBox className={className} todo={n.todo} at={n.at} count={n.list.length} noun={n.noun} step={dir => stepItem(view, dir)}
-    empty={n.list.length ? 'Pick one below, or step through with Next ›.' : empty}>
-    {n.open && children(n.open)}
-  </ItemBox>;
-}
-
-/** The open item's clip: ▶ and its ends moved (ui/PassCard.tsx ClipRow). */
-function PlayItem({view, x}: {view: View; x: Item}){
-  const base = itemClip(view, x), adv = itemAdvantage(view, x), kick = itemKick(x);
-  const also = adv?.videoTime != null && <button className="rv-clip" onClick={() => playAdvantage(view, x)}
-    title={'Advantage may still have been in play: play from 3 s before it was signalled ('+fmtClock(adv.videoTime)+') to the clip\'s end'}>▶ Advantage</button>;
-  return base ? <ClipRow id={x.id} base={base} play={() => openItem(view, x)} also={also} kick={kick}/> : null;
-}
-
-/* A mark that isn't the pass's own (the filter shows it): what it is and its clip. */
-const Plain = ({view, x}: {view: View; x: Item}) => <PlainItem x={x} clip={itemClip(view, x)} play={() => openItem(view, x)}/>;
-
-/* The box, the same on every discrete pass for every row it opens:
-   - its line: when, what, where and whose (an event), and its status;
-   - a suggestion's reason, and its clip;
-   - the pass's own row of choices for its own kind of item (`row` and
-     `choices` in PASS_DEFS: a dead ball's why, a half marker's time, a
-     tackle's ruck, who's named), the same choices the pad offers;
-   - an event's fields: what its stage asks (fields.ts: the catalogue's
-     ask.confirm / ask.check, Details' outcome and details, and Where when
-     its place is wanted), or the pass's own `fields` (a dead ball's
-     offence, Details' everything);
-   - the foot: what Esc and Enter do here just now (the pass's keys, as
-     the pad's top-right keys are), Delete for an event tagged by hand,
-     Reject for a suggestion with no key for it, Restore for a rejected
-     one, and the type select.
-   A mark that isn't the pass's own gets its line and clip (PlainItem). */
-function ItemCard({view, x}: {view: View; x: Item}){
-  const d = PASS_DEFS[view].discrete!, own = d.own(x);
-  if(isMark(x) && !own) return <Plain view={view} x={x}/>;
-  const e = isMark(x) ? undefined : x, todo = d.todo(x);
-  const spec = own ? d.fields?.(x) ?? null : eventSpec(view, e!);
-  const choices = own ? d.choices?.(x) ?? [] : [];
-  const [rej, acc] = decideKeys(view);
-  const btn = (b: AddBtn | null, more: object = {}) => b && {label: b.label, run: b.run, title: b.title, hint: b.hint, disabled: b.disabled, usage: b.id, ...more};
-  const foot = e && isRejected(e)
-    ? [{label: 'Restore', sug: true, run: () => { restoreSuggestion(e); changed(); }, title: 'Not rejected after all: a suggestion again, to take or reject'}]
-    : [e && !(e.auto && rej) && {label: e.auto ? 'Reject' : 'Delete', del: true, usage: 'reject', run: () => decideEvent(view, e, false),
-        title: e.auto ? 'Not right: the suggestion goes, for good' : 'Delete this event'},
-      btn(rej, {del: true}), btn(acc, {sug: !!e?.auto})];
-  return <>
-    <ItemLine t={'H'+x.half+' '+x.time} label={e ? suggestedLabel(e) : isExternal(x as TrackMark) ? veoName(x as TrackMark) : markLabel(x as TrackMark)}
-      ctx={e && eventWhere(e)} todo={todo}
-      badge={e && isRejected(e) ? 'Rejected' : e?.auto ? 'Suggested' : todo ? 'To do' : 'Done'}/>
-    {e?.auto && <div className="rv-why">{suggestionReason(e)}</div>}
-    <PlayItem view={view} x={x}/>
-    {d.row && own && <ChoiceRow label={d.row.label} note={d.row.note?.(x)} need={todo && !choices.some(c => c.on)}
-      choices={choices.map(c => ({...c, usage: c.usage ?? c.id}))}/>}
-    {spec && <EventFields {...spec} numbered={d.numbered}/>}
-    <DecideRow left={e && <TypeSelect e={e}/>} buttons={foot}/>
-  </>;
-}
 
 /* What the list shows of an event that isn't the pass's own: dashed while
    a suggestion, marked while this stage still wants something of it. */
