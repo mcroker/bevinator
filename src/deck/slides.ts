@@ -278,11 +278,10 @@ export function addObservationsSlide(pptx: PptxGenJS, _team: string, _opp: strin
     margin:0, valign:'middle', fit:'shrink'
   });
 
-  const cols: { heading: string; bullets: string[] }[][] = [
-    [{heading:'Defence', bullets:obs.defence}],
-    [{heading:'Attack', bullets:obs.attack}],
-    [{heading:'Set Piece', bullets:obs.setpiece}, {heading:'Kicking from Hand', bullets:obs.kicking}]
-  ];
+  // The sport's sections, in its columns (rugby: set piece and kicking share the third).
+  const { observationSections: names, observationColumns } = sportLogic();
+  const cols: { heading: string; bullets: string[] }[][] = observationColumns.map(keys =>
+    keys.map(k => ({heading: names.find(([n]) => n === k)?.[1] ?? k, bullets: obs[k]})));
 
   const colW = 2.966, gap = 0.2, startX = 0.35;
   const panelTop = 1.34, panelH = 3.76;

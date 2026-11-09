@@ -9,8 +9,7 @@ import { STAT_SECTIONS, type BarPart, type StatRow } from '../statRows';
 import type { Half, Stats } from '../types';
 import { useStore } from './hooks';
 import { Info } from './common';
-
-const tries = (n: number) => n+(n === 1 ? ' try' : ' tries');
+import { sportLogic } from '../sports/logic';
 
 const HALVES: [Half, string][] = [['all', 'Match'], [1, 'H1'], [2, 'H2']];
 
@@ -54,12 +53,12 @@ export function StatsWindow(){
     <div className="sw-head">
       <span className="sw-side">
         <span className="sw-team">{team}</span>
-        <span className="sw-tries">{tries(ss[0].ourTry)}</span>
+        <span className="sw-tries">{sportLogic().sideLine(ss[0], 'us')}</span>
       </span>
       <span className="sw-score">{ss[0].ourPoints} – {ss[0].oppPoints}</span>
       <span className="sw-side opp">
         <span className="sw-team">{opp}</span>
-        <span className="sw-tries">{tries(ss[0].oppTry)}</span>
+        <span className="sw-tries">{sportLogic().sideLine(ss[0], 'opp')}</span>
       </span>
       <Info tip="Every number for each half and the match, as the Report tab has them. Hover a number for how it was made. Percentages that need an outcome count reviewed events only."/>
     </div>

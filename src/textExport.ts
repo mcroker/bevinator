@@ -2,7 +2,7 @@ import { oppName, state, teamName } from './state';
 import { flash } from './flash';
 import type { Half } from './types';
 import { computeStats } from './stats';
-import { playerStats, playerTag } from './players';
+import { playerNum, playerStats, playerTag } from './players';
 import { fmtDate } from './clock';
 import { eventLabel } from './catalogue';
 import { sportLogic } from './sports/logic';
@@ -31,8 +31,9 @@ export function buildExportText(): string {
   const pl = playerStats('all');
   if(pl.length){
     out += '-- PLAYERS (full match) --\n';
-    out += '  Player: tackles / missed / carries / kicks / line breaks / turnovers won / handling errors\n';
-    pl.forEach(p => { out += '  '+playerTag(p.num)+': '+[p.tackles, p.missed, p.carries, p.kicks, p.lineBreaks, p.turnovers, p.errors].join(' / ')+'\n'; });
+    const cols = sportLogic().players;
+    out += '  Player: '+cols.map(c => c.name).join(' / ')+'\n';
+    pl.forEach(p => { out += '  '+playerTag(p.num)+': '+cols.map(c => playerNum(p, c.key)).join(' / ')+'\n'; });
     out += '\n';
   }
 

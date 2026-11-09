@@ -8,7 +8,8 @@
 import { changed, perVersion } from './store';
 import { state } from './state';
 import type { Half, TagEvent } from './types';
-import { attrOf, isSuggested, isRejected, ourEvent } from './catalogue';
+import { isSuggested, isRejected, ourEvent } from './catalogue';
+import { sportLogic } from './sports/logic';
 import { playClip } from './clip';
 import { offenceTime } from './track';
 import { patchEvent, pushSquad } from './sync/sync';
@@ -89,17 +90,19 @@ export const squadText = () => state.squad.map(p => p.num+' '+p.name).join('\n')
 
 /* ---- numbers ---- */
 
-export interface PlayerLine {
-  num: number; name: string;
-  tackles: number; missed: number; carries: number; kicks: number; lineBreaks: number; turnovers: number; errors: number;
-}
+/** A player's numbers: one field per column of the sport's (sportLogic().players). */
+export interface PlayerLine { num: number; name: string; [column: string]: number | string }
+
+/** A player's number for a column. */
+export const playerNum = (l: PlayerLine, key: string) => l[key] as number;
 
 /** What each named player was in on: the one place per-player numbers
     come from, as stats.ts is for the team's. */
 export const playerStats = perVersion((half: Half): PlayerLine[] => {
+  const cols = sportLogic().players;
   const lines = new Map<number, PlayerLine>();
   const line = (num: number) => {
-    if(!lines.has(num)) lines.set(num, {num, name: playerName(num), tackles: 0, missed: 0, carries: 0, kicks: 0, lineBreaks: 0, turnovers: 0, errors: 0});
+    if(!lines.has(num)) lines.set(num, {num, name: playerName(num), ...Object.fromEntries(cols.map(c => [c.key, 0]))});
     return lines.get(num)!;
   };
   for(const e of state.events){
@@ -108,12 +111,7 @@ export const playerStats = perVersion((half: Half): PlayerLine[] => {
     if(!e.players?.length || (half !== 'all' && e.half !== half)) continue;
     for(const p of e.players){
       const l = line(p.num);
-      if(e.type === 'tackle'){ if(e.outcome === 'missed') l.missed++; else l.tackles++; }
-      else if(e.type === 'carry'){ l.carries++; if(e.outcome === 'lineBreak') l.lineBreaks++; }
-      else if(e.type === 'kick') l.kicks++;
-      else if(e.type === 'lineBreak') l.lineBreaks++;
-      else if(e.type === 'turnover' && e.outcome === 'won') l.turnovers++;
-      else if(e.type === 'handlingError' && attrOf(e, 'side') === 'us') l.errors++;
+      for(const c of cols) if(c.counts(e)) l[c.key] = playerNum(l, c.key) + 1;
     }
   }
   return [...lines.values()].sort((a, b) => a.num - b.num);

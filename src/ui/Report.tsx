@@ -4,15 +4,15 @@
 
 import { useRef } from 'react';
 import { state } from '../state';
-import type { Observations } from '../types';
 import { useEnv, useStore } from './hooks';
+import { sportLogic } from '../sports/logic';
 import { Info, Msg, SharedInput } from './common';
 import { computeStats } from '../stats';
 import { STAT_SECTIONS } from '../statRows';
 import { Bar } from './StatsWindow';
 import { eventLabel, needsReview } from '../catalogue';
 import { canSeek, seekVideo } from '../clock';
-import { playerStats, playerTag } from '../players';
+import { playerNum, playerStats, playerTag } from '../players';
 import { onObsEdit, onSummaryEdit, regenerateObservations } from '../observations';
 import { exportDeck } from '../deck';
 import { openMatchFile, saveMatchFile } from '../persistence';
@@ -45,14 +45,12 @@ function StatsCard({popOut}: {popOut?: () => void}){
     </div></Group>)}
     {pl.length > 0 && <Group title="Players" note="from Players">
       <table className="ptable"><tbody>
-        <tr><th>Player</th><th>Tackles</th><th>Missed</th><th>Carries</th><th>Kicks</th><th>Breaks</th><th>T/O won</th><th>Errors</th></tr>
-        {pl.map(p => <tr key={p.num}><td>{playerTag(p.num)}</td><td>{p.tackles}</td><td>{p.missed}</td><td>{p.carries}</td><td>{p.kicks}</td><td>{p.lineBreaks}</td><td>{p.turnovers}</td><td>{p.errors}</td></tr>)}
+        <tr><th>Player</th>{sportLogic().players.map(c => <th key={c.key}>{c.head}</th>)}</tr>
+        {pl.map(p => <tr key={p.num}><td>{playerTag(p.num)}</td>{sportLogic().players.map(c => <td key={c.key}>{playerNum(p, c.key)}</td>)}</tr>)}
       </tbody></table>
     </Group>}
   </div>;
 }
-
-const OBS: [keyof Observations, string][] = [['defence', 'Defence'], ['attack', 'Attack'], ['setpiece', 'Set Piece'], ['kicking', 'Kicking from Hand']];
 
 function SummaryCard(){
   return <div className="card">
@@ -70,7 +68,7 @@ function ObservationsCard(){
       <button className="secondary" onClick={regenerateObservations}>Regenerate from stats</button>
       <Msg k="obs" style={{fontSize: 12, color: 'var(--muted)'}}/>
     </div>
-    {OBS.map(([k, name]) => <div key={k} className="obs-group">
+    {sportLogic().observationSections.map(([k, name]) => <div key={k} className="obs-group">
       <div className="gh">{name}</div>
       <SharedInput multiline edit={'obs-'+k} value={state.observations[k].join('\n')} onChange={v => onObsEdit(k, v)}/>
     </div>)}
