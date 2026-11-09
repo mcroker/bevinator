@@ -6,7 +6,7 @@
 ---------------------------------------------------------------- */
 
 import { state } from './state';
-import type { EventType, HalfNum, TagEvent, TrackMark } from './types';
+import type { EventType, PeriodNum, TagEvent, TrackMark } from './types';
 import { def, isSuggested } from './catalogue';
 import { eventSeconds, marksIn } from './track';
 import type { Guess, Made } from './engines/types';
@@ -29,12 +29,12 @@ export function blanks(e: TagEvent, g: Guess | null): Guess | null {
 /* ---- What the engines share ---- */
 
 /** A suggested event at a mark's (or marker's) moment. */
-export const made = (id: string, type: EventType, m: {half: HalfNum; time: string; t: number}, auto: Made['auto']): Made =>
+export const made = (id: string, type: EventType, m: {half: PeriodNum; time: string; t: number}, auto: Made['auto']): Made =>
   ({id, type, half: m.half, time: m.time, videoTime: m.t, auto});
 /** The events that count: not suggestions (nor rejected ones). */
 export const real = () => state.events.filter(e => !isSuggested(e));
 /** One of these types is tagged (or taken) in this window: no suggestion is wanted for it. */
-export const taggedNear = (types: string[], half: HalfNum, from: number, to: number) =>
+export const taggedNear = (types: string[], half: PeriodNum, from: number, to: number) =>
   real().some(e => e.half === half && types.includes(e.type) && (eventSeconds(e) ?? -1e9) >= from && (eventSeconds(e) ?? 1e9) <= to);
 /** Whose ball it was last, by the clicks up to t. */
-export const lastPoss = (half: HalfNum, t: number) => marksIn(half).filter(m => m.kind === 'zone' && m.poss && m.t <= t).pop()?.poss;
+export const lastPoss = (half: PeriodNum, t: number) => marksIn(half).filter(m => m.kind === 'zone' && m.poss && m.t <= t).pop()?.poss;

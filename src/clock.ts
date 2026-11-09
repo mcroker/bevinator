@@ -4,7 +4,7 @@
 
 import { state } from './state';
 import { changed } from './store';
-import type { HalfNum, TimeSource } from './types';
+import type { PeriodNum, TimeSource } from './types';
 import { pushClock } from './sync/sync';
 
 let timeSource: TimeSource | null = null;
@@ -124,7 +124,7 @@ export function videoSeconds(): number {
 }
 
 /** The half the recording is in right now, when the time source knows. */
-export function videoHalf(): HalfNum | null {
+export function videoHalf(): PeriodNum | null {
   return timeSource?.half?.() ?? null;
 }
 

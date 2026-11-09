@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { state } from '../../../../state';
 import { veoCue } from '../../../../ext/veo';
-import { cueHalfStarts, cueTrackMarks, cueWindowMarkers, halfStarts as cueHalves, whenFrom } from '../../../../ext/cues';
+import { cuePeriodStarts, cueTrackMarks, cueWindowMarkers, periodStarts as cueHalves, whenFrom } from '../../../../ext/cues';
 
 /* Veo's markers, read as Veo's source reads them (veoCue), then through
    the host's generic cue code. */
@@ -9,10 +9,10 @@ type M = {label: string; seconds: number};
 const cues = (ms: M[]) => ms.map(veoCue);
 const veoIdOf = (m: M) => veoCue(m).id;
 const veoTrackMarks = (ms: M[]) => cueTrackMarks(cues(ms));
-const veoHalfStarts = (ms: M[]) => cueHalfStarts(cues(ms));
-const halfStarts = (ms: M[]) => cueHalves(cues(ms));
+const veoHalfStarts = (ms: M[]) => cuePeriodStarts(cues(ms));
+const periodStarts = (ms: M[]) => cueHalves(cues(ms));
 const veoWindowMarkers = (ms: M[]) => cueWindowMarkers(cues(ms));
-import { halfOf, videoLabelAt } from '../../../../session/video';
+import { periodOf, videoLabelAt } from '../../../../session/video';
 
 const MS = [
   {label: 'Half start', seconds: 60}, {label: 'Lineout', seconds: 300}, {label: 'Try', seconds: 500},
@@ -57,23 +57,23 @@ describe('Veo markers', () => {
     const one = MS.filter(m => m.seconds !== 2700);
     const h2 = {id: 'h2', kind: 'period' as const, value: 'start', half: 2 as const, t: 2690, time: '00:00'};
     state.marks = [];
-    expect(halfStarts(one)).toEqual([60]);
+    expect(periodStarts(one)).toEqual([60]);
     state.marks = [h2];
-    expect(halfStarts(one)).toEqual([60, 2690]);
+    expect(periodStarts(one)).toEqual([60, 2690]);
     // So Veo's second-half scrum is the second half's.
     expect(veoTrackMarks(one).find(m => m.id === 'veo-sc-30000')).toMatchObject({half: 2, time: '05:13'});
     // Veo's start after Trace's H2 isn't H1's: Trace's own H1 start, else the video's.
     state.marks = [h2, {...h2, id: 'h1', half: 1, t: 50}];
-    expect(halfStarts([{label: 'Half start', seconds: 2800}])).toEqual([50, 2690]);
+    expect(periodStarts([{label: 'Half start', seconds: 2800}])).toEqual([50, 2690]);
     state.marks = [h2];
-    expect(halfStarts([{label: 'Half start', seconds: 2800}])).toEqual([0, 2690]);
+    expect(periodStarts([{label: 'Half start', seconds: 2800}])).toEqual([0, 2690]);
     state.marks = [];
   });
 
   test('match time within the half', () => {
-    expect(halfOf(2699, [60, 2700])).toBe(1);
-    expect(halfOf(2700, [60, 2700])).toBe(2);
-    expect(halfOf(4000, [60])).toBe(1);
+    expect(periodOf(2699, [60, 2700])).toBe(1);
+    expect(periodOf(2700, [60, 2700])).toBe(2);
+    expect(periodOf(4000, [60])).toBe(1);
     expect(videoLabelAt(2760, [60, 2700])).toBe('01:00');
     expect(videoLabelAt(90, [])).toBe('01:30');
   });

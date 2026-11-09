@@ -12,7 +12,7 @@
 
 import { state, type View } from '../../state';
 import { command } from '../../session/link';
-import { getVideo, halvesKnown, videoNow } from '../../session/video';
+import { getVideo, periodsKnown, videoNow } from '../../session/video';
 import { clockLabel } from '../../clock';
 import { useStore, useVideo } from '../../ui/hooks';
 import { keyFor } from '../../keys';
@@ -71,7 +71,7 @@ export function PlaybackOptions({view = state.view}: {view?: View}){
    picked by hand, except on a pass that shows the whole match (Details,
    Report), where H1 / H2 is what's shown, not where the video is. */
 function Half(){
-  const known = halvesKnown(getVideo()?.halfStarts ?? []);
+  const known = periodsKnown(getVideo()?.periodStarts ?? []);
   if(known) return <span className="lt-nb-half" title="From Veo's Half start markers">H{halfNow()}</span>;
   if(PASS_DEFS[state.view].wholeMatch) return null;
   const h = state.currentHalf;
@@ -107,7 +107,7 @@ export function NowBar({own}: {own?: boolean}){
   useVideo();
   // In a window of its own (Windows ▾), the panel shows a line in its place.
   if(!own && windowOpen('control')) return <p className="lt-vc-out">Playback controls: in their own window</p>;
-  const known = halvesKnown(getVideo()?.halfStarts ?? []);
+  const known = periodsKnown(getVideo()?.periodStarts ?? []);
   return <div className="card lt-nowbar">
     <div className="lt-nb-line">
       <span className="lt-nb-time" title={known ? 'Match time in the half' : 'Video time: no Half start markers in Veo yet'}>{clockLabel()}</span>

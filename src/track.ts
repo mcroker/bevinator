@@ -10,7 +10,7 @@
 
 import { changed } from './store';
 import { state } from './state';
-import type { EventType, Half, HalfNum, Stoppage, TagEvent, TrackMark, ZoneKey } from './types';
+import type { EventType, Half, PeriodNum, Stoppage, TagEvent, TrackMark, ZoneKey } from './types';
 import { canSeek, currentSeconds, currentTime, currentVideoSeconds, timeLabelAt, videoHalf } from './clock';
 import { newId } from './ids';
 import { deleteMark, patchEvent, putMark } from './sync/sync';
@@ -127,7 +127,7 @@ function redundant(all: TrackMark[], i: number): boolean {
 /** The mark behind what the Track band shows at t: whatever stopped the
     clock (yellow), else made the ball dead (grey), else the latest
     position (blue / red). */
-export function colourCause(t: number, half: HalfNum): string | null {
+export function colourCause(t: number, half: PeriodNum): string | null {
   let clockOff: TrackMark | null = null, dead: TrackMark | null = null, zone: TrackMark | null = null, start: TrackMark | null = null;
   for(const m of marksIn(half)){
     if(m.t > t) break;
@@ -181,11 +181,11 @@ export function setPieceWinner(m: TrackMark): 'us' | 'opp' | undefined {
   return w === 'us' || w === 'opp' ? w : undefined;
 }
 
-export const ballTracked = (half: HalfNum) => state.marks.some(m => m.half === half && (m.kind === 'ball' || m.kind === 'period'));
+export const ballTracked = (half: PeriodNum) => state.marks.some(m => m.half === half && (m.kind === 'ball' || m.kind === 'period'));
 
 /** What holds at second t of a half. Each half is dead ball until its start
     (Half start, Kick-off, or the first click), which is the kick-off. */
-export function contextAt(t: number, half: HalfNum): Context {
+export function contextAt(t: number, half: PeriodNum): Context {
   const c: Context = {ball: 'dead', clock: 'on'};
   for(const m of marksIn(half)){
     if(m.t > t) break;
@@ -223,7 +223,7 @@ export function stepContext(c: Context, m: TrackMark){
     a restart kick, a set piece, a half's kick-off): where the ball is and
     whose are still to say. A set piece whose winner and place are known
     has said both. */
-export function awaitingPlace(t: number, half: HalfNum): boolean {
+export function awaitingPlace(t: number, half: PeriodNum): boolean {
   const c = contextAt(t, half);
   if(c.ball === 'dead') return true;
   const last = marksIn(half).filter(m => m.t <= t && (m.kind === 'zone' || m.kind === 'ball' || m.kind === 'period')).pop();
@@ -260,9 +260,9 @@ export function contextLabel(c: Context | null): string {
     video, time runs on through half-time, so the span from the whistle
     to the second-half kick-off is one span and Review skips it whole;
     live, the clock restarts each half, so spans stop at the half. */
-export function deadSpans(half: Half): {half: HalfNum; start: number; end: number | null; id: string}[] {
-  const out: {half: HalfNum; start: number; end: number | null; id: string}[] = [];
-  let open: {half: HalfNum; start: number; end: number | null; id: string} | null = null;
+export function deadSpans(half: Half): {half: PeriodNum; start: number; end: number | null; id: string}[] {
+  const out: {half: PeriodNum; start: number; end: number | null; id: string}[] = [];
+  let open: {half: PeriodNum; start: number; end: number | null; id: string} | null = null;
   // A set piece given a penalty or free kick is a whistle (awardedAt).
   const goesDead = (m: TrackMark) => (m.kind === 'ball' && m.value === 'dead') || (m.kind === 'period' && m.value === 'end') || awardedAt(m);
   // Live again: a position (play is on), a half's start (its kick-off),
@@ -353,7 +353,7 @@ export function markRestartKick(): TrackMark | null {
 
 /* ---- marking ---- */
 
-function addMark(m: Omit<TrackMark, 'id' | 'half' | 'time' | 't'>, lead = 0, at?: number, inHalf?: HalfNum): TrackMark | null {
+function addMark(m: Omit<TrackMark, 'id' | 'half' | 'time' | 't'>, lead = 0, at?: number, inHalf?: PeriodNum): TrackMark | null {
   // inHalf: a half's whistle marked for a given half (Confirm's Halves), before the video can tell.
   const half = inHalf ?? videoHalf() ?? (state.currentHalf === 'all' ? null : state.currentHalf);
   if(!half) return null;
@@ -389,7 +389,7 @@ export function markZoneKey(zone: ZoneKey, poss?: 'us' | 'opp'): string | null {
 
 /** Which way we attack on the camera in a half, given H1's (the extension's
     "H1 attack"): the ends change at half-time. */
-export const attacksLeft = (h1Left: boolean, half: HalfNum) => h1Left === (half === 1);
+export const attacksLeft = (h1Left: boolean, half: PeriodNum) => h1Left === (half === 1);
 const SNAP = 2; // seconds
 
 function markZoneNow(zone: ZoneKey, poss?: 'us' | 'opp', p?: {x: number; y: number}): string | null {
@@ -569,7 +569,7 @@ export function offenderAtAdvantage(e: TagEvent): 'us' | 'opp' | undefined {
    A dead ball ends any advantage, and one signalled more than
    ADVANTAGE_FOR before is taken as over. */
 export const ADVANTAGE_FOR = 30;
-export function advantageInPlay(t: number, half: HalfNum): TagEvent | undefined {
+export function advantageInPlay(t: number, half: PeriodNum): TagEvent | undefined {
   const marks = marksIn(half);
   const stop = (m: TrackMark) => (m.kind === 'ball' && m.value === 'dead') || m.kind === 'period';
   const s = marks.filter(m => stop(m) && m.t <= t).pop();
@@ -587,7 +587,7 @@ export function advantageInPlay(t: number, half: HalfNum): TagEvent | undefined 
    WHISTLE_AFTER before its whistle), or at t when it was dead already;
    the kick is Trace's dead-ball Kick mark, or an event of a `deadKick`
    type, before the ball is next live. */
-export function kickAfter(t: number, half: HalfNum): number | undefined {
+export function kickAfter(t: number, half: PeriodNum): number | undefined {
   const marks = marksIn(half);
   const isDead = (m: TrackMark) => (m.kind === 'ball' && m.value === 'dead') || (m.kind === 'period' && m.value === 'end');
   const live = (m: TrackMark) => m.kind === 'zone' || (m.kind === 'ball' && m.value === 'live') || (m.kind === 'period' && m.value === 'start');
@@ -671,7 +671,7 @@ function giveReason(m: TrackMark, reason: Stoppage, to: 'us' | 'opp' | undefined
 /* The same for a set piece given a penalty or free kick (awardedAt): the
    click after it, with no Kick marked between, is the tap, set on its
    linked event if it has no option yet (tagging.ts setPieceAward). */
-function awardedTap(t: number, half: HalfNum){
+function awardedTap(t: number, half: PeriodNum){
   const ms = marksIn(half).filter(m => m.t <= t);
   const last = [...ms].reverse().find(m => awardedAt(m) || (m.kind === 'ball' && m.value === 'dead') || m.kind === 'zone');
   if(!last || !awardedAt(last) || ms.some(m => m.kind === 'kick' && m.t > last.t)) return;
@@ -778,7 +778,7 @@ export function toggleMatchClock(): TrackMark | null {
 }
 
 /** The start or end of a half: the end is the final whistle. */
-export function markPeriod(value: 'start' | 'end', half?: HalfNum): TrackMark | null {
+export function markPeriod(value: 'start' | 'end', half?: PeriodNum): TrackMark | null {
   return addMark({kind: 'period', value}, 0, undefined, half);
 }
 
@@ -907,13 +907,13 @@ export function markLabel(m: TrackMark): string {
 
 /** Has this half had the ball's position tracked? Then 22m entries come
     from it rather than from the entry buttons. */
-export const zonesTracked = (half: HalfNum) => state.marks.some(m => m.half === half && m.kind === 'zone');
+export const zonesTracked = (half: PeriodNum) => state.marks.some(m => m.half === half && m.kind === 'zone');
 
 /** Entries from the ball's position: into a zone that's an entry for the
     side with the ball (its `entry`: rugby's their 22 with our ball, or
     ours with theirs). How it got there is the sport's (rugby's engine:
     kicked or carried). */
-export function trackedEntries(half: HalfNum): {t: number; side: 'us' | 'opp'; m: TrackMark}[] {
+export function trackedEntries(half: PeriodNum): {t: number; side: 'us' | 'opp'; m: TrackMark}[] {
   const out: {t: number; side: 'us' | 'opp'; m: TrackMark}[] = [];
   let zone: string | undefined, poss: string | undefined;
   for(const m of marksIn(half)){

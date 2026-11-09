@@ -6,9 +6,9 @@
 
 import type { TimeSource } from '../types';
 import { command } from './link';
-import { getVideo, halfOf, halvesKnown, setVideo, videoLabelAt, videoNow } from './video';
+import { getVideo, periodOf, periodsKnown, setVideo, videoLabelAt, videoNow } from './video';
 
-const starts = () => getVideo()?.halfStarts ?? [];
+const starts = () => getVideo()?.periodStarts ?? [];
 
 export const remoteTime: TimeSource = {
   seconds: videoNow,
@@ -22,5 +22,5 @@ export const remoteTime: TimeSource = {
   play: () => command('play'),
   pause: () => command('pause'),
   playing: () => !!getVideo() && !getVideo()!.paused,
-  half: () => halvesKnown(starts()) ? halfOf(videoNow(), starts()) : null,
+  half: () => periodsKnown(starts()) ? periodOf(videoNow(), starts()) : null,
 };

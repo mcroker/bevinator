@@ -21,8 +21,8 @@ import type { StorageAdapter } from '../persistence';
 import type { TrackMark } from '../types';
 import { disconnect, onCommand, postVideo } from '../session/link';
 import type { Bus } from '../session/bus';
-import { getVideo, halfOf, halvesKnown, type VideoState } from '../session/video';
-import { cueAt, cueTrackMarks, cueWindowMarkers, halfStarts, ownStart, playerTime, rehalveEvents, setCues, whenFrom } from './cues';
+import { getVideo, periodOf, periodsKnown, type VideoState } from '../session/video';
+import { cueAt, cueTrackMarks, cueWindowMarkers, periodStarts, ownStart, playerTime, rehalveEvents, setCues, whenFrom } from './cues';
 import type { Player, SourceInfo, VideoSource } from './source';
 import { movePlace } from '../measure';
 import { createVideoPlace, type VideoPlace } from './video-place';
@@ -79,7 +79,7 @@ export async function mountRecording(source: VideoSource, key: string, deps: Hos
     const p = player();
     postVideo(p ? {
       t: p.time(), at: Date.now(), paused: p.paused(), rate: p.rate(), muted: p.muted(), duration: p.duration(), status: p.status(),
-      halfStarts: halfStarts(), markers, cam: videoPlace?.status() ?? null, noCam,
+      periodStarts: periodStarts(), markers, cam: videoPlace?.status() ?? null, noCam,
       source: {name: source.name, cues: !!source.cues, camera: !!source.camera, rates: p.rates, ...(info?.score ? {score: info.score} : {})},
     } : null);
   };
@@ -151,7 +151,7 @@ export async function mountRecording(source: VideoSource, key: string, deps: Hos
     if(!deps.isCurrent()) return;
     if(!model){ noCam = true; sendVideo(); return; }
     // The half of the frame being clicked, else the half being tagged.
-    videoPlace = createVideoPlace(model, p0, key, halfNow, () => sendVideo(), () => halfStarts()[0] ?? null);
+    videoPlace = createVideoPlace(model, p0, key, halfNow, () => sendVideo(), () => periodStarts()[0] ?? null);
     const vp = videoPlace;
     setCameraLook(t => vp.lookAt(t));
     setVideoClicks();
@@ -170,7 +170,7 @@ export async function mountRecording(source: VideoSource, key: string, deps: Hos
   function defaults(){
     if(!info || !matchLoaded()) return;
     if(!state.team && !state.opp && info.teams) setTeams(info.teams[0], info.teams[1]);
-    const w = whenFrom(info, halfStarts()[0]);
+    const w = whenFrom(info, periodStarts()[0]);
     if(w.date && state.date !== w.date && (!state.date || state.date === auto.date)) setDate(w.date);
     if(w.time && state.time !== w.time && (!state.time || state.time === auto.time)) setTime(w.time);
     auto = {date: w.date || auto.date, time: w.time || auto.time};
@@ -224,7 +224,7 @@ export async function mountRecording(source: VideoSource, key: string, deps: Hos
   let decisionsSig = '';
   const unsub = subscribe(() => {
     if(!deps.isCurrent()) return;
-    // Trace's own half starts set the halves when the source has none (halfStarts).
+    // Trace's own half starts set the halves when the source has none (periodStarts).
     const d = state.dismissed.join()+'#'+state.accepted.join()+'#'+JSON.stringify(state.veoTimes)+'#'+ownStart(1)+'/'+ownStart(2);
     // Read the cues afresh: a half start rejected, restored or moved
     // moves the halves the others fall in.
@@ -242,12 +242,12 @@ export async function mountRecording(source: VideoSource, key: string, deps: Hos
     sendVideo();
     watchScan(); // before the playlist jumps the dead spell
     followPlay(p.time(), !p.paused(), p.duration());
-    const starts = halfStarts();
-    if(!halvesKnown(starts)) return;
+    const starts = periodStarts();
+    if(!periodsKnown(starts)) return;
     // As the suggestions: not from a club match that's still loading.
     let dirty = matchLoaded() && rehalveEvents(starts);
     // On Stats the half buttons pick what to show, so playback leaves them be.
-    const h = halfOf(p.time(), starts);
+    const h = periodOf(p.time(), starts);
     if(state.currentHalf !== 'all' && state.view !== 'stats' && h !== state.currentHalf){ setHalf(h, true); dirty = true; }
     if(dirty) changed();
   };

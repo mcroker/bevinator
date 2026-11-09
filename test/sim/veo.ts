@@ -18,9 +18,9 @@ import { startApp } from '../../src/app';
 import { suggestFromTrack, acceptSuggestion } from '../../src/engines';
 import { markZone, setExternalMarks } from '../../src/track';
 import { setHalf } from '../../src/tagging';
-import { halfOf, halvesKnown } from '../../src/session/video';
+import { periodOf, periodsKnown } from '../../src/session/video';
 import { VEO, type VeoMarker } from '../../src/ext/veo';
-import { cueTrackMarks, halfStarts, playerTime, rehalveEvents, setCues } from '../../src/ext/cues';
+import { cueTrackMarks, periodStarts, playerTime, rehalveEvents, setCues } from '../../src/ext/cues';
 import { checkWhy, confirmDecide, decideEvent, detailsClick, PASS_DEFS, passKey, setVeoTime, setView, veoChoice } from '../../src/ext/passes';
 import { chooseOn, reviewChoose } from '../../src/review';
 import { setSquadFromText } from '../../src/players';
@@ -64,10 +64,10 @@ export async function simVeo(markers: VeoMarker[], duration = 5400){
   /* What the Veo tab does after anything changes. */
   function settle(){
     setExternalMarks(cueTrackMarks(VEO.cues!()).filter(m => !state.dismissed.includes(m.id)));
-    const starts = halfStarts();
-    if(halvesKnown(starts)){
+    const starts = periodStarts();
+    if(periodsKnown(starts)){
       rehalveEvents(starts);
-      const h = halfOf(video.currentTime, starts);
+      const h = periodOf(video.currentTime, starts);
       if(state.currentHalf !== 'all' && state.view !== 'stats' && h !== state.currentHalf) setHalf(h, true);
     }
     for(let i = 0; i < 10 && suggestFromTrack(); i++);

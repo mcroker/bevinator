@@ -15,7 +15,7 @@ import { HalfToggle, ResumeNote, Tabs, UndoBar } from '../../ui/Top';
 import { TagPanels } from '../../ui/TagPanels';
 import { ReportPanel } from '../../ui/Report';
 import { openReview } from '../../review';
-import { getVideo, halvesKnown } from '../../session/video';
+import { getVideo, periodsKnown } from '../../session/video';
 import { PASS_DEFS, listPlace, setView, toggleKeys, toggleListSide } from '../passes';
 import { KeysPane } from './Keys';
 import { NowBar } from './PlayBar';
@@ -131,7 +131,7 @@ function Panel({controls}: {controls: PanelControls}){
   useVideo();
   const v = state.view;
   const cls = 'app veo-mode'+modeClasses()+' '+v+'-view'+(state.allTags ? ' all-tags' : '')
-    +(halvesKnown(getVideo()?.halfStarts ?? []) ? '' : ' no-halves')+(getVideo()?.cam ? ' has-camera' : '');
+    +(periodsKnown(getVideo()?.periodStarts ?? []) ? '' : ' no-halves')+(getVideo()?.cam ? ' has-camera' : '');
   const edit = (id: string) => { openReview(id); setView('review'); };
   const place = listPlace(v);
   // The panel is the screen's height: the header and the match bar at the

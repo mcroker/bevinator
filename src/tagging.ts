@@ -4,7 +4,7 @@
 
 import { state, type Tab } from './state';
 import { changed } from './store';
-import type { EventType, Half, HalfNum, TagEvent, TagMode } from './types';
+import type { EventType, Half, PeriodNum, TagEvent, TagMode } from './types';
 import { canSeek, currentSeconds, currentTime, currentVideoSeconds, videoHalf } from './clock';
 import { CATALOGUE, attrOn, awardTypes, def, eventLabel, eventSide, isEventType, isOpenSuggestion, isSetPiece, isSuggested, roleKey, winnerOf, type PTagDef, type QuickDef } from './catalogue';
 import { ballLiveAt, contextAt, markLabel } from './track';
@@ -61,7 +61,7 @@ function syncHalfToVideo(){
 /* A new tag: videoTime only when tagging against a recording, so live
    match files carry no empty field. No outcome means Phase 2 adds it.
    `at`: a moment other than now (the whistle a why was answered for). */
-function addEvent(type: EventType, half: HalfNum, outcome?: string, attrs?: Record<string, string>, at?: Moment): TagEvent {
+function addEvent(type: EventType, half: PeriodNum, outcome?: string, attrs?: Record<string, string>, at?: Moment): TagEvent {
   const e: TagEvent = {id: newId(), type, half, time: (at?.time ?? currentTime()).slice(0, 8)};
   if(outcome) e.outcome = outcome;
   if(attrs && Object.keys(attrs).length) e.attrs = {...attrs};
@@ -75,7 +75,7 @@ function addEvent(type: EventType, half: HalfNum, outcome?: string, attrs?: Reco
 }
 
 /** A moment in a half, as a Track mark has it (seconds, and as shown). */
-export interface Moment { half: HalfNum; t: number; time: string }
+export interface Moment { half: PeriodNum; t: number; time: string }
 
 export function setTab(name: Tab){
   state.tab = name;

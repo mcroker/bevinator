@@ -11,7 +11,7 @@ import { state } from './state';
 import { perVersion } from './store';
 import { attrOf, fits, isSuggested } from './catalogue';
 import { ballTracked, marksIn, stepContext, trackedEntries, ZONES, type Context } from './track';
-import type { EventType, Half, HalfNum, MatchStats, TagEvent, ZoneKey } from './types';
+import type { EventType, Half, PeriodNum, MatchStats, TagEvent, ZoneKey } from './types';
 import { sportLogic } from './sports';
 
 const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : null;
@@ -20,7 +20,7 @@ const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : null;
    end (marked in Track). Without an end, a half's last span has nothing
    to close it and isn't counted. */
 export function flowStats(half: Half){
-  const halves: HalfNum[] = half === 'all' ? [1, 2] : [half];
+  const halves: PeriodNum[] = half === 'all' ? [1, 2] : [half];
   let total = 0, live = 0, clockOff = 0;
   const poss = {us: 0, opp: 0, none: 0};
   const zone = Object.fromEntries(ZONES.map(z => [z.key, {us: 0, opp: 0, none: 0}])) as Record<ZoneKey, {us: number; opp: number; none: number}>;

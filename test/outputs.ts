@@ -17,7 +17,7 @@ import { generateObservations } from '../src/observations';
 import { addReportSlides } from '../src/deck';
 import { availableReports, blocksFor, columnsShown, reportById } from '../src/report';
 import { fakePptx } from './fakePptx';
-import type { HalfNum } from '../src/types';
+import type { PeriodNum } from '../src/types';
 
 const json = (v: unknown) => JSON.stringify(v, null, 2)+'\n';
 
@@ -55,7 +55,7 @@ export async function snapshotOutputs(dir: string, name: string){
   // Trace's play, every 5 s through each half's marks, and why each dead ball might be.
   const play: Record<string, unknown[]> = {};
   const reasons: Record<string, unknown> = {};
-  for(const h of [1, 2] as HalfNum[]){
+  for(const h of [1, 2] as PeriodNum[]){
     const ms = marksIn(h);
     play[h] = [];
     if(!ms.length) continue;

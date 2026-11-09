@@ -8,7 +8,7 @@
 import { state, type ListId, type MsgKey, type PlayFilter, type View } from '../state';
 import { changed } from '../store';
 import { say } from '../flash';
-import type { EventType, HalfNum, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
+import type { EventType, PeriodNum, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
 import { fmtClock, pauseVideo, playVideo, seekVideo, timeLabelAt, videoHalf, videoPlaying, videoSeconds } from '../clock';
 import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateOf, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected, isOpenPlay, suggestedLabel } from '../catalogue';
 import { sport, sportLogic } from '../sports';
@@ -28,7 +28,7 @@ import {
 import { currentStep, isClickStep, measureClick, noneAfter, pendingStep, replace, timedClip, timedList, selectTimed, timeAfter } from '../measure';
 import { addPlayer, nextPlayerEvent, playerClip, playerName, playerTag, selectPlayerEvent } from '../players';
 import { command, isHost, onCommand } from '../session/link';
-import { getVideo, halvesKnown, videoNow } from '../session/video';
+import { getVideo, periodsKnown, videoNow } from '../session/video';
 import type { Workflow } from '../types';
 import { setPlayDefaults } from '../play-filter';
 import type { Segment } from './playlist';
@@ -39,14 +39,14 @@ import type { ClickFn, ControlsFn } from './video-place';
 import { use } from '../usage';
 
 /** The half the video is in, else the one being tagged. */
-export const halfNow = (): HalfNum => videoHalf() ?? (state.currentHalf === 2 ? 2 : 1);
+export const halfNow = (): PeriodNum => videoHalf() ?? (state.currentHalf === 2 ? 2 : 1);
 const now = () => videoSeconds();
 
 /* Passes marked `wholeMatch` (Details, Stats) open on the whole match;
    Stats' H1 / H2 / Match only filter what is shown. Coming back to a
    tagging pass returns to the half you left, unless the video says which
    half. Setup (`keepHalf`) leaves it alone. */
-let lastHalf: HalfNum = 1;
+let lastHalf: PeriodNum = 1;
 export function setView(next: View){
   if(state.view === 'tag' && state.currentHalf !== 'all') lastHalf = state.currentHalf;
   // A discrete pass plays an item at a time, each opened: playback
@@ -98,7 +98,7 @@ export function chooseWorkflow(w: Workflow){
 }
 
 /** No Veo half markers: the H1 / H2 buttons beside the time. */
-export function pickHalf(h: HalfNum){ setHalf(h); }
+export function pickHalf(h: PeriodNum){ setHalf(h); }
 
 /* ---- Track's messages ---- */
 
@@ -130,7 +130,7 @@ const confirmTodo = (): Item[] => { const d = discreteOf('confirm'); return d ? 
    try, conversion and set piece is. Veo doesn't always mark the halves:
    Confirm asks for any whistle missing, before the rest, and marks it
    where the video is (Trace's period marks, as its half button). */
-export type HalfWhistle = {half: HalfNum; value: 'start' | 'end'; name: string};
+export type HalfWhistle = {half: PeriodNum; value: 'start' | 'end'; name: string};
 const WHISTLES: HalfWhistle[] = [
   {half: 1, value: 'start', name: 'H1 start'}, {half: 1, value: 'end', name: 'Half-time'},
   {half: 2, value: 'start', name: 'H2 start'}, {half: 2, value: 'end', name: 'Full-time'},
@@ -728,7 +728,7 @@ export function videoOverlay(): Overlay {
    ball's offence, or the event itself), draggable to move it; with
    Position & possession on, every located event for a few seconds from
    its moment, as the names show. */
-export type Pin = {id: string; half: HalfNum; pos?: {x: number; y: number}; end?: {x: number; y: number}; label: string; tone?: Team; open?: boolean};
+export type Pin = {id: string; half: PeriodNum; pos?: {x: number; y: number}; end?: {x: number; y: number}; label: string; tone?: Team; open?: boolean};
 const PIN_FOR = 4; // seconds a located event's pin stays up while playing through
 
 function openPlaced(): TagEvent | null {
@@ -783,7 +783,7 @@ function halfEnd(msg: MsgKey){
   const m = markPeriod('end');
   if(m) say(msg, markLabel(m));
   // No half markers from Veo: tagging moves on to the second half.
-  if(half === 1 && !halvesKnown(getVideo()?.halfStarts ?? [])) setHalf(2);
+  if(half === 1 && !periodsKnown(getVideo()?.periodStarts ?? [])) setHalf(2);
 }
 
 /* Trace is kept to the minimum at speed: the ball dead (why is worked
@@ -819,7 +819,7 @@ function trackAdds(): AddBtn[] {
    Half-time / Full-time, then lit once it's over. As halfOver, it goes by
    the video's time, so back before kick-off it's Half start again: greyed
    out if the half already has a start later on (⇆ in the list moves it). */
-function halfButton(half: HalfNum, msg: MsgKey): AddBtn {
+function halfButton(half: PeriodNum, msg: MsgKey): AddBtn {
   const t = now(), marks = marksIn(half);
   const last = marks.filter(m => m.kind === 'period' && m.t <= t).pop();
   const end = half === 2 ? 'Full-time' : 'Half-time';

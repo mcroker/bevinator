@@ -13,7 +13,7 @@ export type {
 export type {
   AskField, AttrDef, DeadReason, Def, OutcomeDef, PTagDef, QuickDef, Rel, Restart, RestartHow, Section, Side, Step, Tone, When, WinnerDef,
 } from '../catalogue';
-export type { CardTeam, Capture, FlowStats, MarkerShape, MatchCard, HalfNum, MapItem, MatchStats, Observations, PitchMap, Preset, Stoppage, TagEvent, TrackMark } from '../types';
+export type { CardTeam, Capture, FlowStats, MarkerShape, MatchCard, PeriodNum, MapItem, MatchStats, Observations, PitchMap, Preset, Stoppage, TagEvent, TrackMark } from '../types';
 export type { WordKey } from '../words';
 export type { ReportDef, SectionDef } from '../report/types';
 export type { Metric } from '../report/metric';

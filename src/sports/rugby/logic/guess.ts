@@ -8,7 +8,7 @@
    changes the match.
 ---------------------------------------------------------------- */
 
-import { matchEvents, attrOf, isSetPiece, def, isSuggested, putInKey, winnerOutcome, isRejected, contextAt, eventSeconds, marksIn, offenderAtAdvantage, restartOf, whistleEvent, whistleOf, isDeadMark, type HalfNum, type Stoppage, type TagEvent, type TrackMark, type Restart, type DeadReason, type Why, type Guess } from '../../../sport-sdk';
+import { matchEvents, attrOf, isSetPiece, def, isSuggested, putInKey, winnerOutcome, isRejected, contextAt, eventSeconds, marksIn, offenderAtAdvantage, restartOf, whistleEvent, whistleOf, isDeadMark, type PeriodNum, type Stoppage, type TagEvent, type TrackMark, type Restart, type DeadReason, type Why, type Guess } from '../../../sport-sdk';
 import { DEAD_REASONS } from '../data/reasons';
 import { ZONES } from '../data/zones';
 
@@ -25,7 +25,7 @@ const up = (z?: string) => ZONES.findIndex(x => x.key === z);   // 0 = their 22:
 
 /** The first position clicked after t, if it comes soon and before the
     ball goes dead again. */
-function nextPosition(half: HalfNum, t: number, within = AFTER): TrackMark | null {
+function nextPosition(half: PeriodNum, t: number, within = AFTER): TrackMark | null {
   for(const m of marksIn(half)){
     if(m.t <= t) continue;
     if(m.t - t > within) return null;
@@ -37,7 +37,7 @@ function nextPosition(half: HalfNum, t: number, within = AFTER): TrackMark | nul
 
 /** The dead-ball mark a moment belongs to: the latest whistle at or
     before t, while the ball is still dead. */
-function deadMarkAt(half: HalfNum, t: number): TrackMark | null {
+function deadMarkAt(half: PeriodNum, t: number): TrackMark | null {
   if(contextAt(t, half).ball !== 'dead') return null;
   return marksIn(half).filter(m => m.t <= t && isDeadMark(m)).pop() ?? null;
 }

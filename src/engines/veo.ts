@@ -12,7 +12,7 @@
 ---------------------------------------------------------------- */
 
 import { state } from '../state';
-import type { HalfNum, TagEvent, TrackMark } from '../types';
+import type { PeriodNum, TagEvent, TrackMark } from '../types';
 import { attacksLeft, isExternal, marksIn } from '../track';
 import { lastPoss, made, taggedNear, type Why } from '../infer';
 import { sport, sportLogic, type CueDef } from '../sports';
@@ -52,7 +52,7 @@ export function cameraCentredAfter(from: number, within = 180): number | null {
    second half). Averaged over a few seconds round the marker, and only
    when it's clearly one end (outside the middle 40%). */
 const LOOK_FROM = -5, LOOK_TO = 2, LOOK_EDGE = 0.3;
-function cameraSide(half: HalfNum, t: number): Why<'us' | 'opp'> | undefined {
+function cameraSide(half: PeriodNum, t: number): Why<'us' | 'opp'> | undefined {
   if(!cameraLook || !state.camera.attack) return undefined;
   const at: number[] = [];
   for(let s = t + LOOK_FROM; s <= t + LOOK_TO; s += 0.5){ const f = cameraLook(s); if(f != null && isFinite(f)) at.push(f); }
@@ -71,12 +71,12 @@ function cameraSide(half: HalfNum, t: number): Why<'us' | 'opp'> | undefined {
 }
 
 /** Veo's markers in a half (evidence: not in Trace's play, but for its half starts and ends). */
-const veoMarkers = (half: HalfNum) => state.external.filter(m => m.half === half && m.kind !== 'period');
+const veoMarkers = (half: PeriodNum) => state.external.filter(m => m.half === half && m.kind !== 'period');
 
 /** Whose a marker's event was (a score's), and why: the end the camera
     faced at the marker, then at the one it follows (a conversion's try),
     else who had the ball before that. */
-function scoreSide(half: HalfNum, m: TrackMark, ext: TrackMark[]): Why<'us' | 'opp'> | undefined {
+function scoreSide(half: PeriodNum, m: TrackMark, ext: TrackMark[]): Why<'us' | 'opp'> | undefined {
   const after = cueOf(m)?.side?.after;
   const tr = !after ? m : ext.filter(x => x.cue === after && x.t < m.t && m.t - x.t < 300).pop();
   const here = cameraSide(half, m.t);
@@ -89,7 +89,7 @@ function scoreSide(half: HalfNum, m: TrackMark, ext: TrackMark[]): Why<'us' | 'o
 }
 
 function veoEvents(out: Made[]){
-  for(const half of [1, 2] as HalfNum[]){
+  for(const half of [1, 2] as PeriodNum[]){
     const ext = veoMarkers(half);
     for(const m of ext){
       // By Veo's own time, so a marker moved in Confirm keeps its event.

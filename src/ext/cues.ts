@@ -6,9 +6,9 @@
 import { state } from '../state';
 import { fmtClock } from '../clock';
 import { patchEvent, putMark } from '../sync/sync';
-import { halfOf, halvesKnown, videoLabelAt } from '../session/video';
+import { periodOf, periodsKnown, videoLabelAt } from '../session/video';
 import type { Cue, Player, SourceInfo } from './source';
-import type { HalfNum, TimeSource, TrackMark } from '../types';
+import type { PeriodNum, TimeSource, TrackMark } from '../types';
 import { def } from '../catalogue';
 import { sport } from '../sports';
 
@@ -28,18 +28,18 @@ export function cueAt(c: Cue): number {
 
 /* The source's half starts, less any rejected (✕): a stray one would
    otherwise set the halves; at their corrected time. */
-export const cueHalfStarts = (cs: Cue[]) =>
+export const cuePeriodStarts = (cs: Cue[]) =>
   cs.filter(c => c.kind === 'halfStart' && !!c.id && !state.dismissed.includes(c.id)).map(cueAt).sort((a, b) => a - b);
 /** Trace's own Half start for a half (its button, or the half's first click). */
-export const ownStart = (h: HalfNum) => state.marks.filter(m => m.kind === 'period' && m.value === 'start' && m.half === h).map(m => m.t).sort((a, b) => a - b)[0];
+export const ownStart = (h: PeriodNum) => state.marks.filter(m => m.kind === 'period' && m.value === 'start' && m.half === h).map(m => m.t).sort((a, b) => a - b)[0];
 /* Where the halves start: the source's two half starts, else Trace's own
    second-half start with whichever first-half start there is (the
    source's before it, else Trace's, else the video's start). Without it,
    every cue counted as the first half's, so a second-half try was read
    with the first half's attack and given to the wrong side. */
-export function halfStarts(cs = currentCues()): number[] {
-  const src = cueHalfStarts(cs);
-  if(halvesKnown(src)) return src;
+export function periodStarts(cs = currentCues()): number[] {
+  const src = cuePeriodStarts(cs);
+  if(periodsKnown(src)) return src;
   const h2 = ownStart(2);
   if(h2 == null) return src;
   return [src.find(t => t < h2) ?? ownStart(1) ?? 0, h2];
@@ -55,10 +55,10 @@ export const cueWindowMarkers = (cs: Cue[]) => cs.map(c => ({label: c.label, sec
     dead-ball kick (a try, a conversion) as the ball dead. Not yet less the
     dismissed (the caller filters, as it reapplies them). */
 export function cueTrackMarks(cs: Cue[]): TrackMark[] {
-  const starts = halfStarts(cs);
+  const starts = periodStarts(cs);
   const at = (c: Cue) => {
     const s = cueAt(c), own = cueOwn(c);
-    const h = halfOf(s, starts);
+    const h = periodOf(s, starts);
     return {half: h, t: s, time: fmtClock(starts.length ? s - (starts[h - 1] ?? 0) : s), cue: c.kind!, ...(s !== own ? {veoT: own} : {})};
   };
   return cs.flatMap((c): TrackMark[] => {
@@ -76,16 +76,16 @@ export function cueTrackMarks(cs: Cue[]): TrackMark[] {
 export function playerTime(player: () => Player | null): TimeSource {
   return {
     seconds: () => player()?.time() ?? 0,
-    label: () => videoLabelAt(player()?.time() ?? 0, halfStarts()),
-    labelAt: t => videoLabelAt(t, halfStarts()),
+    label: () => videoLabelAt(player()?.time() ?? 0, periodStarts()),
+    labelAt: t => videoLabelAt(t, periodStarts()),
     seek: s => player()?.seek(s),
     play: () => player()?.play(),
     pause: () => player()?.pause(),
     playing: () => { const p = player(); return !!p && !p.paused(); },
     half: () => {
       const p = player();
-      const starts = halfStarts();
-      return p && halvesKnown(starts) ? halfOf(p.time(), starts) : null;
+      const starts = periodStarts();
+      return p && periodsKnown(starts) ? periodOf(p.time(), starts) : null;
     },
   };
 }
@@ -96,11 +96,11 @@ export function rehalveEvents(starts: number[]): boolean {
   let moved = false;
   for(const e of state.events){
     if(e.videoTime == null) continue;
-    const h = halfOf(e.videoTime, starts);
+    const h = periodOf(e.videoTime, starts);
     if(e.half !== h){ e.half = h; patchEvent(e.id, {half: h}); moved = true; }
   }
   for(const m of state.marks){
-    const h = halfOf(m.t, starts);
+    const h = periodOf(m.t, starts);
     if(m.half !== h){ m.half = h; putMark(m); moved = true; }
   }
   return moved;

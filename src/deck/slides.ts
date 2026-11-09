@@ -1,5 +1,5 @@
 import type PptxGenJS from 'pptxgenjs';
-import type { Half, HalfNum, KeyEntry, MatchStats } from '../types';
+import type { Half, PeriodNum, KeyEntry, MatchStats } from '../types';
 import type { ShownSection } from '../report';
 import type { Metric } from '../report/metric';
 import { period } from '../report/periods';
@@ -113,7 +113,7 @@ export function addPeriodSlide(pptx: PptxGenJS, periodKey: Half, sections: Shown
 /* --- H1 v H2 comparison: both halves on a single slide --- */
 
 
-export function addComparisonSlide(pptx: PptxGenJS, periods: [HalfNum, HalfNum], sections: ShownSection[][]){
+export function addComparisonSlide(pptx: PptxGenJS, periods: [PeriodNum, PeriodNum], sections: ShownSection[][]){
   const [pa, pb] = periods.map(period);
   const a = computeStats(pa.key);
   const b = computeStats(pb.key);

@@ -1,8 +1,8 @@
 import type { flowStats } from './stats';
 import type { EventType, Stoppage } from './catalogue';
 
-export type HalfNum = 1 | 2;
-export type Half = HalfNum | 'all';
+export type PeriodNum = 1 | 2;
+export type Half = PeriodNum | 'all';
 
 export type { EventType } from './catalogue';
 
@@ -12,7 +12,7 @@ export type { EventType } from './catalogue';
 export interface TagEvent {
   id: string;
   type: EventType;
-  half: HalfNum;
+  half: PeriodNum;
   time: string;
   outcome?: string;                 // absent: not reviewed yet (when the type takes one)
   attrs?: Record<string, string>;   // details, e.g. {zone:'middle'}
@@ -74,7 +74,7 @@ export interface TrackMark {
   value: string;        // zone: a ZoneKey; ball: live | dead; clock: on | off; period: start | end (of a half); kick: dead (a kick while the ball is dead)
   poss?: 'us' | 'opp';  // zone: who has the ball
   x?: number; y?: number; // zone: where the ball was clicked, map units with our attack up
-  half: HalfNum;
+  half: PeriodNum;
   time: string;         // as shown, like an event's
   t: number;            // seconds: video time against a recording, else the match clock
   label?: string;       // only on marks lifted from Veo, or made from an event ("Try"), never stored
@@ -106,7 +106,7 @@ export interface TimeSource {
   play?(): void;
   pause?(): void;
   playing?(): boolean;
-  half?(): HalfNum | null; // which half the recording is in, if known
+  half?(): PeriodNum | null; // which half the recording is in, if known
 }
 
 export type MarkerShape = 'triangle' | 'diamond' | 'rect' | 'hept' | 'cross' | 'circle';

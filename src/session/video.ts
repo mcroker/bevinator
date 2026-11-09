@@ -5,7 +5,7 @@
    apart from `state` because it changes all the time and isn't the match. */
 
 import { fmtClock } from '../clock';
-import type { HalfNum } from '../types';
+import type { PeriodNum } from '../types';
 
 export interface VideoState {
   t: number;              // seconds into the recording when sent
@@ -15,7 +15,7 @@ export interface VideoState {
   muted: boolean;
   duration: number;
   status?: 'loading' | 'ready' | 'buffering' | 'ended';
-  halfStarts: number[];   // from the source's half starts (Veo's "Half start" markers), else Trace's
+  periodStarts: number[];   // from the source's half starts (Veo's "Half start" markers), else Trace's
   markers: {label: string; seconds: number}[];  // the source's own events (Veo's markers)
   cam: CamState | null;   // the source's camera has loaded: map placing on the video
   noCam?: boolean;        // no camera for this recording (cam stays null)
@@ -62,15 +62,15 @@ export function videoNow(): number {
 /* Tag times read as match time within the half (video time less that
    half's kick-off), the way analysts talk about a game. With no half
    markers it is plain video time. */
-export function halfOf(t: number, starts: number[]): HalfNum {
+export function periodOf(t: number, starts: number[]): PeriodNum {
   return starts.length > 1 && t >= starts[1] ? 2 : 1;
 }
 
 /* Both "Half start" markers are needed to tell the halves apart. With
    fewer, the H1/H2 buttons stay as the fallback. */
-export const halvesKnown = (starts: number[]) => starts.length > 1;
+export const periodsKnown = (starts: number[]) => starts.length > 1;
 
 export function videoLabelAt(t: number, starts: number[]): string {
   if(!starts.length) return fmtClock(t);
-  return fmtClock(t - starts[halfOf(t, starts) - 1]);
+  return fmtClock(t - starts[periodOf(t, starts) - 1]);
 }

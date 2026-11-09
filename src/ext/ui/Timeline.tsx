@@ -15,7 +15,7 @@ import { fmtClock, seekVideo } from '../../clock';
 import { CATALOGUE, EVENT_TYPES, eventLabel, isSuggested, needsReview, toneOf, type Tone, isRejected } from '../../catalogue';
 import { contextAt, deadSpans, gameSpans, marksIn, zoneName, ZONES } from '../../track';
 import { LEAD, openReview } from '../../review';
-import { getVideo, halfOf, videoLabelAt, videoNow } from '../../session/video';
+import { getVideo, periodOf, videoLabelAt, videoNow } from '../../session/video';
 import { useStore, useVideo } from '../../ui/hooks';
 import { Info } from '../../ui/common';
 import { setView } from '../passes';
@@ -103,7 +103,7 @@ export function Timeline(){
   const version = useStore();
   useVideo();
   const v = getVideo();
-  const starts = v?.halfStarts ?? [];
+  const starts = v?.periodStarts ?? [];
   const evs = state.events.filter(e => e.videoTime != null && !isRejected(e));
   const lastSeen = Math.max(0, ...evs.map(e => e.videoTime!), ...state.marks.map(m => m.t));
   const duration = Math.max(v?.duration || 0, lastSeen + 60, 60);
@@ -224,8 +224,8 @@ export function Timeline(){
         head.style.transform = 'translateX('+px.toFixed(1)+'px)';
         head.hidden = px < 0 || px > width;
       });
-      const st = vs?.halfStarts ?? [];
-      if(timeRef.current) timeRef.current.textContent = (st.length > 1 ? 'H'+halfOf(now, st)+' ' : '')+videoLabelAt(now, st);
+      const st = vs?.periodStarts ?? [];
+      if(timeRef.current) timeRef.current.textContent = (st.length > 1 ? 'H'+periodOf(now, st)+' ' : '')+videoLabelAt(now, st);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);

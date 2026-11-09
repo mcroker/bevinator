@@ -15,7 +15,7 @@ import { NameInputs, Scorebar } from '../../ui/Top';
 import { ClubBar } from './Club';
 import { MatchCardBox } from '../../ui/MatchCard';
 import { command } from '../../session/link';
-import { getVideo, halfOf, halvesKnown, videoLabelAt, videoNow } from '../../session/video';
+import { getVideo, periodOf, periodsKnown, videoLabelAt, videoNow } from '../../session/video';
 import { passProgress, type Progress } from '../play';
 import { fmtClock, fmtDate } from '../../clock';
 import { CATALOGUE, EVENT_TYPES, STOPPAGE_KEYS, eventLabel, isSuggested } from '../../catalogue';
@@ -55,9 +55,9 @@ import { closeWindow } from '../../windows';
    it the furthest anyone on the match has got. */
 export function PassBar(){
   useStore();
-  const vid = getVideo(), starts = vid?.halfStarts ?? [];
+  const vid = getVideo(), starts = vid?.periodStarts ?? [];
   const where = (p: Progress) => (starts.length && p.t < starts[0] ? 'before kick-off'
-    : videoLabelAt(p.t, starts)+(halvesKnown(starts) ? ' in H'+halfOf(p.t, starts) : ''))+' · '+pct(p)+'%';
+    : videoLabelAt(p.t, starts)+(periodsKnown(starts) ? ' in H'+periodOf(p.t, starts) : ''))+' · '+pct(p)+'%';
   const pct = (p: Progress) => Math.round(p.share * 100);
   return <div className="lt-views">
     {passesShown().map(v => { const d = PASS_DEFS[v], p = passProgress(v, vid?.duration ?? 0);
@@ -88,7 +88,7 @@ export function SetupCard(){
   useVideo();
   const v = getVideo();
   const named = !!(state.team && state.opp);
-  const halves = halvesKnown(v?.halfStarts ?? []);
+  const halves = periodsKnown(v?.periodStarts ?? []);
   const cam = v?.cam, noCam = !!v?.noCam;
   const [squad, setSquad] = useState<string | null>(null);
   return <div className="card lt-details">

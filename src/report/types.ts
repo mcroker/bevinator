@@ -4,7 +4,7 @@
    (its code's `reports`). No report works anything out: the numbers
    are stats.ts's and players.ts's, their words report/metric.ts's. */
 
-import type { Half, HalfNum } from '../types';
+import type { Half, PeriodNum } from '../types';
 import type { Needs } from './needs';
 
 /** Where a report goes: the Report tab, the Stats window, the text
@@ -32,7 +32,7 @@ export type Block =
       (view), side by side (window), each in turn (text). */
   | {kind: 'stats'; period?: Half; columns: SectionDef[][]}
   /** Two periods side by side (H1 v H2). */
-  | {kind: 'compare'; periods: [HalfNum, HalfNum]; columns: SectionDef[][]}
+  | {kind: 'compare'; periods: [PeriodNum, PeriodNum]; columns: SectionDef[][]}
   /** Every named player's numbers (players.ts). */
   | {kind: 'players'}
   /** One player: their numbers per period and the events naming them. */
