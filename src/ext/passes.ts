@@ -1472,6 +1472,12 @@ const SHARED_KEYS: Binding[] = [
   bind('reject', {label: 'Later: leave where it was', group: 'Where', when: placing, run: skipPlace}),
   bind('accept', {label: 'Accept, then on to the next still to do', group: 'The open event', when: () => !!sharedOpen(), run: () => decideEvent(state.view, sharedOpen()!, true)}),
   bind('reject', {label: 'Reject: the suggestion goes, for good', group: 'The open event', when: () => !!sharedOpen()?.auto, run: () => decideEvent(state.view, sharedOpen()!, false)}),
+  // While there's work left, getting to it is always one key: ⇧Enter is
+  // ›› itself, and Enter is ›› whenever the open item has nothing for it
+  // to settle (it's done, it's a plain row, nothing is open). So the box's
+  // Accept and the pad's top-right key never sit greyed with work to do.
+  bind('nextTodo', {label: 'Next to do: the next item still needing action', group: 'The list', when: () => itemNav(state.view).left > 0, run: () => nextToDo(state.view)}),
+  bind('accept', {label: 'Next to do: nothing to accept here, so on to the next still needing action', group: 'The list', when: () => itemNav(state.view).left > 0, run: () => nextToDo(state.view)}),
 ];
 
 /** A discrete pass's items in full: its list through its filter, and

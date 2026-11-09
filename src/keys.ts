@@ -28,6 +28,8 @@ export const KEY = {
   // Answering what's up: a question on the video, a slider, a prompt.
   accept: 'Enter',
   reject: 'Escape',
+  /** ›› on a discrete pass: the next item still needing action. */
+  nextTodo: '⇧Enter',
   deleteDigit: 'Backspace',
   // Review's list.
   up: 'ArrowUp',

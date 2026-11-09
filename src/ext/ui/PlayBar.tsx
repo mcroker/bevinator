@@ -133,7 +133,7 @@ export function PlayBar(){
       {jump && <button data-usage="prevItem" className="lt-jump" onClick={() => jumpItem(state.view, -1)} title={jumpTip} aria-label="Previous">‹</button>}
       {jump && <button data-usage="nextItem" className="lt-jump" onClick={() => jumpItem(state.view, 1)} title={jumpTip} aria-label="Next">›</button>}
       {todo !== null && <button data-usage="nextTodo" className="lt-jump lt-todo" disabled={!todo} onClick={() => nextToDo(state.view)}
-        title={todo ? 'Next to do ('+todo+' left), round from the start if need be' : 'Nothing else to do'} aria-label="Next to do">››</button>}
+        title={todo ? 'Next to do ('+todo+' left), round from the start if need be ('+keyFor('nextTodo')+'; Enter too when the open item has nothing to accept)' : 'Nothing else to do'} aria-label="Next to do">››</button>}
       <button data-usage="back5" disabled={atStart} onClick={() => command('skip', -5)} title={'Back 5 s ('+keyFor('back5')+')'}>−5</button>
       <button data-usage="playPause" className="lt-pp" onClick={() => command('togglePlay')} aria-label={playing ? 'Pause' : 'Play'}
         title={(playing ? 'Pause' : 'Play')+' ('+keyFor('playPause')+')'}>{playing ? <Pause/> : <Play/>}</button>
