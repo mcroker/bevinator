@@ -189,6 +189,15 @@ export function contextAt(t: number, half: HalfNum): Context {
   const c: Context = {ball: 'dead', clock: 'on'};
   for(const m of marksIn(half)){
     if(m.t > t) break;
+    stepContext(c, m);
+  }
+  return c;
+}
+
+/** What a mark changes in the state of play (contextAt, and stats.ts
+    flowStats, which must agree with it). The set-piece rules read the
+    catalogue's `restarts`, `putIn`, `winner` and awards. */
+export function stepContext(c: Context, m: TrackMark){
     // Someone has the ball somewhere: play is on, so it's live and the
     // clock runs. There's no separate "ball live" to mark.
     if(m.kind === 'zone'){ c.zone = m.value as ZoneKey; c.poss = m.poss; c.loose = !m.poss; c.ball = 'live'; c.clock = 'on'; }
@@ -208,8 +217,6 @@ export function contextAt(t: number, half: HalfNum): Context {
     // The half under way: it's the kick-off, so the ball is live, whose
     // not yet known.
     else if(m.kind === 'period'){ c.ball = 'live'; c.clock = 'on'; c.poss = undefined; c.loose = false; }
-  }
-  return c;
 }
 
 /** No position clicked since play last stopped or restarted (a dead ball,

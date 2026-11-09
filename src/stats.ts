@@ -10,7 +10,7 @@
 import { state } from './state';
 import { perVersion } from './store';
 import { attrOf, fits, isSuggested } from './catalogue';
-import { awardedAt, ballTracked, isSetPieceRestart, marksIn, setPieceWinner, setPieceZone, trackedEntries, ZONES, type Context } from './track';
+import { ballTracked, marksIn, stepContext, trackedEntries, ZONES, type Context } from './track';
 import type { EventType, Half, HalfNum, Stats, TagEvent, ZoneKey } from './types';
 import { sportLogic } from './sports/logic';
 
@@ -31,18 +31,10 @@ export function flowStats(half: Half){
     const c: Context = {ball: ballTracked(h) ? 'dead' : 'live', clock: 'on'};
     for(let i = 0; i < ms.length; i++){
       const m = ms[i];
-      if(m.kind === 'zone'){ c.zone = m.value as ZoneKey; c.poss = m.poss; c.ball = 'live'; c.clock = 'on'; }
-      else if(m.kind === 'ball'){
-        c.ball = m.value === 'dead' ? 'dead' : 'live';
-        // As contextAt: unknown after a stoppage, a set piece's confirmed winner's, where it was.
-        if(m.value === 'dead' || isSetPieceRestart(m)) c.poss = setPieceWinner(m);
-        const z = setPieceZone(m);
-        if(z) c.zone = z;
-        if(awardedAt(m)) c.ball = 'dead';
-      }
-      else if(m.kind === 'clock') c.clock = m.value === 'off' ? 'off' : 'on';
       // After the final whistle nothing more counts towards the half.
-      else if(m.value === 'end') break;
+      if(m.kind === 'period' && m.value === 'end') break;
+      // What holds from here, as contextAt has it.
+      stepContext(c, m);
       const next = ms[i + 1];
       if(!next) break;
       const d = next.t - m.t;

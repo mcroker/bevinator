@@ -35,7 +35,7 @@ SET PIECE
   Scrums won/lost: 0/0 (won against head: 0)
 
 MATCH FLOW (tracked)
-  Ball in play: 31:55 (80% of 40:03)
+  Ball in play: 32:00 (80% of 40:03)
   Possession: 84%
   Territory (time in their half): 30%
     Opp 22: 11% (our ball 92%)
@@ -90,7 +90,7 @@ SET PIECE
   Scrums won/lost: 0/0 (won against head: 1)
 
 MATCH FLOW (tracked)
-  Ball in play: 37:28 (94% of 40:03)
+  Ball in play: 37:33 (94% of 40:03)
   Possession: 87%
   Territory (time in their half): 73%
     Opp 22: 65% (our ball 100%)
@@ -145,7 +145,7 @@ SET PIECE
   Scrums won/lost: 0/0 (won against head: 1)
 
 MATCH FLOW (tracked)
-  Ball in play: 69:23 (87% of 80:06)
+  Ball in play: 69:33 (87% of 80:06)
   Possession: 85%
   Territory (time in their half): 54%
     Opp 22: 40% (our ball 99%)

@@ -138,17 +138,17 @@
       },
       {
         "1": {
-          "value": "31:55",
+          "value": "32:00",
           "sub": "80% of 40:03 tracked"
         },
         "2": {
-          "value": "37:28",
+          "value": "37:33",
           "sub": "94% of 40:03 tracked"
         },
         "key": "inPlay",
         "label": "Ball in Play",
         "all": {
-          "value": "69:23",
+          "value": "69:33",
           "sub": "87% of 80:06 tracked"
         }
       },
