@@ -21,7 +21,7 @@ import { pushDismissed, pushVeoTimes } from '../sync/sync';
 import { undoGroup } from '../undo';
 import {
   STOPPAGES, advantageInPlay, kickAfter, contextAt, halfOver, isOwnMark, markDead, markDeadKick, markLabel, markPeriod, markRestartKick,
-  awaitingPlace, isExternal, markStoppage, markZone, markZoneKey, marksIn, moveEvent, moveMark, offenceTime, restartOf, setMarkPoss, setStoppageReason, stoppageOf, toggleMatchClock, whistleEvent, whistleOf, ZONES, attacksLeft, zoneAt, zoneName,
+  awaitingPlace, isExternal, liveSpans, markStoppage, markZone, markZoneKey, marksIn, moveEvent, moveMark, offenceTime, restartOf, setMarkPoss, setStoppageReason, stoppageOf, toggleMatchClock, whistleEvent, whistleOf, ZONES, attacksLeft, zoneAt, zoneName,
 } from '../track';
 import { currentStep, isClickStep, measureClick, noRuck, pendingStep, replace, ruckClip, ruckList, selectRuck, timeRuck } from '../measure';
 import { addPlayer, nextPlayerEvent, playerClip, playerName, playerTag, selectPlayerEvent } from '../players';
@@ -1155,15 +1155,22 @@ const click = (show: string, label: string, group: string): Binding => ({keys: [
 const jumpKeys = (label: string, run: (dir: 1 | -1) => void, group = VIDEO): Binding =>
   bind(['prevItem', 'nextItem'], {label, group, run: e => run(dirOf(e))});
 
-/** Tag: the events tagged against the video, from 3 s before, playing.
-    Back skips the one just jumped to (as Track's), so presses step
-    through them. */
-function tagJump(dir: 1 | -1){
-  const t = now();
-  const ts = state.events.filter(e => e.videoTime != null && !isRejected(e)).map(e => e.videoTime!).sort((a, b) => a - b);
-  const to = dir < 0 ? ts.filter(x => x - 3 < t - 1).pop() : ts.find(x => x > t + 3.5);
+/** Tag: the spells of live play (Live's spans), from where each starts,
+    playing. Tag is for open play, so ‹ › (the pad's too) step through
+    play, not the events tagged in it. Back from inside a spell goes to
+    its start, then the one before, as presses repeat. */
+function liveJump(dir: 1 | -1){
+  const v = getVideo();
+  if(!v) return;
+  const t = now(), starts: number[] = [];
+  let end = -Infinity;
+  for(const x of liveSpans(v.duration).sort((a, b) => a.start - b.start)){
+    if(x.start > end) starts.push(x.start); // overlapping windows are one spell
+    end = Math.max(end, x.end);
+  }
+  const to = dir < 0 ? starts.filter(x => x < t - 1).pop() : starts.find(x => x > t + 0.5);
   if(to === undefined) return;
-  seekVideo(Math.max(0, to - 3));
+  seekVideo(to);
   playVideo();
 }
 
@@ -1597,7 +1604,7 @@ const DEFS: Record<View, PassSpec> = {
     // Every event, with Trace's frame (halves, dead balls, restarts) between.
     listKeys: {marks: ['period', 'dead', 'restart', 'veo:half'], types: 'all'},
     play: {filter: 'live', queue: () => state.events.filter(e => e.videoTime != null && !isRejected(e)).map(e => ({start: Math.max(0, offenceTime(e)! - 3), end: e.videoTime! + 3 + playOnFor(e.type)}))},
-    jump: ['Previous / next tagged event', tagJump],
+    jump: ['Previous / next spell of live play', liveJump],
     // A suggestion's ⇆ (Tagged so far). Nothing is asked over the video:
     // every letter is a tag.
     keys: NUDGE_BINDINGS,
