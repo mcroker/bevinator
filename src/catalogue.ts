@@ -56,6 +56,10 @@ export interface PTagDef {
   /** Its place among Tag's buttons. Which row it's in, and whether it's on
       the StreamDock pad, is its type's (`isOpenPlay`). */
   at: number;
+  /** A fixed key on Tag's StreamDock pad, as our list has it (0–4 the pad's
+      bottom row, 5–9 its middle; the user's keys 11–15 and 6–10). The
+      other open-play buttons fill the free keys in `at` order. */
+  pad?: number;
   outcome?: string;
   /** The outcome by whose ball it is (a turnover: lost on ours, won on
       theirs). */
@@ -188,8 +192,8 @@ const DEFS = {
     ],
     quick:[{label:'Tackle Made', outcome:'made', tone:'positive'}, {label:'Tackle Missed', outcome:'missed', tone:'negative'}],
     ptag:[
-      {label:'Tackle', title:'A tackle, by the side without the ball', key:'tackle', at:1, outcome:'made', side:'withoutBall'},
-      {label:'Missed tackle', title:'A missed tackle, by the side without the ball', key:'missed', at:2, outcome:'missed', side:'withoutBall'},
+      {label:'Tackle', title:'A tackle, by the side without the ball', key:'tackle', at:1, pad:0, outcome:'made', side:'withoutBall'},
+      {label:'Missed tackle', title:'A missed tackle, by the side without the ball', key:'missed', at:2, pad:5, outcome:'missed', side:'withoutBall'},
     ],
     // A ruck may follow any tackle made.
     timed:{when:{outcome:{not:'missed'}}}, players:'on'},
@@ -261,7 +265,7 @@ const DEFS = {
     quick:[{label:'22m Entry', attrs:{side:'us'}, tone:'neutral'}, {label:'Their 22m Entry', attrs:{side:'opp'}, tone:'negative'}],
     ask:{check:['side', 'via']}},
   ourPass: {name:'Team Pass', whose:'us', section:'attack', tone:'neutral', outcomes:[], attrs:[],
-    ptag:[{label:'Pass', title:'A pass by the side with the ball', key:'pass', at:3, theirs:'oppPass'}]},
+    ptag:[{label:'Pass', title:'A pass by the side with the ball', key:'pass', at:3, pad:4, theirs:'oppPass'}]},
   oppTackleAttempt: {name:'Opp Tackle Attempt', whose:'opp', section:'attack', tone:'neutral', outcomes:[], attrs:[]},
   // Whose ball: the side with it (Tag works it out from possession).
   maul: {name:'Maul', section:'attack', tone:'neutral', outcomes:[],
@@ -319,7 +323,7 @@ const DEFS = {
     ],
     // Live, a kick opens the outcome prompt rather than asking up front.
     quick:[{label:'Kick from Hand', tone:'neutral', action:'startKick'}],
-    ptag:[{label:'Kick', title:'A kick from hand by the side with the ball (with the ball dead: a kick at goal or to touch, played in Tag)', key:'kick', at:5, side:'withBall', deadBall:'mark'}],
+    ptag:[{label:'Kick', title:'A kick from hand by the side with the ball (with the ball dead: a kick at goal or to touch, played in Tag)', key:'kick', at:5, pad:9, side:'withBall', deadBall:'mark'}],
     locate:{steps:['pos', 'end'], when:{by:{not:'opp'}}}, players:'on'},
 
   // Puts the ball live (track.ts), so Trace doesn't need an L for it.

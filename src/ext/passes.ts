@@ -909,10 +909,13 @@ function padVideo(view: View): PadKey[] {
     play && {...play, on: playing}, keyBtn(view, 'on5', {label: '+5 s'}), keyBtn(view, 'nextItem', {label: 'Next ›'})];
 }
 
-/** Tag's: its big buttons (open play), in their order. */
+/** Tag's: its big buttons (open play), those with a `pad` place there,
+    the rest in the free keys in their order. */
 function tagPad(): PadKey[] {
-  const out: PadKey[] = ALL_PTAGS.filter(b => b.row === 'main').slice(0, PAD_OWN).map(ptagBtn);
-  return [...out, ...Array(PAD_OWN - out.length).fill(null)];
+  const out: PadKey[] = Array(PAD_OWN).fill(null), main = ALL_PTAGS.filter(b => b.row === 'main');
+  for(const b of main) if(b.pad != null) out[b.pad] = ptagBtn(b);
+  for(const b of main.filter(b => b.pad == null)){ const i = out.indexOf(null); if(i < 0) break; out[i] = ptagBtn(b); }
+  return out;
 }
 
 /* ---- a discrete pass's pad: the open item's choices ----
