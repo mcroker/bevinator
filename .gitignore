@@ -37,3 +37,8 @@ streamdock/Live Tag.streamDockProfile
 
 # Claude Code worktrees
 .claude/worktrees/
+
+# Test output (npm run test:cov, npm run e2e)
+coverage/
+playwright-report/
+test-results/
