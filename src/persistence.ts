@@ -71,7 +71,7 @@ export function applySnapshot(st: Partial<Snapshot>){
   state.tagMode = st.tagMode === 'detailed' ? 'detailed' : 'quick';
   ({workflow: state.workflow, custom: state.custom} = readWorkflow(st.workflow, st.custom, st.playerTypes));
   state.genInDeck = cleanGenInDeck(st.genInDeck);
-  state.measureId = state.openRuckId = null;
+  state.measureId = null;
   state.reviewId = null;
   keepTagMode();
 

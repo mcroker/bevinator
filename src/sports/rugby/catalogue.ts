@@ -51,7 +51,7 @@ export const DEFS = {
       {label:'Missed tackle', title:'A missed tackle, by the side without the ball', key:'missed', at:2, pad:0, outcome:'missed', side:'withoutBall'},
     ],
     // A ruck may follow any tackle made.
-    timed:{when:{outcome:{not:'missed'}}, name:'Ruck'}, players:'offered'},
+    timed:{when:{outcome:{not:'missed'}}, name:'Ruck', none:{key:'ruck', value:'none'}}, players:'offered'},
   oppCarry: {name:'Opposition Carry', whose:'opp', section:'defence', tone:'neutral',
     outcomes:[{key:'gainline', name:'Gainline Conceded', tone:'negative'}, {key:'noGainline', name:'No Gainline', tone:'positive'}, {key:'lineBreak', name:'Line Break', tone:'negative'}],
     attrs:[],

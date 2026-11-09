@@ -14,9 +14,9 @@ import { state } from './state';
 import type { TagEvent } from './types';
 import { attrOf, def, isSuggested, isTimed, locateSteps, type Step } from './catalogue';
 import { currentSeconds } from './clock';
-import { createEvent, log, removeEvent, saveEdit } from './tagging';
+import { createEvent, removeEvent, saveEdit } from './tagging';
 import { patchEvent } from './sync/sync';
-import { contextAt, eventSeconds } from './track';
+import { eventSeconds } from './track';
 import { playClip } from './clip';
 import { word } from './words';
 
@@ -100,88 +100,74 @@ export function replace(id: string){
   changed();
 }
 
-/* ---- rucks (Timing, pass 5) ----
-   A ruck may follow any tackle, so Timing plays each tackle made and times
-   the ruck on it: U when the ball comes out, N when there was no ruck.
-   Older builds tagged ruck events; those are timed the same way. */
+/* ---- Timing (pass 5) ----
+   Each event of a `timed` type is played and what follows it timed on it
+   (`dur`): U when it's over, N when none followed (its `timed.none`
+   detail). Rugby's: a ruck may follow any tackle, U at the ball out; a
+   ruck event (tagged, or an older build's) is timed on itself. */
 
-export const ruckList = () => state.events
+export const timedList = () => state.events
   .filter(e => isTimed(e) && e.videoTime != null && !isSuggested(e))
   .sort((a, b) => a.half - b.half || a.videoTime! - b.videoTime!);
-export const ruckDone = (e: TagEvent) => e.dur != null || e.attrs?.ruck === 'none';
+/** Its `timed.none` detail, when it says none followed. */
+const noneSaid = (e: TagEvent) => { const n = def(e.type).timed?.none; return !!n && e.attrs?.[n.key] === n.value; };
+export const timedDone = (e: TagEvent) => e.dur != null || noneSaid(e);
 
-// Shift+U: the ruck formed now, not at the tackle. Not stored: only `dur` is.
-let ruckStart: number | null = null;
+// Shift+U: what's timed started now, not at the event (a ruck formed later). Not stored: only `dur` is.
+let timedStart: number | null = null;
 
-/** A tackle's clip: from a second before to 8 s after, time for the ruck. */
-export const ruckClip = (e: TagEvent) => e.videoTime == null ? null : {start: Math.max(0, e.videoTime - 1), end: e.videoTime + 8};
+/** Its clip: from a second before to 8 s after, time for what follows (a ruck). */
+export const timedClip = (e: TagEvent) => e.videoTime == null ? null : {start: Math.max(0, e.videoTime - 1), end: e.videoTime + 8};
 
-/** Timing: open a tackle; `play`: its clip plays (and stops at its end). */
-export function selectRuck(id: string | null, play = true){
+/** Timing: open one; `play`: its clip plays (and stops at its end). */
+export function selectTimed(id: string | null, play = true){
   state.measureId = id;
-  ruckStart = null;
+  timedStart = null;
   const e = state.events.find(x => x.id === id);
-  const c = e && ruckClip(e);
+  const c = e && timedClip(e);
   if(play && c) playClip(e!.id, c);
 }
 
-const openRuck = () => state.events.find(x => x.id === state.measureId && def(x.type).timed);
+const openTimed = () => state.events.find(x => x.id === state.measureId && def(x.type).timed);
 
-/** On to the next tackle still to do. */
-function nextRuck(e: TagEvent): boolean {
-  const list = ruckList();
-  const next = list.slice(list.findIndex(x => x.id === e.id) + 1).find(x => !ruckDone(x)) ?? null;
-  if(next) selectRuck(next.id); else { state.measureId = null; ruckStart = null; }
+/** On to the next still to do. */
+function nextTimed(e: TagEvent): boolean {
+  const list = timedList();
+  const next = list.slice(list.findIndex(x => x.id === e.id) + 1).find(x => !timedDone(x)) ?? null;
+  if(next) selectTimed(next.id); else { state.measureId = null; timedStart = null; }
   changed();
   return !!next;
 }
 
-/** U: the ball is out. Shift+U: the ruck formed now (later than the
-    tackle), then U for the ball out. */
-export function timeRuck(reset: boolean): string {
-  const e = openRuck();
+/** U: it's over (rugby: the ball is out). Shift+U: it started now (later
+    than the event: the ruck formed), then U for its end. */
+export function timeAfter(reset: boolean): string {
+  const e = openTimed();
   if(!e) return word('timing.pick');
   const now = currentSeconds();
   if(reset){
-    ruckStart = now;
+    timedStart = now;
     return word('timing.formedSaid');
   }
-  const dur = Math.max(0, Math.round((now - (ruckStart ?? e.videoTime!)) * 10) / 10);
+  const dur = Math.max(0, Math.round((now - (timedStart ?? e.videoTime!)) * 10) / 10);
   e.dur = dur;
   patchEvent(e.id, {dur});
-  if(e.attrs?.ruck){ delete e.attrs.ruck; saveEdit(e); }
-  return word('timing.timedSaid', {secs: dur.toFixed(1)})+(nextRuck(e) ? '' : '. All done.');
+  const none = def(e.type).timed?.none;
+  if(none && e.attrs?.[none.key]){ delete e.attrs[none.key]; saveEdit(e); }
+  return word('timing.timedSaid', {secs: dur.toFixed(1)})+(nextTimed(e) ? '' : '. All done.');
 }
 
-/** N: no ruck after this tackle. */
-export function noRuck(): string {
-  const e = openRuck();
+/** N: none followed it (rugby: no ruck after the tackle). */
+export function noneAfter(): string {
+  const e = openTimed();
   if(!e) return word('timing.pick');
-  // Where the type has the detail (a tackle; older builds' ruck events don't).
-  if(def(e.type).attrs.some(a => a.key === 'ruck')){
-    e.attrs = {...e.attrs, ruck: 'none'};
+  // Where the type has the detail (a tackle; a ruck event doesn't).
+  const none = def(e.type).timed?.none;
+  if(none){
+    e.attrs = {...e.attrs, [none.key]: none.value};
     saveEdit(e);
   }
   if(e.dur != null){ delete e.dur; patchEvent(e.id, {dur: null}); }
-  return word('timing.noneSaid')+(nextRuck(e) ? '' : '. All done.');
+  return word('timing.noneSaid')+(nextTimed(e) ? '' : '. All done.');
 }
 
-/* Ruck timing: one key at the ruck, again at the ball out. Whose ruck it
-   is comes from Pass 1 when tracked, else ours. */
-export function ruckToggle(): string {
-  const open = state.events.find(e => e.id === state.openRuckId);
-  if(open){
-    const dur = Math.max(0, Math.round((currentSeconds() - eventSeconds(open)!) * 10) / 10);
-    open.dur = dur;
-    patchEvent(open.id, {dur});
-    state.openRuckId = null;
-    changed();
-    return word('timing.timedSaid', {secs: dur.toFixed(1)});
-  }
-  const half = state.currentHalf === 'all' ? 1 : state.currentHalf;
-  const side = contextAt(currentSeconds(), half).poss === 'opp' ? 'opp' : 'us';
-  const e = log('ruck', undefined, {side});
-  if(!e) return '';
-  state.openRuckId = e.id;
-  return word('timing.startedSaid', {whose: side === 'us' ? 'our' : 'their'});
-}

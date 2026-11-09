@@ -164,8 +164,9 @@ export interface Def {
   locate?: {steps: Step[]; when?: When};
   /** Its ruck timed in Timing (pass 5). */
   /** `name`: what's timed after it, when it isn't the event itself (a
-      tackle's ruck), for its label ("ruck 2.4 s"). */
-  timed?: {when?: When; name?: string};
+      tackle's ruck), for its label ("ruck 2.4 s"); `none`: the detail
+      saying none followed (a tackle's `ruck: 'none'`), Timing's N. */
+  timed?: {when?: When; name?: string; none?: {key: string; value: string}};
   /** Players (pass 7) can name who was involved: 'always' in every
       workflow (the scores), 'on' in Default too, 'offered' only in Full
       (and each a chip in Custom's settings). */

@@ -20,7 +20,7 @@ export type PlayFilter = 'all' | 'game' | 'live' | 'queue';
 export interface Nudge { id: string; t0: number; poss?: 'us' | 'opp'; off: number }
 
 /** One-line messages under a card, set by whatever was just done. */
-export type MsgKey = 'confirm' | 'track' | 'ruck' | 'players' | 'setup' | 'vid' | 'review' | 'share' | 'file' | 'deck' | 'map' | 'obs' | 'copy' | 'nudge' | 'card';
+export type MsgKey = 'confirm' | 'track' | 'timing' | 'players' | 'setup' | 'vid' | 'review' | 'share' | 'file' | 'deck' | 'map' | 'obs' | 'copy' | 'nudge' | 'card';
 export interface Msg { text: string; error?: boolean }
 
 /* Everything the app remembers, in three tiers:
@@ -75,7 +75,6 @@ function initialState(){ return {
   // and its "already tagged" tick when changed by hand.
   checkId: null as string | null,
   placeId: null as string | null,
-  openRuckId: null as string | null,
   // Pass 3 review: the event open.
   reviewId: null as string | null,
   // The open item whose clip is playing, on a discrete pass (Details, Confirm, Timing, Players;

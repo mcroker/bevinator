@@ -11,7 +11,7 @@ import { namesPlayersOn } from './workflow';
 import type { EventType, TagEvent } from './types';
 import { asks, attrOpts, def, pickValue, valuesOf, US_THEM, isRejected, isSuggested, attrOn, isTimed, liveAttrs, locateOf, needsReview, openQuestions, roleKey, winnerOf, winnerOutcome, type AskField, type Tone } from './catalogue';
 import { offenderAtAdvantage } from './track';
-import { pendingStep, ruckDone } from './measure';
+import { pendingStep, timedDone } from './measure';
 import { getVideo } from './session/video';
 
 type Team = 'us' | 'opp';
@@ -80,7 +80,7 @@ const canPlace = () => !!getVideo()?.cam;
 export function missing(e: TagEvent, f: AskField): boolean {
   if(f === 'pos') return canPlace() && !!locateOf(e.type)?.steps.includes('pos') && !e.pos;
   if(f === 'outcome') return !e.outcome;
-  if(f === 'ruck') return !ruckDone(e);
+  if(f === 'timed') return !timedDone(e);
   if(f === 'players') return !e.players?.length;
   // A detail that doesn't apply just now (its `when` / `if`), or that's
   // fine left blank (`optional`), isn't wanted.
@@ -105,7 +105,7 @@ const STAGES: Record<Stage, StageDef> = {
     return [...new Set([...(needsReview(e) ? ['outcome'] : []), ...openQuestions(e).map(a => a.key), ...(step ? [STEP_FIELD[step]] : [])])];
   }},
   // A tackle's ruck, timed (a suggestion isn't, until taken).
-  timing: {fields: e => isTimed(e) && !isSuggested(e) ? ['ruck'] : [], needs: e => isTimed(e) && !isSuggested(e) && !ruckDone(e) ? ['ruck'] : []},
+  timing: {fields: e => isTimed(e) && !isSuggested(e) ? ['timed'] : [], needs: e => isTimed(e) && !isSuggested(e) && !timedDone(e) ? ['timed'] : []},
   players: {fields: e => namesPlayersOn(e) ? ['players'] : [],
     needs: e => namesPlayersOn(e) && !e.players?.length ? ['players'] : []},
 };

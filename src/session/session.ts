@@ -10,7 +10,7 @@ import type { TrackMark } from '../types';
 import { isCueKind } from '../ext/source';
 
 export const SESSION_KEYS = [
-  'currentHalf', 'pendingKickId', 'tagMode', 'measureId', 'confirmId', 'checkId', 'placeId', 'openRuckId', 'reviewId', 'clip', 'clipMore',
+  'currentHalf', 'pendingKickId', 'tagMode', 'measureId', 'confirmId', 'checkId', 'placeId', 'reviewId', 'clip', 'clipMore',
   'myEventIds', 'myMarkIds', 'myMapItemIds', 'playerQuery', 'external', 'view',
   'scan', 'tracePick', 'nudge',
   'play', 'progress', 'teamProgress', 'windowsOpen', 'listAt', 'addOpen', 'addResume', 'overlay', 'tagNames', 'hideTypes', 'allTags', 'share', 'account', 'msg',

@@ -25,7 +25,7 @@ import {
   STOPPAGES, advantageInPlay, kickAfter, contextAt, halfOver, isOwnMark, markDead, markDeadKick, markLabel, markPeriod, markRestartKick,
   awaitingPlace, isExternal, liveSpans, markStoppage, markZone, markZoneKey, marksIn, moveEvent, moveMark, offenceTime, restartOf, setMarkPoss, setStoppageReason, stoppageOf, toggleMatchClock, whistleEvent, whistleOf, ZONES, attacksLeft, zoneAt, zoneDef, zoneName,
 } from '../track';
-import { currentStep, isClickStep, measureClick, noRuck, pendingStep, replace, ruckClip, ruckList, selectRuck, timeRuck } from '../measure';
+import { currentStep, isClickStep, measureClick, noneAfter, pendingStep, replace, timedClip, timedList, selectTimed, timeAfter } from '../measure';
 import { addPlayer, nextPlayerEvent, playerClip, playerName, playerTag, selectPlayerEvent } from '../players';
 import { command, isHost, onCommand } from '../session/link';
 import { getVideo, halvesKnown, videoNow } from '../session/video';
@@ -875,11 +875,11 @@ const ptagBtn = (b: PTag): AddBtn => ({id: b.id, usage: b.key, label: b.label, h
 const halfAdds = (msg: MsgKey) => () => [halfButton(halfNow(), msg)];
 
 export function rucksChoices(): AddBtn[] {
-  const open = !!state.measureId && ruckList().some(e => e.id === state.measureId);
+  const open = !!state.measureId && timedList().some(e => e.id === state.measureId);
   return [
-    {id: 'ballOut', label: word('timing.ballOut'), hint: keyFor('ballOut'), disabled: !open, run: () => say('ruck', timeRuck(false)), title: word('timing.ballOutTitle')},
-    {id: 'formed', label: word('timing.formed'), hint: '⇧'+keyFor('ballOut'), disabled: !open, run: () => say('ruck', timeRuck(true)), title: word('timing.formedTitle')},
-    {id: 'noRuck', label: word('timing.none'), hint: keyFor('noRuck'), disabled: !open, run: () => say('ruck', noRuck()), title: word('timing.noneTitle')},
+    {id: 'ballOut', label: word('timing.ballOut'), hint: keyFor('ballOut'), disabled: !open, run: () => say('timing', timeAfter(false)), title: word('timing.ballOutTitle')},
+    {id: 'formed', label: word('timing.formed'), hint: '⇧'+keyFor('ballOut'), disabled: !open, run: () => say('timing', timeAfter(true)), title: word('timing.formedTitle')},
+    {id: 'noneAfter', label: word('timing.none'), hint: keyFor('noneAfter'), disabled: !open, run: () => say('timing', noneAfter()), title: word('timing.noneTitle')},
   ];
 }
 
@@ -1716,14 +1716,14 @@ const DEFS: Record<View, PassSpec> = {
   rucks: {kind: 'discrete', n: '6', name: 'Timing', title: word('timing.title'),
     listKeys: {marks: [], types: {flags: ['timed']}},
     discrete: {noun: word('timing.noun'), stage: 'timing', list: 'rucks', own: timedOwn,
-      openId: () => state.measureId, open: openMeasured('rucks', selectRuck, timedOwn), clip: x => ruckClip(asEvent(x)),
+      openId: () => state.measureId, open: openMeasured('rucks', selectTimed, timedOwn), clip: x => timedClip(asEvent(x)),
       // The open tackle's ruck: in its box, not the tag pad (they add nothing).
       choices: rucksChoices,
       row: {label: word('timing.row'), note: x => { const e = x as TagEvent; return e.dur != null ? e.dur.toFixed(1)+' s' : e.attrs?.ruck === 'none' ? word('timing.none') : undefined; }}},
     bigTags: () => sport().passes?.rucks?.big ?? [],
     keys: [
-      bind('ballOut', {show: keyFor('ballOut')+'  ⇧'+keyFor('ballOut'), label: word('timing.ballOutKeys'), group: 'Timing', run: e => say('ruck', timeRuck(e.shift))}),
-      bind('noRuck', {label: word('timing.none'), group: 'Timing', run: () => say('ruck', noRuck())}),
+      bind('ballOut', {show: keyFor('ballOut')+'  ⇧'+keyFor('ballOut'), label: word('timing.ballOutKeys'), group: 'Timing', run: e => say('timing', timeAfter(e.shift))}),
+      bind('noneAfter', {label: word('timing.none'), group: 'Timing', run: () => say('timing', noneAfter())}),
       // Its answers move on by themselves; Accept moves on as everywhere, leaving it to time later.
       bind('accept', {label: word('timing.accept'), group: 'Timing', when: () => { const e = state.events.find(x => x.id === state.measureId); return !!e && timedOwn(e); }, run: () => nextToDo('rucks')}),
     ]},

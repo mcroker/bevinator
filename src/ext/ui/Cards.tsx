@@ -242,7 +242,7 @@ const DISCRETE_UI: Record<DiscreteView, DiscreteUi> = {
     listTitle: 'From Trace', empty: word('check.empty')},
   review: {className: 'review', tip: REVIEW_TIP, what: 'nothing tagged yet', own: detailsDecorate,
     Above: DetailsActions, follow: true, listTitle: 'Every event', empty: 'Nothing tagged yet.'},
-  rucks: {className: 'lt-rucks', tip: TIMING_TIP, what: word('timing.what'), msg: 'ruck',
+  rucks: {className: 'lt-rucks', tip: TIMING_TIP, what: word('timing.what'), msg: 'timing',
     own: () => x => { const e = x as TagEvent; return {badge: e.dur != null ? e.dur.toFixed(1)+' s' : '', buttons: <button onClick={() => removeEvent(e.id)} title="Remove">✕</button>}; },
     listTitle: word('timing.listTitle'), empty: word('timing.empty')},
   players: {className: 'lt-players', tip: PLAYERS_TIP, what: 'who was involved', msg: 'players',

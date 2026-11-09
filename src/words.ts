@@ -29,7 +29,7 @@ export type WordKey =
   | 'timing.title' | 'timing.tip' | 'timing.what' | 'timing.noun' | 'timing.listTitle' | 'timing.empty'
   | 'timing.row' | 'timing.ballOut' | 'timing.ballOutTitle' | 'timing.ballOutKeys' | 'timing.formed' | 'timing.formedTitle'
   | 'timing.none' | 'timing.noneTitle' | 'timing.accept'
-  | 'timing.pick' | 'timing.formedSaid' | 'timing.timedSaid' | 'timing.noneSaid' | 'timing.startedSaid'
+  | 'timing.pick' | 'timing.formedSaid' | 'timing.timedSaid' | 'timing.noneSaid'
   // Maps
   | 'maps.tip'
   // Reports: every sport's metrics that name the game (report/common.ts)

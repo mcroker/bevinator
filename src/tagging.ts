@@ -313,7 +313,7 @@ export function resetMatch(){
   state.myEventIds = [];
   state.myMarkIds = [];
   state.myMapItemIds = [];
-  state.pendingKickId = state.measureId = state.confirmId = state.checkId = state.placeId = state.openRuckId = state.reviewId = state.clip = null;
+  state.pendingKickId = state.measureId = state.confirmId = state.checkId = state.placeId = state.reviewId = state.clip = null;
   state.clipMore = null;
   state.nudge = null;
   changed();

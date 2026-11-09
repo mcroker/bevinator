@@ -63,7 +63,6 @@ export const WORDS: Record<WordKey, string> = {
   'timing.formedSaid': 'Ruck formed. {key:ballOut} when the ball is out.',
   'timing.timedSaid': 'Ruck: {secs} s',
   'timing.noneSaid': 'No ruck',
-  'timing.startedSaid': 'Ruck started ({whose} ball). {key:ruck} again when the ball is out.',
 
   // Reports (report/common.ts)
   'report.territory': 'Territory (their half)',

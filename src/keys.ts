@@ -44,7 +44,7 @@ const APP_KEYS = {
   restart: 'r',
   // Timing.
   ballOut: 'u',
-  noRuck: 'n',
+  noneAfter: 'n',
 } as const;
 /** The app's own actions, and the sport's (any of its `keys`). */
 export type KeyAction = keyof typeof APP_KEYS | (string & {});
