@@ -210,7 +210,7 @@ const DEFS = {
     attrs:[
       {key:'side', role:'side', name:'Conceded by', options:US_THEM, assumed:true, bare:true},
       {key:'reason', name:'Offence', options:[['offside','Offside'],['handsInRuck','Hands in ruck'],['notReleasing','Not releasing'],['assistNotReleasing','Assist tackler not releasing'],
-        ['notRolling','Not rolling away'],['sideEntry','Side entry'],['highTackle','High tackle'],['tackleOffBall','Tackle off the ball'],['scrum','Scrum'],['lineout','Lineout'],['obstruction','Obstruction'],['notTen','Not 10'],['dissent','Dissent'],['other','Other']]},
+        ['notRolling','Not rolling away'],['sideEntry','Side entry'],['offFeet','Off feet'],['highTackle','High tackle'],['tackleOffBall','Tackle off the ball'],['scrum','Scrum'],['lineout','Lineout'],['obstruction','Obstruction'],['notTen','Not 10'],['dissent','Dissent'],['other','Other']]},
       // Missed: the ball stayed in play after the kick, as after a tap.
       {key:'option', name:'Taken as', options:[['shot','Shot at goal'],['tap','Tap'],['kick','Kick to touch'],['scrum','Scrum'],
         ['shotMissed','Goal (missed)'],['kickMissed','Touch (missed)']]},
