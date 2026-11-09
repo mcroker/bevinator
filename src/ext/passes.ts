@@ -21,7 +21,7 @@ import { pushDismissed, pushVeoTimes } from '../sync/sync';
 import { undoGroup } from '../undo';
 import {
   STOPPAGES, advantageInPlay, kickAfter, contextAt, halfOver, isOwnMark, markDead, markDeadKick, markLabel, markPeriod, markRestartKick,
-  awaitingPlace, isExternal, liveSpans, markStoppage, markZone, markZoneKey, marksIn, moveEvent, moveMark, offenceTime, restartOf, setMarkPoss, setStoppageReason, stoppageOf, toggleMatchClock, whistleEvent, whistleOf, ZONES, attacksLeft, zoneAt, zoneName,
+  awaitingPlace, isExternal, liveSpans, markStoppage, markZone, markZoneKey, marksIn, moveEvent, moveMark, offenceTime, restartOf, setMarkPoss, setStoppageReason, stoppageOf, toggleMatchClock, whistleEvent, whistleOf, ZONES, attacksLeft, zoneAt, zoneDef, zoneName,
 } from '../track';
 import { currentStep, isClickStep, measureClick, noRuck, pendingStep, replace, ruckClip, ruckList, selectRuck, timeRuck } from '../measure';
 import { addPlayer, nextPlayerEvent, playerClip, playerName, playerTag, selectPlayerEvent } from '../players';
@@ -666,21 +666,20 @@ export const detailsClick = (p: {x: number; y: number}): string | null => { use(
    halfway, …), coloured by what holds: blue for our ball, red for theirs,
    yellow live with nobody's; with the ball dead or the clock stopped,
    white under BALL DEAD / CLOCK OFF, so where it stopped still shows. */
-const BANDS: Record<string, [number, number]> = {opp22: [100, 320], oppHalf: [320, 600], ourHalf: [600, 880], our22: [880, 1100]};
 export type Overlay = {y0?: number; y1?: number; colour?: string; words?: {text: string; tone?: Team}[]} | null;
 
 export function trackBand(): Overlay {
   const c = contextAt(now(), halfNow());
-  const at = c.zone ? {y0: BANDS[c.zone][0], y1: BANDS[c.zone][1]} : {};
+  const z = c.zone ? zoneDef(c.zone) : undefined;
+  const at = z ? {y0: z.from, y1: z.to} : {};
   // Stopped: say so over the picture, over a white band where it stopped.
   if(c.clock === 'off') return {...at, colour: '#FFFFFF', words: [{text: 'CLOCK OFF'}]};
   if(c.ball === 'dead') return {...at, colour: '#FFFFFF', words: [{text: state.scan ? 'RESTART? · '+(getVideo()?.rate ?? 1)+'×' : 'BALL DEAD'}]};
-  if(!c.zone) return null;
-  const [y0, y1] = BANDS[c.zone];
+  if(!z) return null;
   // Live with nobody's ball (a Ctrl-click, or a set piece before the
   // click says whose): yellow.
   const colour = c.poss === 'opp' ? '#E8452C' : c.poss === 'us' ? '#2F80ED' : '#F5D000';
-  return {y0, y1, colour};
+  return {...at, colour};
 }
 
 /* The video's overlay on every pass: Track's band (Show overlay, Z) and,
@@ -692,7 +691,8 @@ export function videoOverlay(): Overlay {
   // Half a position held on the pad: ask for the other half over the
   // picture, whatever else is on (the video is paused for it).
   const pick = heldPick();
-  if(pick) return {...(pick.zone ? {y0: BANDS[pick.zone][0], y1: BANDS[pick.zone][1]} : {}), colour: '#FFFFFF',
+  const pz = pick?.zone ? zoneDef(pick.zone) : undefined;
+  if(pick) return {...(pz ? {y0: pz.from, y1: pz.to} : {}), colour: '#FFFFFF',
     words: [{text: pick.zone ? 'POSSESSION?' : 'LOCATION?'}]};
   const band = state.overlay ? trackBand() : null;
   const t = now();

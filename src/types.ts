@@ -1,4 +1,5 @@
-import type { computeStats } from './stats';
+import type { flowStats } from './stats';
+import type { rugbyStats } from './sports/rugby/stats';
 import type { EventType, Stoppage } from './catalogue';
 
 export type HalfNum = 1 | 2;
@@ -188,4 +189,7 @@ export interface MatchCard {
 }
 export interface CardTeam { name: string; pts: number | null; tries: number | null; players: (Player & {fr?: boolean})[] }
 
-export type Stats = ReturnType<typeof computeStats>;
+/* A half's numbers (stats.ts computeStats): the sport's, and Track's play.
+   Spelled out rather than read from computeStats, which goes through the
+   sport's code (sports/logic.ts), whose deck and rows take a Stats. */
+export type Stats = ReturnType<typeof rugbyStats> & {flow: ReturnType<typeof flowStats>};

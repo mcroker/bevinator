@@ -1,0 +1,39 @@
+/* A set piece's suggested winner: whoever had the ball next, else, with no
+   click after it, whoever put it in (as chosen, else as guessed). */
+
+import { expect, test } from 'vitest';
+import { state } from '../../src/state';
+import { suggestionWhy } from '../../src/engines';
+import { chooseOn } from '../../src/review';
+import { simVeo } from './veo';
+
+test('with no click after it, the side putting in wins it', async () => {
+  const v = await simVeo([{label: 'Half start', seconds: 60}, {label: 'Scrum', seconds: 420}, {label: 'Lineout', seconds: 600}, {label: 'Half start', seconds: 2700}]);
+  v.view('track').at(65).click('ourHalf', 'us').at(400).click('oppHalf', 'us').at(410).key('d');
+  const sc = () => state.events.find(e => e.id === 'auto-sc-1-423')!;
+  // Our ball at the whistle: their feed, guessed; nobody's ball next, so theirs.
+  expect(sc().auto).toMatchObject({outcome: 'lost', attrs: {feed: 'opp'}});
+  // Our feed chosen in Confirm's box: won by us, then.
+  v.view('confirm');
+  chooseOn(sc(), 'attr:feed:us');
+  v.settle();
+  expect(sc()).toMatchObject({attrs: {feed: 'us'}, auto: {outcome: 'won'}});
+  // Rejected: kept, so it isn't made again, and counted nowhere.
+  v.confirm('veo-sc-4200', [], false);
+  expect(sc()).toMatchObject({verdict: 'rejected'});
+
+  // A lineout with a click after it: whoever had the ball next.
+  v.view('track').at(606).click('oppHalf', 'opp');
+  const lo = state.events.find(e => e.id === 'auto-lo-1-603')!;
+  expect(lo.auto).toMatchObject({outcome: 'lost'});
+  expect(suggestionWhy(lo)).toMatch(/Veo's marker/);
+});
+
+test('the throw as chosen, with nothing after: won by the thrower', async () => {
+  const v = await simVeo([{label: 'Half start', seconds: 60}, {label: 'Lineout', seconds: 300}, {label: 'Half start', seconds: 2700}]);
+  v.view('track').at(65).click('ourHalf', 'opp').at(200).key('d');
+  v.view('confirm').confirm('veo-lo-3000', ['attr:throw:us'], true);
+  const lo = state.events.find(e => e.id === 'auto-lo-1-303')!;
+  // Accepted with the throw chosen and no click after: won by us, who threw.
+  expect(lo).toMatchObject({attrs: {throw: 'us'}, outcome: 'won'});
+});

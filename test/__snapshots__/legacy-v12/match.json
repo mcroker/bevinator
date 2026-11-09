@@ -1,0 +1,204 @@
+{
+  "events": [
+    {
+      "id": "1",
+      "type": "tackle",
+      "half": 1,
+      "time": "01:10",
+      "outcome": "made"
+    },
+    {
+      "id": "10",
+      "type": "oppCarry",
+      "half": 1,
+      "time": "12:00",
+      "outcome": "gainline"
+    },
+    {
+      "id": "11",
+      "type": "oppCarry",
+      "half": 1,
+      "time": "12:20",
+      "outcome": "noGainline"
+    },
+    {
+      "id": "12",
+      "type": "kick",
+      "half": 1,
+      "time": "13:00",
+      "outcome": "territorialGain"
+    },
+    {
+      "id": "13",
+      "type": "kick",
+      "half": 1,
+      "time": "14:00",
+      "outcome": "none"
+    },
+    {
+      "id": "14",
+      "type": "entry22",
+      "half": 1,
+      "time": "15:00",
+      "attrs": {
+        "side": "us"
+      }
+    },
+    {
+      "id": "15",
+      "type": "entry22",
+      "half": 1,
+      "time": "16:00",
+      "attrs": {
+        "side": "opp"
+      }
+    },
+    {
+      "id": "16",
+      "type": "entry22",
+      "half": 1,
+      "time": "17:00"
+    },
+    {
+      "id": "17",
+      "type": "try",
+      "half": 1,
+      "time": "18:00",
+      "attrs": {
+        "side": "us"
+      }
+    },
+    {
+      "id": "18",
+      "type": "conversion",
+      "half": 1,
+      "time": "18:40",
+      "outcome": "made",
+      "attrs": {
+        "side": "us"
+      }
+    },
+    {
+      "id": "19",
+      "type": "turnover",
+      "half": 2,
+      "time": "02:00",
+      "outcome": "won"
+    },
+    {
+      "id": "2",
+      "type": "tackle",
+      "half": 1,
+      "time": "01:40",
+      "outcome": "missed"
+    },
+    {
+      "id": "20",
+      "type": "turnover",
+      "half": 2,
+      "time": "04:00",
+      "outcome": "lost"
+    },
+    {
+      "id": "21",
+      "type": "penalty",
+      "half": 2,
+      "time": "06:00"
+    },
+    {
+      "id": "22",
+      "type": "try",
+      "half": 2,
+      "time": "08:00",
+      "attrs": {
+        "side": "opp"
+      }
+    },
+    {
+      "id": "23",
+      "type": "conversion",
+      "half": 2,
+      "time": "08:45",
+      "outcome": "made",
+      "attrs": {
+        "side": "opp"
+      }
+    },
+    {
+      "id": "3",
+      "type": "lineout",
+      "half": 1,
+      "time": "03:05",
+      "outcome": "won"
+    },
+    {
+      "id": "4",
+      "type": "lineout",
+      "half": 1,
+      "time": "05:20",
+      "outcome": "lost"
+    },
+    {
+      "id": "5",
+      "type": "scrum",
+      "half": 1,
+      "time": "07:00",
+      "outcome": "won",
+      "attrs": {
+        "feed": "us"
+      }
+    },
+    {
+      "id": "6",
+      "type": "scrum",
+      "half": 1,
+      "time": "09:15",
+      "outcome": "won",
+      "attrs": {
+        "feed": "opp"
+      }
+    },
+    {
+      "id": "7",
+      "type": "scrum",
+      "half": 1,
+      "time": "10:30",
+      "outcome": "won",
+      "attrs": {
+        "feed": "us",
+        "award": "penalty"
+      }
+    },
+    {
+      "id": "8",
+      "type": "carry",
+      "half": 1,
+      "time": "11:00",
+      "outcome": "gainline"
+    },
+    {
+      "id": "9",
+      "type": "carry",
+      "half": 1,
+      "time": "11:30",
+      "outcome": "noGainline"
+    },
+    {
+      "id": "auto-gk-17",
+      "type": "goalKick",
+      "half": 1,
+      "time": "18:00",
+      "videoTime": 1140,
+      "attrs": {
+        "kind": "conversion"
+      },
+      "link": "17",
+      "by": "rugby"
+    }
+  ],
+  "marks": [],
+  "external": [],
+  "dismissed": [],
+  "accepted": [],
+  "veoTimes": {}
+}

@@ -10,22 +10,22 @@ import skinCss from './veo-skin.css?inline';
 import { startApp } from '../app';
 import { state } from '../state';
 import { changed, subscribe } from '../store';
-import { fmtClock } from '../clock';
 import { say } from '../flash';
 import { setDate, setTeams, setHalf, fixTagMode } from '../tagging';
 import { setCameraLook, suggestFromTrack, suggestLog } from '../engines';
 import { setExternalMarks } from '../track';
-import { flashShareMsg, isSharing, joinSharing, matchLoaded, patchEvent, putMark, startSharing, stopSharing, uploadSaved } from '../sync/sync';
+import { flashShareMsg, isSharing, joinSharing, matchLoaded, startSharing, stopSharing, uploadSaved } from '../sync/sync';
 import { cleanCamera } from '../sanitize';
 import { savedMatchId, type StorageAdapter } from '../persistence';
 import { auth, memoryAuth } from '../sync/firebase';
 import { currentAccount, setSignIn, signIn, signInWithIdToken, signOut, subscribeAccount, watchAccount } from '../sync/account';
 import { signOut as firebaseSignOut } from 'firebase/auth';
-import type { HalfNum, TimeSource, TrackMark } from '../types';
+import type { TrackMark } from '../types';
 import { disconnect, onCommand, postVideo } from '../session/link';
 import { hubBus } from '../session/bus';
-import { getVideo, halfOf, halvesKnown, videoLabelAt, type VideoState } from '../session/video';
-import { clearOldFirestoreKeys, delayFor, findVideo, loadCameraData, matchDate, matchSlug, matchTeams, readMarkers } from './veo';
+import { getVideo, halfOf, halvesKnown, type VideoState } from '../session/video';
+import { clearOldFirestoreKeys, findVideo, loadCameraData, matchDate, matchSlug, matchTeams, readMarkers } from './veo';
+import { halfStarts, ownStart, rehalveEvents, veoAt, veoTime, veoTrackMarks, veoWindowMarkers } from './veoMarks';
 import { movePlace } from '../measure';
 import { createVideoPlace, type VideoPlace } from './video-place';
 import { createPlayFollower } from './play';
@@ -190,73 +190,12 @@ function storageFor(slug: string): StorageAdapter {
   };
 }
 
-/* Events tagged before Veo marked the halves, or on the wrong manual
-   button, take their half from where they sit in the video. */
-function rehalveEvents(starts: number[]): boolean {
-  let moved = false;
-  for(const e of state.events){
-    if(e.videoTime == null) continue;
-    const h = halfOf(e.videoTime, starts);
-    if(e.half !== h){ e.half = h; patchEvent(e.id, {half: h}); moved = true; }
-  }
-  for(const m of state.marks){
-    const h = halfOf(m.t, starts);
-    if(m.half !== h){ m.half = h; putMark(m); moved = true; }
-  }
-  return moved;
-}
-
 /* One shared match per recording, so everyone tagging it with Live Tag
    lands on the same one without passing codes around. */
 const sharedIdFor = (slug: string) => 'veo-' + slug.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60);
 
-/* A Veo marker's id, by its kind and Veo's own time (so an accepted,
-   dismissed or corrected one stays so when Veo adds markers), and where
-   it counts from: Veo's time plus its delay, unless Confirm corrected it
-   (state.veoTimes). */
-type VeoMarker = {label: string; seconds: number};
-const VEO_KINDS: [RegExp, string][] = [[/^half (start|end)$/i, 'half'], [/^(try|conversion)$/i, 'score'], [/^lineout$/i, 'lo'], [/^scrum$/i, 'sc']];
-const veoIdOf = (m: VeoMarker) => { const k = VEO_KINDS.find(([re]) => re.test(m.label))?.[1]; return k ? 'veo-'+k+'-'+Math.round(m.seconds * 10) : null; };
-const veoOwn = (m: VeoMarker) => Math.max(0, m.seconds + delayFor(m.label));
-function veoAt(m: VeoMarker): number {
-  const id = veoIdOf(m);
-  const t = id ? state.veoTimes[id] : undefined;
-  return t ?? veoOwn(m);
-}
-
-/* Veo's "Half start" markers, less any rejected (✕): a stray one would
-   otherwise set the halves; at their corrected time. */
-const veoHalfStarts = (ms: VeoMarker[]) =>
-  ms.filter(m => /^half start$/i.test(m.label) && !state.dismissed.includes(veoIdOf(m)!)).map(veoAt).sort((a, b) => a - b);
-/** Trace's own Half start for a half (its button, or the half's first click). */
-const ownStart = (h: HalfNum) => state.marks.filter(m => m.kind === 'period' && m.value === 'start' && m.half === h).map(m => m.t).sort((a, b) => a - b)[0];
-/* Where the halves start: Veo's two Half start markers, else Trace's own
-   second-half start with whichever first-half start there is (Veo's
-   before it, else Trace's, else the video's start). Without it, every
-   one of Veo's markers counted as the first half's, so a second-half
-   try was read with the first half's attack and given to the wrong side. */
-function halfStarts(ms = readMarkers()): number[] {
-  const veo = veoHalfStarts(ms);
-  if(halvesKnown(veo)) return veo;
-  const h2 = ownStart(2);
-  if(h2 == null) return veo;
-  return [veo.find(t => t < h2) ?? ownStart(1) ?? 0, h2];
-}
-
-const veoTime: TimeSource = {
-  seconds: () => findVideo()?.currentTime ?? 0,
-  label: () => videoLabelAt(findVideo()?.currentTime ?? 0, halfStarts()),
-  labelAt: t => videoLabelAt(t, halfStarts()),
-  seek: s => { const v = findVideo(); if(v) v.currentTime = Math.max(0, s); },
-  play: () => { findVideo()?.play().catch(() => {}); },
-  pause: () => { findVideo()?.pause(); },
-  playing: () => { const v = findVideo(); return !!v && !v.paused; },
-  half: () => {
-    const v = findVideo();
-    const starts = halfStarts();
-    return v && halvesKnown(starts) ? halfOf(v.currentTime, starts) : null;
-  },
-};
+// Veo's markers and video as the app sees them, and where the halves
+// start: veoMarks.ts, shared with the harness and the tests' simulated Veo.
 
 /* The windows detached from this tab connect here (panel.tsx), each on
    a port named for its kind (windowDefs.ts). This tab counts them into
@@ -521,22 +460,9 @@ async function mount(slug: string){
     markerSig = sig;
     // For the windows (queues, the timeline, jumps): at their corrected
     // time, less the delay they add back.
-    markers = ms.map(m => ({label: m.label, seconds: veoAt(m) - delayFor(m.label)}));
+    markers = veoWindowMarkers(ms);
     if(ms.length) veoSettled = true;
-    const starts = halfStarts(ms);
-    const at = (m: VeoMarker) => {
-      const s = veoAt(m), own = veoOwn(m);
-      const h = halfOf(s, starts);
-      return {half: h, t: s, time: fmtClock(starts.length ? s - (starts[h - 1] ?? 0) : s), ...(s !== own ? {veoT: own} : {})};
-    };
-    veoMarks = ms.flatMap((m): TrackMark[] => {
-      const id = veoIdOf(m);
-      if(!id) return [];
-      if(id.startsWith('veo-half-')) return [{id, kind: 'period', value: /start/i.test(m.label) ? 'start' : 'end', ...at(m)}];
-      if(id.startsWith('veo-score-')) return [{id, kind: 'ball', value: 'dead', label: /^try$/i.test(m.label) ? 'Try' : 'Conversion', ...at(m)}];
-      // Veo's lineouts and scrums are the restart: the ball goes live.
-      return [{id, kind: 'ball', value: 'live', how: id.startsWith('veo-lo-') ? 'throw' : 'feed', ...at(m)}];
-    });
+    veoMarks = veoTrackMarks(ms);
     applyVeo();
     onTime();
     changed();

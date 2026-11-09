@@ -17,6 +17,7 @@ import { deleteMark, patchEvent, putMark } from './sync/sync';
 import { removeEvent, saveEdit, tagPlay } from './tagging';
 import { DEAD_REASONS, def, isSuggested, optionName, roleKey, winnerOf, type Restart, isRejected } from './catalogue';
 import { copyMark, noteUndo, undoGroup } from './undo';
+import { sport, type ZoneDef } from './sports';
 
 /* Why the ball went dead, and what restarts it: the catalogue's
    DEAD_REASONS. A penalty, free kick or handling error is also an event:
@@ -26,15 +27,14 @@ export const STOPPAGES = DEAD_REASONS;
    the lineout throw. A shot is followed by a kick-off or drop-out. */
 const OPTION_RESTART: Record<string, string> = {shot: 'restart', tap: 'tap', kick: 'lineout', scrum: 'scrum'};
 
-export const ZONES: {key: ZoneKey; name: string}[] = [
-  {key:'opp22', name:'Opp 22'}, {key:'oppHalf', name:'Opp half'},
-  {key:'ourHalf', name:'Our half'}, {key:'our22', name:'Our 22'},
-];
+/** The sport's zones along the pitch (sports/rugby/zones.ts), from the end we attack. */
+export const ZONES: ZoneDef[] = sport().zones;
 export const zoneName = (k?: string) => ZONES.find(z => z.key === k)?.name ?? '';
+export const zoneDef = (k?: string) => ZONES.find(z => z.key === k);
 
-/** Map units (portrait, our attack up): the 22s at 320 and 880, halfway at 600. */
+/** The zone a point on the map is in (portrait, our attack up). */
 export function zoneAt(y: number): ZoneKey {
-  return y < 320 ? 'opp22' : y < 600 ? 'oppHalf' : y < 880 ? 'ourHalf' : 'our22';
+  return (ZONES.find(z => y < z.to) ?? ZONES[ZONES.length - 1]).key;
 }
 
 export interface Context {
@@ -909,10 +909,9 @@ export function trackedEntries(half: HalfNum): {t: number; side: 'us' | 'opp'; v
   let zone: string | undefined, poss: string | undefined;
   for(const m of marksIn(half)){
     if(m.kind !== 'zone') continue;
-    if(m.value === 'opp22' && m.poss === 'us' && !(zone === 'opp22' && poss === 'us')){
-      out.push({t: m.t, side: 'us', via: via(ours, m.t), m});
-    }
-    if(m.value === 'our22' && m.poss === 'opp' && !(zone === 'our22' && poss === 'opp')) out.push({t: m.t, side: 'opp', via: via(theirs, m.t), m});
+    // Into a zone that's an entry for the side with the ball (rugby: their 22 with ours).
+    const side = zoneDef(m.value)?.entry;
+    if(side && m.poss === side && !(zone === m.value && poss === side)) out.push({t: m.t, side, via: via(side === 'us' ? ours : theirs, m.t), m});
     zone = m.value; poss = m.poss;
   }
   return out;

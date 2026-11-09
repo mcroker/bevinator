@@ -1,0 +1,22 @@
+{
+  "defence": [
+    "Tackle success of 50%, 1 from 2 attempts. Too few attempts to read much into the percentage.",
+    "A PAPDA of 0.0 is very good, with the opposition stopped before they could string passes together.",
+    "1 opposition entries into the 22 for 7 points, 7.0 per entry. Holding that under 3 is what keeps a defence in the game."
+  ],
+  "attack": [
+    "Gainline success of 50% from 2 carries. Too few carries to read much into the percentage.",
+    "7 points from 2 entries into the 22, 3.5 per entry. Anything over 3 increases the chance of winning."
+  ],
+  "setpiece": [
+    "Lineout returned 1 from 2, 50% on our own throw. Losing that much of our own ball costs attacking platform, and a shorter lineout may be the simpler fix.",
+    "Scrum held 2 from 2 on our own feed with nothing lost.",
+    "1 scrum won against the head, which is a real positive and hands us possession in a settled position."
+  ],
+  "kicking": [
+    "2 kicks from hand with 50% leading to a positive attacking outcome. Above the 40 to 50% band that a good kicking performance sits in.",
+    "Territorial gain was the most common outcome, 1 of 2 kicks, 50%.",
+    "1 of 2 kicks gained nothing, 50%. Worth looking at the starting position and the angle to touch on those.",
+    "Only 2 kicks from hand, so there is not much to read into the percentage."
+  ]
+}

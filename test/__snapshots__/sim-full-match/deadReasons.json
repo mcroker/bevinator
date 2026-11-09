@@ -1,0 +1,190 @@
+{
+  "id0012": [
+    {
+      "value": "penalty",
+      "why": "tagged for the whistle"
+    },
+    {
+      "value": "freeKick",
+      "why": "a kick with the ball dead"
+    }
+  ],
+  "id0018": [
+    {
+      "value": "handling",
+      "why": "tagged for the whistle"
+    },
+    {
+      "value": "madeDead",
+      "why": "a scrum in the 22: likely carried back and made dead in goal"
+    },
+    {
+      "value": "penalty",
+      "why": "a scrum, by the side without it"
+    },
+    {
+      "value": "freeKick",
+      "why": "a scrum, by the side without it"
+    },
+    {
+      "value": "unplayableMaul",
+      "why": "a scrum, by the side without it"
+    },
+    {
+      "value": "kickedDead",
+      "why": "a scrum, by the side without it"
+    },
+    {
+      "value": "restartFault",
+      "why": "a scrum, by the side without it"
+    }
+  ],
+  "auto-try-1-603": [
+    {
+      "value": "madeDead",
+      "why": "a restart kick in the 22: likely taken in and made dead in goal"
+    },
+    {
+      "value": "heldUp",
+      "why": "a restart kick in the 22: likely taken in and held up"
+    },
+    {
+      "value": "penalty",
+      "why": "a restart kick"
+    },
+    {
+      "value": "try",
+      "why": "a restart kick"
+    },
+    {
+      "value": "kickedDead",
+      "why": "a restart kick"
+    },
+    {
+      "value": "restartFault",
+      "why": "a restart kick"
+    }
+  ],
+  "id0026": [
+    {
+      "value": "penalty",
+      "why": "play went on, by the side with the ball"
+    },
+    {
+      "value": "freeKick",
+      "why": "play went on, by the side with the ball"
+    }
+  ],
+  "id0029": [
+    {
+      "value": "freeKick",
+      "why": "tagged for the whistle"
+    },
+    {
+      "value": "handling",
+      "why": "play went on, by the side without it"
+    },
+    {
+      "value": "penalty",
+      "why": "play went on, by the side without it"
+    },
+    {
+      "value": "turnover",
+      "why": "play went on, by the side without it"
+    },
+    {
+      "value": "regathered",
+      "why": "play went on, by the side without it"
+    }
+  ],
+  "id0035": [
+    {
+      "value": "handling",
+      "why": "play went on, by the side without it"
+    },
+    {
+      "value": "penalty",
+      "why": "play went on, by the side without it"
+    },
+    {
+      "value": "freeKick",
+      "why": "play went on, by the side without it"
+    },
+    {
+      "value": "turnover",
+      "why": "play went on, by the side without it"
+    },
+    {
+      "value": "regathered",
+      "why": "play went on, by the side without it"
+    }
+  ],
+  "id0037": [
+    {
+      "value": "handling",
+      "why": "play went on, by the side without it"
+    },
+    {
+      "value": "penalty",
+      "why": "play went on, by the side without it"
+    },
+    {
+      "value": "freeKick",
+      "why": "play went on, by the side without it"
+    },
+    {
+      "value": "turnover",
+      "why": "play went on, by the side without it"
+    },
+    {
+      "value": "regathered",
+      "why": "play went on, by the side without it"
+    }
+  ],
+  "auto-try-2-3303": [
+    {
+      "value": "madeDead",
+      "why": "a restart kick in the 22: likely taken in and made dead in goal"
+    },
+    {
+      "value": "heldUp",
+      "why": "a restart kick in the 22: likely taken in and held up"
+    },
+    {
+      "value": "penalty",
+      "why": "a restart kick"
+    },
+    {
+      "value": "try",
+      "why": "a restart kick"
+    },
+    {
+      "value": "kickedDead",
+      "why": "a restart kick"
+    },
+    {
+      "value": "restartFault",
+      "why": "a restart kick"
+    }
+  ],
+  "id0047": [
+    {
+      "value": "penalty",
+      "why": "play went on, by the side with the ball"
+    },
+    {
+      "value": "freeKick",
+      "why": "play went on, by the side with the ball"
+    }
+  ],
+  "id0050": [
+    {
+      "value": "penalty",
+      "why": "tagged for the whistle"
+    },
+    {
+      "value": "freeKick",
+      "why": "a kick with the ball dead"
+    }
+  ]
+}

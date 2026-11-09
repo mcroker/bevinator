@@ -1,0 +1,324 @@
+{
+  "events": [
+    {
+      "id": "auto-e22-id0009",
+      "type": "entry22",
+      "half": 1,
+      "time": "06:45",
+      "videoTime": 480,
+      "auto": {
+        "attrs": {
+          "side": "us",
+          "via": "carry"
+        },
+        "from": "id0009",
+        "rule": "entry"
+      },
+      "by": "rugby"
+    },
+    {
+      "id": "auto-gk-auto-try-1-503",
+      "type": "goalKick",
+      "half": 1,
+      "time": "07:21",
+      "videoTime": 563,
+      "attrs": {
+        "kind": "conversion"
+      },
+      "link": "auto-try-1-503",
+      "by": "rugby"
+    },
+    {
+      "id": "auto-lo-1-303",
+      "type": "lineout",
+      "half": 1,
+      "time": "04:01",
+      "videoTime": 303,
+      "auto": {
+        "from": "veo-lo-3000",
+        "outcome": "won",
+        "attrs": {
+          "throw": "opp"
+        },
+        "rule": "veo"
+      },
+      "by": "veo"
+    },
+    {
+      "id": "auto-lo-2-2903",
+      "type": "lineout",
+      "half": 2,
+      "time": "03:23",
+      "videoTime": 2903.0000000000005,
+      "by": "veo",
+      "attrs": {
+        "throw": "opp"
+      },
+      "outcome": "won",
+      "verdict": "accepted"
+    },
+    {
+      "id": "auto-sc-1-423",
+      "type": "scrum",
+      "half": 1,
+      "time": "06:01",
+      "videoTime": 423,
+      "auto": {
+        "from": "veo-sc-4200",
+        "outcome": "lost",
+        "attrs": {
+          "feed": "opp"
+        },
+        "rule": "veo"
+      },
+      "by": "veo",
+      "verdict": "rejected"
+    },
+    {
+      "id": "auto-to-id0005",
+      "type": "turnover",
+      "half": 1,
+      "time": "00:15",
+      "videoTime": 90,
+      "auto": {
+        "outcome": "won",
+        "from": "id0005",
+        "rule": "turnover"
+      },
+      "by": "rugby"
+    },
+    {
+      "id": "auto-to-id0008",
+      "type": "turnover",
+      "half": 1,
+      "time": "05:51",
+      "videoTime": 426,
+      "auto": {
+        "outcome": "lost",
+        "from": "id0008",
+        "rule": "turnover"
+      },
+      "by": "rugby"
+    },
+    {
+      "id": "auto-to-id0009",
+      "type": "turnover",
+      "half": 1,
+      "time": "06:45",
+      "videoTime": 480,
+      "auto": {
+        "outcome": "won",
+        "from": "id0009",
+        "rule": "turnover"
+      },
+      "by": "rugby"
+    },
+    {
+      "id": "auto-try-1-1503",
+      "type": "try",
+      "half": 1,
+      "time": "24:01",
+      "videoTime": 1503,
+      "auto": {
+        "from": "veo-score-15000",
+        "attrs": {
+          "side": "us"
+        },
+        "rule": "veo"
+      },
+      "by": "veo"
+    },
+    {
+      "id": "auto-try-1-503",
+      "type": "try",
+      "half": 1,
+      "time": "07:21",
+      "videoTime": 503,
+      "by": "veo",
+      "attrs": {
+        "side": "us"
+      },
+      "verdict": "accepted"
+    }
+  ],
+  "marks": [
+    {
+      "id": "id0003",
+      "kind": "period",
+      "value": "start",
+      "half": 1,
+      "time": "00:00",
+      "t": 61.8
+    },
+    {
+      "id": "id0004",
+      "kind": "zone",
+      "value": "ourHalf",
+      "poss": "opp",
+      "x": 350,
+      "y": 740,
+      "half": 1,
+      "time": "00:00",
+      "t": 62
+    },
+    {
+      "id": "id0005",
+      "kind": "zone",
+      "value": "oppHalf",
+      "poss": "us",
+      "x": 350,
+      "y": 460,
+      "half": 1,
+      "time": "00:15",
+      "t": 90
+    },
+    {
+      "id": "id0006",
+      "kind": "ball",
+      "value": "dead",
+      "half": 1,
+      "time": "00:45",
+      "t": 120,
+      "reason": "other"
+    },
+    {
+      "id": "id0007",
+      "kind": "zone",
+      "value": "oppHalf",
+      "poss": "us",
+      "x": 350,
+      "y": 460,
+      "half": 1,
+      "time": "03:51",
+      "t": 306
+    },
+    {
+      "id": "id0008",
+      "kind": "zone",
+      "value": "ourHalf",
+      "poss": "opp",
+      "x": 350,
+      "y": 740,
+      "half": 1,
+      "time": "05:51",
+      "t": 426
+    },
+    {
+      "id": "id0009",
+      "kind": "zone",
+      "value": "opp22",
+      "poss": "us",
+      "x": 350,
+      "y": 160,
+      "half": 1,
+      "time": "06:45",
+      "t": 480
+    },
+    {
+      "id": "id0010",
+      "kind": "zone",
+      "value": "opp22",
+      "poss": "us",
+      "x": 350,
+      "y": 160,
+      "half": 1,
+      "time": "04:10",
+      "t": 1450
+    },
+    {
+      "id": "id0011",
+      "kind": "zone",
+      "value": "ourHalf",
+      "poss": "opp",
+      "x": 350,
+      "y": 740,
+      "half": 2,
+      "time": "25:05",
+      "t": 2705
+    },
+    {
+      "id": "id0012",
+      "kind": "zone",
+      "value": "oppHalf",
+      "poss": "opp",
+      "x": 350,
+      "y": 460,
+      "half": 2,
+      "time": "28:26",
+      "t": 2906
+    }
+  ],
+  "external": [
+    {
+      "id": "veo-half-750",
+      "kind": "period",
+      "value": "start",
+      "half": 1,
+      "t": 62,
+      "time": "00:00",
+      "veoT": 75
+    },
+    {
+      "id": "veo-lo-3000",
+      "kind": "ball",
+      "value": "live",
+      "how": "throw",
+      "half": 1,
+      "t": 303,
+      "time": "04:01"
+    },
+    {
+      "id": "veo-sc-4200",
+      "kind": "ball",
+      "value": "live",
+      "how": "feed",
+      "half": 1,
+      "t": 423,
+      "time": "06:01"
+    },
+    {
+      "id": "veo-score-5000",
+      "kind": "ball",
+      "value": "dead",
+      "label": "Try",
+      "half": 1,
+      "t": 503,
+      "time": "07:21"
+    },
+    {
+      "id": "veo-score-15000",
+      "kind": "ball",
+      "value": "dead",
+      "label": "Try",
+      "half": 1,
+      "t": 1503,
+      "time": "24:01"
+    },
+    {
+      "id": "veo-half-27000",
+      "kind": "period",
+      "value": "start",
+      "half": 2,
+      "t": 2700,
+      "time": "00:00"
+    },
+    {
+      "id": "veo-lo-29000",
+      "kind": "ball",
+      "value": "live",
+      "how": "throw",
+      "half": 2,
+      "t": 2903.0000000000005,
+      "time": "03:23"
+    }
+  ],
+  "dismissed": [
+    "veo-half-12000"
+  ],
+  "accepted": [
+    "veo-half-750"
+  ],
+  "veoTimes": {
+    "veo-half-750": 62
+  }
+}

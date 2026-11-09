@@ -20,7 +20,12 @@ Either build can have several windows open on one match (a **session**): they st
 - `npm run build:pad` — typecheck and build the StreamDock plugin (`streamdock/plugin.ts` → `streamdock/com.twrfc.livetag.sdPlugin/plugin/index.js`, `vite.pad.config.ts`); `npm run install:pad` builds it and copies the plugin folder into StreamDock's plugins folder (then quit and reopen StreamDock). It also writes `streamdock/Live Tag.streamDockProfile`, a scene to import in StreamDock with the Live Tag key on all 15 keys (`streamdock/scene.mjs`). See `streamdock/README.md`.
 - `ASDF_NODEJS_VERSION=22.22.0 firebase deploy --only firestore:rules` — deploy `firestore.rules` to the `livetag-4fe27` project (the Firebase CLI needs the newer Node). Ask the user before deploying.
 
-There are no tests; verify changes by running the app in a browser.
+`npm test` (Vitest, standalone: no browser, Veo, Chrome or Firebase; happy-dom for the page) runs:
+- **Unit tests** (`test/unit/`): pure pieces such as the sanitiser and legacy files, the catalogue and keys, Veo's markers as Trace's marks.
+- **Whole matches against a simulated Veo** (`test/sim/`): `simVeo` builds Veo's page (a `<video>` in `section.player`, the progress-bar markers) and runs the Veo tab's own code over it (`readMarkers`, `ext/veoMarks.ts`: `veoTrackMarks`, `veoTime`, `rehalveEvents`; the rules after each change). A match is scripted as an analyst works: `.at(t)`, `.click(zone, poss)` on Trace, `.key('P')` on any pass, `.confirm(id, ['attr:throw:us', 'out:won'])`, `.why(markId, reason)`, `.accept(eventId)`. Ids are counted (`test/setup.ts`), so runs repeat exactly. No camera data, so no placing by a click.
+- **Match files** (`test/golden.test.ts`): each in `test/fixtures/` (Veo's marks, if any, beside it as `<name>.veo.json`), loaded and run through the rules.
+
+Simulated and file matches both end in `snapshotOutputs` (`test/outputs.ts`): the match after the rules, stats, players, the text export, observations, Trace's play every 5 s, dead-ball reasons, generated maps and the deck's words, compared with `test/__snapshots__/<name>/`. A change meant to keep behaviour must leave them as they are; one meant to change it updates them with `npx vitest run -u`, and the diff shows what changed (review it). A new rule or pass gets a line in a scripted match. `npm run typecheck` checks the tests too (`test/tsconfig.json`, which adds Node's types for them only). The tests cover the logic, not the UI: verify UI changes in the browser (`/harness.html`).
 
 Outstanding work lives in `TODO.md`. Add anything left undone, untested or deferred there, and tick items off when they're finished.
 
@@ -94,7 +99,26 @@ The user made these decisions. Don't change one without asking. If a request see
 
 One definition, one component, used everywhere it applies. Before adding something, look for the thing that already does it and extend that; if two places do the same job, consolidate them.
 
-- **Config in code, not branches.** What varies goes in a definition table: event types, outcomes, details, what each pass asks, and which types are located, timed or named go in the catalogue (`src/catalogue.ts`). Passes go in `PASS_DEFS`. Keys go in `KEY`. Suggestion rules go in `FILL` / `MAKE` / `REAL`. A new type, pass or behaviour is an entry or a field there, never an `if` on a type name or `state.view` elsewhere.
+- **The sport is config.** Everything about the game is the sport's, in `src/sports/<sport>/` (only `rugby/` so far), and the rest of the app is the same for every sport. Where a rule names a rugby type, zone or reason, it belongs there. Two ways in:
+  - **Data, `sport()`** (`sports/index.ts`, the `Sport` interface in `sports/types.ts`):
+    - the catalogue (`rugby/catalogue.ts`: types, `LEGACY`, sections, `MEASURED`)
+    - the dead-ball reasons (`rugby/deadReasons.ts`)
+    - the zones (`rugby/zones.ts`: their stretch of the pitch, which is the band over the video, plus colour, `territory` and `entry`)
+
+    `catalogue.ts` and `track.ts` read these (`CATALOGUE`, `DEAD_REASONS`, `ZONES`, `zoneAt`, …) and say what the fields mean.
+  - **Code, `sportLogic()`** (`sports/logic.ts`):
+    - the numbers (`rugby/stats.ts`, which `computeStats` wraps with Track's play)
+    - the stat sections (`rugby/statRows.ts`)
+    - the observations (`rugby/observations.ts`)
+    - the text export's sections (`rugby/report.ts`)
+    - the deck's content (`rugby/deck.ts`)
+
+    Not yet moved: the suggestion engines (`src/engines/`, below) and the guessers they use (`infer.ts`) are still rugby's, outside `sports/`.
+
+    It's apart from `sport()` because this code reads `track.ts` and `catalogue.ts`, which read the sport's data. In one object they would make an import cycle, and the data would be read before it was made (`test/unit/load.test.ts` loads each build's modules fresh to catch that).
+
+  For now `sport()` is always rugby. The plan (`~/.claude/plans/i-want-to-also-flickering-teacup.md`) adds the match's sport, then football.
+- **Config in code, not branches.** What varies goes in a definition table: event types, outcomes, details, what each pass asks, and which types are located, timed or named go in the sport's catalogue (`sports/rugby/catalogue.ts`; `src/catalogue.ts` is what its fields mean and the code reading them). Passes go in `PASS_DEFS`. Keys go in `KEY`. Suggestion rules go in an engine (`src/engines/`). A new type, pass or behaviour is an entry or a field there, never an `if` on a type name or `state.view` elsewhere.
 - **Passes follow a template.** Each pass is a kind (discrete, continuous, special) and gets its behaviour from it. Every discrete pass is one card, `DiscreteCard` (`ext/ui/Cards.tsx`), differing only by its row in `DISCRETE_UI` (how its own kind of item shows, its list's decoration, words) and its definition. A new pass that works one item at a time is a row there and an entry in `PASS_DEFS`, not a card of its own.
 - **What each stage asks is config.** `STAGES` in `src/fields.ts` says, per stage (confirm, check, details, timing, players), what its box shows of an event (`stageFields`) and what of that is still unanswered (`stageNeeds`, one rule for blanks: `missing`), read from the catalogue (`ask.confirm` / `ask.check`, outcomes and required details and `locate` for Details, `timed`) and Setup's player types. `stageTodo` is what Next to do, Accept and move to next, the Queue and each tab's count go by. A detail with `optional` (Awarded) is never wanted.
 - **One component per screen element, shared by every pass and both builds:**
@@ -113,7 +137,7 @@ One definition, one component, used everywhere it applies. Before adding somethi
 - **One window architecture.** Every window beside the main one is a row of `WINDOWS` (`src/windowDefs.ts`: name, tip, size, `menu`, `stepsAside`, title) and a root in `ROOTS` (`ext/ui/windows.tsx`, mounted by `mountWin`). Opening is `openWindow(kind)` (`src/windows.ts`): focuses it if open, else the build's `WindowHost` opens it (the extension asks `background.ts`, `ext/windowHost.ts`; the harness and the web call `window.open`). Focus and close (`closeWindow`) go over the session as a `win` message (`link.ts` `windowMsg`) to the window of that kind, which raises or closes itself (`setWindowHost(host, kind)`). Which are open is `state.windowsOpen` (session, a count per kind) kept by the host: the Veo tab from the windows' ports (`livetag-<kind>`, `portName` / `kindOfPort`), the harness from what they announce (`here` / `gone`). A new window is a row in each table, never its own wiring; `fit` on its row sizes it to its content.
 - **One app, many windows.** Every window runs the same code on the same state. A detached window or the timeline is just another window, not a separate build.
 - **Don't duplicate Veo.** In the extension, take whatever Veo already has (time, halves, markers, team names, camera) rather than asking for it or storing a copy.
-- **One data layer for reports.** `computeStats` is the only place the team's numbers come from, and `playerStats` (`players.ts`) the players'. Each number is worked out there once; views, the deck, the text export and the observations only format them (a percentage or average a report wants is a field there, never arithmetic in the report). What the stats views show is `STAT_SECTIONS` in `src/statRows.ts`. Planned: every report (the current stats and deck, shorter ones for parents and players, per-player, match-to-match and season trends) is a template over that layer, never its own calculation.
+- **One data layer for reports.** `computeStats` is the only place the team's numbers come from, and `playerStats` (`players.ts`) the players'. Each number is worked out there once; views, the deck, the text export and the observations only format them (a percentage or average a report wants is a field there, never arithmetic in the report). What the stats views show is `STAT_SECTIONS` (the sport's, `sports/rugby/statRows.ts`; row types in `src/statRows.ts`). Planned: every report (the current stats and deck, shorter ones for parents and players, per-player, match-to-match and season trends) is a template over that layer, never its own calculation.
 
 ## Architecture
 

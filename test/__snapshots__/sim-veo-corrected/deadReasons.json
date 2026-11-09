@@ -1,0 +1,31 @@
+{
+  "id0006": [
+    {
+      "value": "touch",
+      "why": "a lineout"
+    },
+    {
+      "value": "penalty",
+      "why": "a lineout"
+    },
+    {
+      "value": "freeKick",
+      "why": "a lineout"
+    },
+    {
+      "value": "restartFault",
+      "why": "a lineout"
+    }
+  ],
+  "auto-try-1-503": [
+    {
+      "value": "penalty",
+      "why": "play went on, by the side with the ball"
+    },
+    {
+      "value": "freeKick",
+      "why": "play went on, by the side with the ball"
+    }
+  ],
+  "auto-try-1-1503": []
+}

@@ -6,6 +6,7 @@ import type { CameraSetup, CardTeam, MapItem, MarkerShape, MatchCard, PitchMap, 
 import type { View } from './state';
 import { LEGACY, STOPPAGE_KEYS, attrOpts, cleanValue, def, isEventType, kickOutcomeKey, type Stoppage } from './catalogue';
 import { validId } from './ids';
+import { sport } from './sports';
 
 type Raw = Record<string, unknown>;
 
@@ -109,7 +110,7 @@ export function cleanEvent(raw: unknown, id?: string): TagEvent | null {
 }
 
 const MARK_VALUES: Record<TrackMark['kind'], string[]> = {
-  zone: ['opp22', 'oppHalf', 'ourHalf', 'our22'], ball: ['live', 'dead'], clock: ['on', 'off'], period: ['start', 'end'], kick: ['dead'],
+  zone: sport().zones.map(z => z.key), ball: ['live', 'dead'], clock: ['on', 'off'], period: ['start', 'end'], kick: ['dead'],
 };
 
 export function cleanMark(raw: unknown, id?: string): TrackMark | null {

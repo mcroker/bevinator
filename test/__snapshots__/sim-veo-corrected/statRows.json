@@ -1,0 +1,764 @@
+[
+  {
+    "title": "Match Flow",
+    "rows": [
+      {
+        "1": {
+          "value": "73%",
+          "sub": "our share of ball-in-play time: 03:46 to 01:22",
+          "bar": [
+            {
+              "pct": 73,
+              "tone": "us",
+              "label": "Ours"
+            },
+            {
+              "pct": 27,
+              "tone": "opp",
+              "label": "Theirs"
+            }
+          ]
+        },
+        "2": {
+          "value": "1%",
+          "sub": "our share of ball-in-play time: 00:03 to 03:18",
+          "bar": [
+            {
+              "pct": 1,
+              "tone": "us",
+              "label": "Ours"
+            },
+            {
+              "pct": 99,
+              "tone": "opp",
+              "label": "Theirs"
+            }
+          ]
+        },
+        "key": "possession",
+        "label": "Possession",
+        "all": {
+          "value": "45%",
+          "sub": "our share of ball-in-play time: 03:49 to 04:40",
+          "bar": [
+            {
+              "pct": 45,
+              "tone": "us",
+              "label": "Ours"
+            },
+            {
+              "pct": 55,
+              "tone": "opp",
+              "label": "Theirs"
+            }
+          ]
+        }
+      },
+      {
+        "1": {
+          "value": "74%",
+          "sub": "Opp 22 24% · Opp half 49% · Our half 26% · Our 22 0%",
+          "bar": [
+            {
+              "pct": 24,
+              "tone": "us",
+              "label": "Opp 22"
+            },
+            {
+              "pct": 49,
+              "tone": "us-light",
+              "label": "Opp half"
+            },
+            {
+              "pct": 26,
+              "tone": "opp-light",
+              "label": "Our half"
+            },
+            {
+              "pct": 0,
+              "tone": "opp",
+              "label": "Our 22"
+            }
+          ]
+        },
+        "2": {
+          "value": "0%",
+          "sub": "Opp 22 0% · Opp half 0% · Our half 100% · Our 22 0%",
+          "bar": [
+            {
+              "pct": 0,
+              "tone": "us",
+              "label": "Opp 22"
+            },
+            {
+              "pct": 0,
+              "tone": "us-light",
+              "label": "Opp half"
+            },
+            {
+              "pct": 100,
+              "tone": "opp-light",
+              "label": "Our half"
+            },
+            {
+              "pct": 0,
+              "tone": "opp",
+              "label": "Our 22"
+            }
+          ]
+        },
+        "key": "territory",
+        "label": "Territory (their half)",
+        "all": {
+          "value": "45%",
+          "sub": "Opp 22 15% · Opp half 30% · Our half 55% · Our 22 0%",
+          "bar": [
+            {
+              "pct": 15,
+              "tone": "us",
+              "label": "Opp 22"
+            },
+            {
+              "pct": 30,
+              "tone": "us-light",
+              "label": "Opp half"
+            },
+            {
+              "pct": 55,
+              "tone": "opp-light",
+              "label": "Our half"
+            },
+            {
+              "pct": 0,
+              "tone": "opp",
+              "label": "Our 22"
+            }
+          ]
+        }
+      },
+      {
+        "1": {
+          "value": "05:11",
+          "sub": "22% of 24:01 tracked"
+        },
+        "2": {
+          "value": "03:26",
+          "sub": "100% of 03:26 tracked"
+        },
+        "key": "inPlay",
+        "label": "Ball in Play",
+        "all": {
+          "value": "08:37",
+          "sub": "31% of 27:27 tracked"
+        }
+      },
+      {
+        "1": {
+          "value": "1 / 0",
+          "sub": "ours / theirs, from the ball's position"
+        },
+        "2": {
+          "value": "0 / 0",
+          "sub": "ours / theirs, from the ball's position"
+        },
+        "key": "entriesTracked",
+        "label": "22m Entries (tracked)",
+        "all": {
+          "value": "1 / 0",
+          "sub": "ours / theirs, from the ball's position"
+        }
+      }
+    ]
+  },
+  {
+    "title": "Scoring",
+    "rows": [
+      {
+        "1": {
+          "value": "1 – 0",
+          "sub": "ours – theirs"
+        },
+        "2": {
+          "value": "0 – 0",
+          "sub": "ours – theirs"
+        },
+        "key": "tries",
+        "label": "Tries",
+        "all": {
+          "value": "1 – 0",
+          "sub": "ours – theirs"
+        }
+      },
+      {
+        "1": {
+          "value": 5,
+          "sub": "1T 0C 0P"
+        },
+        "2": {
+          "value": 0,
+          "sub": "0T 0C 0P"
+        },
+        "key": "points",
+        "label": "Team Points",
+        "all": {
+          "value": 5,
+          "sub": "1T 0C 0P"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "0T 0C 0P"
+        },
+        "2": {
+          "value": 0,
+          "sub": "0T 0C 0P"
+        },
+        "key": "oppPoints",
+        "label": "Opposition Points",
+        "all": {
+          "value": 0,
+          "sub": "0T 0C 0P"
+        }
+      },
+      {
+        "1": {
+          "value": "—",
+          "sub": "goal kicks placed in Details"
+        },
+        "2": {
+          "value": "—",
+          "sub": "goal kicks placed in Details"
+        },
+        "key": "goals",
+        "label": "Goal Kicking",
+        "all": {
+          "value": "—",
+          "sub": "goal kicks placed in Details"
+        }
+      },
+      {
+        "1": {
+          "value": "—"
+        },
+        "2": {
+          "value": "—"
+        },
+        "key": "penChoices",
+        "label": "Our Penalties Taken As",
+        "all": {
+          "value": "—"
+        }
+      }
+    ]
+  },
+  {
+    "title": "Defence",
+    "rows": [
+      {
+        "1": {
+          "value": "—",
+          "sub": "no tackles logged"
+        },
+        "2": {
+          "value": "—",
+          "sub": "no tackles logged"
+        },
+        "key": "tackles",
+        "label": "Tackle Success",
+        "all": {
+          "value": "—",
+          "sub": "no tackles logged"
+        }
+      },
+      {
+        "1": {
+          "value": "—",
+          "sub": "no tackle attempts"
+        },
+        "2": {
+          "value": "—",
+          "sub": "no tackle attempts"
+        },
+        "key": "papda",
+        "label": "Opposition PAPDA",
+        "all": {
+          "value": "—",
+          "sub": "no tackle attempts"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": ""
+        },
+        "2": {
+          "value": 0,
+          "sub": ""
+        },
+        "key": "penalties",
+        "label": "Penalties Conceded",
+        "all": {
+          "value": 0,
+          "sub": ""
+        }
+      },
+      {
+        "1": {
+          "value": "0/0"
+        },
+        "2": {
+          "value": "0/0"
+        },
+        "key": "turnovers",
+        "label": "Turnovers Won/Lost",
+        "all": {
+          "value": "0/0"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "no opposition carries logged"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no opposition carries logged"
+        },
+        "key": "oppCarries",
+        "label": "Opposition Carries",
+        "all": {
+          "value": 0,
+          "sub": "no opposition carries logged"
+        }
+      },
+      {
+        "1": {
+          "value": "—",
+          "sub": "no opposition carries logged"
+        },
+        "2": {
+          "value": "—",
+          "sub": "no opposition carries logged"
+        },
+        "key": "gainlineConceded",
+        "label": "Gainline Conceded",
+        "all": {
+          "value": "—",
+          "sub": "no opposition carries logged"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "no opposition carries logged"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no opposition carries logged"
+        },
+        "key": "oppLineBreaks",
+        "label": "Opposition Line Breaks",
+        "all": {
+          "value": 0,
+          "sub": "no opposition carries logged"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "no opposition entries"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no opposition entries"
+        },
+        "key": "oppEntries",
+        "label": "Opposition 22m Entries",
+        "all": {
+          "value": 0,
+          "sub": "no opposition entries"
+        }
+      }
+    ]
+  },
+  {
+    "title": "Attack",
+    "rows": [
+      {
+        "1": {
+          "value": "0%",
+          "sub": "no carries logged"
+        },
+        "2": {
+          "value": "0%",
+          "sub": "no carries logged"
+        },
+        "key": "gainline",
+        "label": "Gainline Success",
+        "all": {
+          "value": "0%",
+          "sub": "no carries logged"
+        }
+      },
+      {
+        "1": {
+          "value": 0
+        },
+        "2": {
+          "value": 0
+        },
+        "key": "carries",
+        "label": "Carries",
+        "all": {
+          "value": 0
+        }
+      },
+      {
+        "1": {
+          "value": "—",
+          "sub": "no carries logged"
+        },
+        "2": {
+          "value": "—",
+          "sub": "no carries logged"
+        },
+        "key": "lineBreaks",
+        "label": "Line Break %",
+        "all": {
+          "value": "—",
+          "sub": "no carries logged"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "no carries logged"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no carries logged"
+        },
+        "key": "handling",
+        "label": "Handling Errors",
+        "all": {
+          "value": 0,
+          "sub": "no carries logged"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "no entries yet"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no entries yet"
+        },
+        "key": "entries",
+        "label": "22m Entries",
+        "all": {
+          "value": 0,
+          "sub": "no entries yet"
+        }
+      },
+      {
+        "1": {
+          "value": "—",
+          "sub": "no 22m entries"
+        },
+        "2": {
+          "value": "—",
+          "sub": "no 22m entries"
+        },
+        "key": "pointsPer22",
+        "label": "Points per 22m Entry",
+        "all": {
+          "value": "—",
+          "sub": "no 22m entries"
+        }
+      },
+      {
+        "1": {
+          "value": "—",
+          "sub": "no opp tackle attempts"
+        },
+        "2": {
+          "value": "—",
+          "sub": "no opp tackle attempts"
+        },
+        "key": "ourPapda",
+        "label": "Team PAPDA",
+        "all": {
+          "value": "—",
+          "sub": "no opp tackle attempts"
+        }
+      }
+    ]
+  },
+  {
+    "title": "Set Piece",
+    "rows": [
+      {
+        "1": {
+          "value": "0/0",
+          "sub": "including steals"
+        },
+        "2": {
+          "value": "1/0",
+          "sub": "including 1 stolen on their throw"
+        },
+        "key": "lineouts",
+        "label": "Lineouts Won/Lost",
+        "all": {
+          "value": "1/0",
+          "sub": "including 1 stolen on their throw"
+        }
+      },
+      {
+        "1": {
+          "value": "—"
+        },
+        "2": {
+          "value": "—"
+        },
+        "key": "lineoutZones",
+        "label": "Our Lineouts by Zone (won/lost)",
+        "all": {
+          "value": "—"
+        }
+      },
+      {
+        "1": {
+          "value": "0/0",
+          "sub": "0 won against head"
+        },
+        "2": {
+          "value": "0/0",
+          "sub": "0 won against head"
+        },
+        "key": "scrums",
+        "label": "Scrums Won/Lost",
+        "all": {
+          "value": "0/0",
+          "sub": "0 won against head"
+        }
+      }
+    ]
+  },
+  {
+    "title": "Kicking",
+    "rows": [
+      {
+        "1": {
+          "value": "—",
+          "sub": "no kicks tagged yet"
+        },
+        "2": {
+          "value": "—",
+          "sub": "no kicks tagged yet"
+        },
+        "key": "kpao",
+        "label": "KPAO %",
+        "all": {
+          "value": "—",
+          "sub": "no kicks tagged yet"
+        }
+      },
+      {
+        "1": {
+          "value": 0
+        },
+        "2": {
+          "value": 0
+        },
+        "key": "kicks",
+        "label": "Kicks from Hand",
+        "all": {
+          "value": 0
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "key": "kick-entry22",
+        "label": "22m Entry",
+        "all": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "key": "kick-territorialGain",
+        "label": "Territorial Gain",
+        "all": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "key": "kick-turnoverWon",
+        "label": "Turnover Won",
+        "all": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "key": "kick-points",
+        "label": "Points",
+        "all": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "key": "kick-penaltyFor",
+        "label": "Penalty For",
+        "all": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "key": "kick-oppError",
+        "label": "Opposition Error",
+        "all": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "key": "kick-ballRetained",
+        "label": "Ball Retained",
+        "all": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        }
+      }
+    ]
+  },
+  {
+    "title": "Distance & Ruck Speed",
+    "rows": [
+      {
+        "1": {
+          "value": "—",
+          "sub": "place carries in Details"
+        },
+        "2": {
+          "value": "—",
+          "sub": "place carries in Details"
+        },
+        "key": "carryDist",
+        "label": "Carry Distance",
+        "all": {
+          "value": "—",
+          "sub": "place carries in Details"
+        }
+      },
+      {
+        "1": {
+          "value": "—",
+          "sub": "place kicks in Details"
+        },
+        "2": {
+          "value": "—",
+          "sub": "place kicks in Details"
+        },
+        "key": "kickDist",
+        "label": "Kick Distance",
+        "all": {
+          "value": "—",
+          "sub": "place kicks in Details"
+        }
+      },
+      {
+        "1": {
+          "value": "—",
+          "sub": "where placed kicks landed"
+        },
+        "2": {
+          "value": "—",
+          "sub": "where placed kicks landed"
+        },
+        "key": "kickTarget",
+        "label": "Kick Target",
+        "all": {
+          "value": "—",
+          "sub": "where placed kicks landed"
+        }
+      },
+      {
+        "1": {
+          "value": "—",
+          "sub": "time our rucks in Timing"
+        },
+        "2": {
+          "value": "—",
+          "sub": "time our rucks in Timing"
+        },
+        "key": "ruckSpeed",
+        "label": "Ruck Speed",
+        "all": {
+          "value": "—",
+          "sub": "time our rucks in Timing"
+        }
+      }
+    ]
+  }
+]
