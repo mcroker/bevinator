@@ -191,11 +191,15 @@ export function acceptSuggestion(e: TagEvent){
   if(!e.auto || isRejected(e)) return;
   if(e.auto.outcome && !e.outcome) e.outcome = e.auto.outcome;
   if(e.auto.attrs) e.attrs = {...e.auto.attrs, ...e.attrs};
+  // What the guess answered is no longer a question (a penalty's whose,
+  // left in `needs`): kept there, it would stay to do though answered.
+  const had = e.needs;
+  if(had){ const left = had.filter(k => !e.attrs?.[k]); if(left.length) e.needs = left; else delete e.needs; }
   const madeOne = isSuggested(e);
   delete e.auto;
   if(madeOne) e.verdict = 'accepted';
   saveEdit(e);
-  patchEvent(e.id, {auto: null, ...(madeOne ? {verdict: 'accepted'} : {})});
+  patchEvent(e.id, {auto: null, ...(madeOne ? {verdict: 'accepted'} : {}), ...(had && had !== e.needs ? {needs: e.needs ?? null} : {})});
 }
 
 export function acceptAll(): number {

@@ -14,6 +14,7 @@ import {
   watchScan, whyChoices, needsWhy, tagButtons, addButtons, decideKeys, rucksChoices, possNow, passKey, viewKeys, setView,
 } from '../../../../ext/passes';
 import { liveRows } from '../../../../keys';
+import { chooseOn } from '../../../../review';
 import type { TagEvent } from '../../../../types';
 
 const HALVES = [{label: 'Half start', seconds: 60}, {label: 'Half start', seconds: 2700}];
@@ -153,6 +154,35 @@ describe('Check', () => {
     v.settle();
     expect(pk.auto).toBeUndefined();
     expect(pk.attrs?.option).toBe('tap');
+  });
+
+  test('Accept on the last item: still asked, it stays; done, the box empties and the video goes back to 0', async () => {
+    const v = await simVeo(HALVES);
+    // The restart 40 s on: too late for the option rule to read it as a tap.
+    v.view('track').at(65).click('oppHalf', 'us').at(100).key('d').at(140).click('oppHalf', 'us');
+    v.view('check');
+    const d = deads()[0];
+    openItem('check', d);
+    v.why(d.id, 'penalty');
+    const pk = ev('penalty')[0];
+    expect(pk.attrs?.option).toBeUndefined();
+    // How it was taken is still asked: Accept leaves it open.
+    v.at(120);
+    press('Enter');
+    expect(state.checkId).toBe(d.id);
+    expect(passDone('check', 0)).toBe(false);
+    // Its side was taken from the guess: no longer a question.
+    expect(pk.attrs?.side).toBe('opp');
+    expect(pk.needs).toBeUndefined();
+    v.settle();
+    chooseOn(pk, 'attr:option:tap');
+    chooseOn(pk, 'attr:reason:offside');
+    v.settle();
+    expect(passDone('check', 0)).toBe(true);
+    press('Enter');
+    expect(state.checkId).toBeNull();
+    expect(v.video.currentTime).toBe(0);
+    expect(v.video.paused).toBe(true);
   });
 
   test('▶ Advantage and ▶ Kick for a dead ball', async () => {

@@ -246,7 +246,7 @@ export function confirmDecide(m: TrackMark | null, ok: boolean){
   const next = nextTodo('confirm', m);
   veoConfirm([m], ok);
   say('confirm', (ok ? 'Accepted: ' : 'Rejected: ')+'Veo '+veoName(m).toLowerCase());
-  if(next) openMarker(next); else changed();
+  if(next) openMarker(next); else passFinished('confirm');
 }
 /** Accept all: Veo's half markers and every suggestion Confirm asks about, as suggested. */
 export function confirmAcceptAll(): number {
@@ -365,7 +365,7 @@ export function openCheck(x: TagEvent | TrackMark, play = true){
   if(c) playClip(x.id, c);
   changed();
 }
-const checkNext = (x: TagEvent | TrackMark) => { const next = nextTodo('check', x); if(next) openCheck(next); else changed(); };
+const checkNext = (x: TagEvent | TrackMark) => { const next = nextTodo('check', x); if(next) openCheck(next); else passFinished('check'); };
 
 
 /* A dead ball: why, as Tag's box (Track's stoppage button after the fact:
@@ -409,7 +409,7 @@ export function decideEvent(view: View, e: TagEvent, ok: boolean){
   // Accepted with where it was still asked here: the click first, then on.
   const stage = discreteOf(view)?.stage;
   if(ok && stage && stageNeeds(e, stage).includes('pos') && startPlacing(e)){ afterPlace = next ?? null; changed(); return; }
-  if(next) openItem(view, next); else changed();
+  if(next) openItem(view, next); else passFinished(view);
 }
 
 /** Why a Veo marker is asked about, in the words of a suggestion's reason. */
@@ -1293,6 +1293,8 @@ export interface Discrete {
   openId: () => string | null;
   /** Open it; `play`: its clip plays (state.clip). */
   open: (x: Item, play: boolean) => void;
+  /** None open: the box empties (once the pass has nothing left to do: acceptNext). */
+  close: () => void;
   /** Its own rows' clip, also their Queue window (any other row: its plain clip). */
   clip: (x: Item) => Segment | null;
   /** Its clip takes any row, choosing for itself (Confirm's events it asks
@@ -1482,6 +1484,20 @@ export function nextToDo(view: View){
     discrete pass with nothing left to do in its list (the same list ›› and
     the Queue go by); a continuous one played through its game time
     (`share`, from `passProgress`: stored every 5 s, so nearly all of it). */
+/** Accept with nothing left to move on to: once nothing in the list is
+    still to do, the pass is finished, so the box empties and the video
+    goes back to its start, paused. Something still to do (the open item's
+    own question) keeps it open where it is. */
+export function passFinished(view: View){
+  const d = discreteOf(view);
+  if(d && !d.items().some(d.todo)){
+    d.close();
+    state.clip = null;
+    pauseVideo();
+    seekVideo(0);
+  }
+  changed();
+}
 export function passDone(view: View, share: number): boolean {
   const d = discreteOf(view);
   if(d) return !d.items().some(d.todo);
@@ -1526,6 +1542,8 @@ const SHARED_KEYS: Binding[] = [
   // Accept and the pad's top-right key never sit greyed with work to do.
   bind('nextTodo', {label: 'Next to do: the next item still needing action', group: 'The list', when: () => itemNav(state.view).left > 0, run: () => nextToDo(state.view)}),
   bind('accept', {label: 'Next to do: nothing to accept here, so on to the next still needing action', group: 'The list', when: () => itemNav(state.view).left > 0, run: () => nextToDo(state.view)}),
+  // The last one done: Accept finishes the pass (passFinished).
+  bind('accept', {label: 'Finished: the box empties, the video back to the start', group: 'The list', when: () => { const n = itemNav(state.view); return !!n.open && !n.todo && n.left === 0; }, run: () => passFinished(state.view)}),
 ];
 
 /** A discrete pass's items in full: its list through its filter, and
@@ -1640,7 +1658,7 @@ const DEFS: Record<View, PassSpec> = {
     // The set pieces and scores it asks about, and the half starts and ends.
     listKeys: {marks: ['veo:half', 'period'], types: {asks: 'confirm'}, engines: ['veo']},
     discrete: {noun: 'item', stage: 'confirm', list: 'confirm', markTodo: confirmMarkTodo, own: confirmOwn,
-      openId: confirmOpenId, open: (x, play) => openMarker(x, play), clip: confirmClip, clipAll: true,
+      openId: confirmOpenId, open: (x, play) => openMarker(x, play), close: () => { state.confirmId = null; }, clip: confirmClip, clipAll: true,
       // The halves first: every try's and set piece's side reads its half's attack.
       first: x => isMark(x) && x.kind === 'period',
       // A half's start or end: only its time to put right.
@@ -1654,7 +1672,7 @@ const DEFS: Record<View, PassSpec> = {
     keys: [
       // Accepted already: Accept just moves on, as everywhere.
       bind('accept', {label: 'Accept: Veo\'s half marker, then on to the next still to do', group: 'The open half marker', when: () => !placing() && !!confirmOpen(),
-        run: () => { const m = confirmOpen()!; if(veoPending(m)) confirmDecide(m, true); else nextToDo('confirm'); }}),
+        run: () => { const m = confirmOpen()!; if(veoPending(m)) confirmDecide(m, true); else if(itemNav('confirm').left) nextToDo('confirm'); else passFinished('confirm'); }}),
       bind('reject', {label: 'Reject: Veo\'s half marker, gone for good', group: 'The open half marker', when: () => !placing() && !!confirmOpen(), run: () => confirmDecide(confirmOpen(), false)}),
       click('Click', word('confirm.click'), 'Where'),
       bind('reject', {label: 'Later: leave where it was for Details', group: 'Where', when: placing, run: skipPlace}),
@@ -1693,7 +1711,7 @@ const DEFS: Record<View, PassSpec> = {
     // What Trace gave: its dead balls and the events the rules make from its clicks.
     listKeys: {marks: ['dead'], types: {types: sport().passes?.check?.list ?? []}, engines: [SPORT_ENGINES]},
     discrete: {noun: 'item', stage: 'check', list: 'check', markTodo: checkMarkTodo, own: x => isMark(x) && isCheckItem(x),
-      openId: () => state.checkId, open: (x, play) => openCheck(x, play), clip: checkClip, clipAll: true, advantage: true,
+      openId: () => state.checkId, open: (x, play) => openCheck(x, play), close: () => { state.checkId = null; }, clip: checkClip, clipAll: true, advantage: true,
       reaches: e => !!whistleOf(e),
       fields: x => { const ev = checkEvent(x as TrackMark); return ev ? offenceSpec(ev) : null; },
       // On the pad, once answered with an offence, its fields take the keys.
@@ -1731,7 +1749,7 @@ const DEFS: Record<View, PassSpec> = {
     // Veo's own markers, which its events stand for).
     listKeys: {marks: {except: ['veo:half', 'position', 'clock']}, types: 'all', webEngines: ['veo', SPORT_ENGINES]},
     discrete: {noun: 'event', stage: 'details', list: 'review', own: x => !isMark(x), items: reviewItems,
-      openId: () => state.reviewId, open: (x, play) => { if(play) reviewOpenEvent(x.id); else state.reviewId = x.id; },
+      openId: () => state.reviewId, open: (x, play) => { if(play) reviewOpenEvent(x.id); else state.reviewId = x.id; }, close: () => { state.reviewId = null; },
       clip: x => reviewClipOf(asEvent(x)), fields: x => detailsSpec(asEvent(x)), numbered: true},
     jump: ['Previous / next event', reviewStep],
     keys: [...REVIEW_KEYS, click('Click', 'On the video: where it was, as its Where row says', 'Details')],
@@ -1741,7 +1759,7 @@ const DEFS: Record<View, PassSpec> = {
   rucks: {kind: 'discrete', n: '6', name: 'Timing', title: word('timing.title'),
     listKeys: {marks: [], types: {flags: ['timed']}},
     discrete: {noun: word('timing.noun'), stage: 'timing', list: 'rucks', own: timedOwn,
-      openId: () => state.measureId, open: openMeasured('rucks', selectTimed, timedOwn), clip: x => timedClip(asEvent(x)),
+      openId: () => state.measureId, open: openMeasured('rucks', selectTimed, timedOwn), close: () => { state.measureId = null; }, clip: x => timedClip(asEvent(x)),
       // The open tackle's ruck: in its box, not the tag pad (they add nothing).
       choices: rucksChoices,
       row: {label: word('timing.row'), note: x => { const e = x as TagEvent; return e.dur != null ? e.dur.toFixed(1)+' s' : e.attrs?.ruck === 'none' ? word('timing.none') : undefined; }}},
@@ -1750,14 +1768,14 @@ const DEFS: Record<View, PassSpec> = {
       bind('ballOut', {show: keyFor('ballOut')+'  ⇧'+keyFor('ballOut'), label: word('timing.ballOutKeys'), group: 'Timing', run: e => say('timing', timeAfter(e.shift))}),
       bind('noneAfter', {label: word('timing.none'), group: 'Timing', run: () => say('timing', noneAfter())}),
       // Its answers move on by themselves; Accept moves on as everywhere, leaving it to time later.
-      bind('accept', {label: word('timing.accept'), group: 'Timing', when: () => { const e = state.events.find(x => x.id === state.measureId); return !!e && timedOwn(e); }, run: () => nextToDo('rucks')}),
+      bind('accept', {label: word('timing.accept'), group: 'Timing', when: () => { const e = state.events.find(x => x.id === state.measureId); return !!e && timedOwn(e); }, run: () => { const e = state.events.find(x => x.id === state.measureId); const next = e && nextTodo('rucks', e); if(next) openItem('rucks', next); else passFinished('rucks'); }}),
     ]},
 
   players: {kind: 'discrete', n: '7', name: 'Players', title: 'Pass 7 · who was involved',
     // The types the match's workflow names (workflow.ts).
     listKeys: {marks: [], types: {players: true}},
     discrete: {noun: 'event', stage: 'players', list: 'players', own: playersOwn,
-      openId: () => state.measureId, open: openMeasured('players', selectPlayerEvent, playersOwn), clip: x => playerClip(asEvent(x)),
+      openId: () => state.measureId, open: openMeasured('players', selectPlayerEvent, playersOwn), close: () => { state.measureId = null; }, clip: x => playerClip(asEvent(x)),
       row: {label: 'Who', note: playersNote}},
     bigTags: () => playerTypes().filter(isEventType),
     keys: [

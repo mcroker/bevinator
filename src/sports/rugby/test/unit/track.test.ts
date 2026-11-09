@@ -88,6 +88,21 @@ describe('a whistle and its offence', () => {
     expect(whistleEvent(d)?.attrs?.option).toBe('tap');
     expect(markLabel(lastMark())).toBe('Ball live · tap · Opp half · their ball');
   });
+
+  test('the tap stays the offence\'s when why is answered again', async () => {
+    const v = await simVeo(HALVES);
+    // A restart click 30 s on: past what the option guess reads as a tap.
+    v.view('track').at(65).click('oppHalf', 'us').at(90).key('P').at(120).click('oppHalf', 'opp');
+    const d = deads()[0];
+    expect(d.option).toBe('tap');
+    // FK and back to PK in Check: the offence retyped each time.
+    v.view('check').why(d.id, 'freeKick').why(d.id, 'penalty');
+    expect(whistleEvent(d)).toMatchObject({type: 'penalty', attrs: {option: 'tap'}});
+    // Deleted and answered again: made anew, still the tap.
+    state.events = state.events.filter(e => e.type !== 'penalty');
+    v.why(d.id, 'penalty');
+    expect(whistleEvent(d)).toMatchObject({type: 'penalty', attrs: {option: 'tap'}});
+  });
 });
 
 describe('advantage', () => {

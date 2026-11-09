@@ -725,6 +725,10 @@ function giveReason(m: TrackMark, reason: Stoppage, to: 'us' | 'opp' | undefined
   // Older builds linked the event they made; it's found by time now.
   delete m.ev;
   giveOffence(m, had);
+  // A tap Trace already saw (the click after the whistle) is the offence's
+  // option too, though the offence was made or retyped only now.
+  const e = whistleEvent(m), playOn = STOPPAGES[reason].playOn;
+  if(e && playOn && m.option === playOn && !e.attrs?.option){ e.attrs = {...e.attrs, option: playOn}; saveEdit(e); }
   putMark(m);
   changed();
   return m;
