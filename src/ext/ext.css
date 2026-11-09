@@ -231,7 +231,7 @@
 }
 .lt-nb-pick button.active{ background: var(--amber); color: var(--ink); border-color: var(--amber); }
 .lt-nb-ball{ margin-left: auto; display: inline-flex; gap: 3px; flex: none; }
-.lt-nb-ball i{ width: 18px; height: 18px; border: 1.5px solid #fff; border-radius: 3px; box-sizing: border-box; }
+.lt-nb-ball i{ width: 18px; height: 18px; border: 1px solid var(--line); border-radius: 3px; box-sizing: border-box; }
 .lt-nb-ball.us i.on{ background: #2F80ED; }
 .lt-nb-ball.opp i.on{ background: var(--negative); }
 .lt-nb-ball.loose i.on{ background: #F2C94C; }
