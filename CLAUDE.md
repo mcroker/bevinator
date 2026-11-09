@@ -12,7 +12,7 @@ Either build can have several windows open on one match (a **session**): they st
 
 ## Commands
 
-- `npm run dev` — Vite dev server. `/harness.html` is the extension's panel without Veo (`src/dev/harness.tsx`): a fake video source (`FAKE`: a fake clock as its player, no camera) mounted by the same host as Veo's (`mountRecording`), `/harness.html?follower` as a detached window following it, and `/harness.html?follower&kind=<kind>` as any other window (`timeline`, `list`, `map`, `stats`, `keys`, `control`: `windowDefs.ts`), as Windows ▾ opens them. Its fake Veo markers, read as Veo's cues (`veoCue`: a half start at 60 s, a lineout at 300 s, a scrum at 420 s, a try at 500 s, a conversion at 560 s, H2's start at 2700 s), make Veo's suggestions, for Confirm; its records give the names and a recording that started at 10:00 today (so kick-off 10:01); it has no camera, so no box over the video and no placing. Use it to check panel and multi-window changes in the browser.
+- `npm run dev` — Vite dev server. `/harness.html` is the extension's panel without Veo (`src/dev/harness.tsx`): a fake video source (`FAKE`: a fake clock as its player, no camera) mounted by the same host as Veo's (`mountRecording`), `/harness.html?follower` as a detached window following it, and `/harness.html?follower&kind=<kind>` as any other window (`timeline`, `list`, `map`, `stats`, `keys`, `control`: `windowDefs.ts`), as Windows ▾ opens them. Its fake Veo markers (the sport's `harnessMarkers`), read as Veo's cues (`veoCue`: a half start at 60 s, a lineout at 300 s, a scrum at 420 s, a try at 500 s, a conversion at 560 s, H2's start at 2700 s), make Veo's suggestions, for Confirm; its records give the names and a recording that started at 10:00 today (so kick-off 10:01); it has no camera, so no box over the video and no placing. Use it to check panel and multi-window changes in the browser.
 - `npm run typecheck` — `tsc --noEmit` (strict)
 - `npm run build` — typecheck, then build a single self-contained `dist/index.html`
 - `npm run deploy` — build, then deploy `dist/` to Firebase Hosting. Ask the user before deploying.
@@ -103,7 +103,10 @@ One definition, one component, used everywhere it applies. Before adding somethi
 - **The sport is config.** Everything about the game is the sport's, in `src/sports/<sport>/` (only `rugby/` so far), and the rest of the app is the same for every sport. Where a rule names a rugby type, zone or reason, it belongs there. Two ways in:
   - **Data, `sport()`** (`sports/index.ts`, the `Sport` interface in `sports/types.ts`):
     - the catalogue (`rugby/catalogue.ts`: types, `LEGACY`, sections, `MEASURED`)
-    - the dead-ball reasons (`rugby/deadReasons.ts`)
+    - the dead-ball reasons (`rugby/deadReasons.ts`; a reason's `offence`, `optionRestart`), and how play restarts (`restarts`, `RESTART_HOWS` there: each ball-live `how`'s word, the restart it is for Check, `putIn` for a set piece's, `centre` for the kick-off from halfway; read through `restartName`, `CENTRE_RESTART`)
+    - older files' event fields (`legacyEvent`, `rugby/legacy.ts`: a kick's detail, a scrum's penalty), which `sanitize.ts` checks as any field
+    - its words in the shared screens (`words`, `rugby/words.ts`: help tips, pass titles, list headings and empty lists, Trace's and Timing's button tips and messages), read through `word(key, vals)` in `src/words.ts` (`WordKey` lists them; `{key:action}` in a word is `keyFor`, so a letter is still chosen only in `KEY`). A new string that talks about the game is a word, never a literal in a shared screen
+    - the web build's tagging tabs (`webPanels`, `rugby/webPanels.ts`: per catalogue section, its cards and their types, drawn by `TagPanels` in `ui/TagPanels.tsx`, also the extension's All buttons), whether it reads a match card (`matchCard`: rugby's GMS PDF, `matchcard.ts`), and the dev harness's fake Veo markers (`harnessMarkers`)
     - the zones (`rugby/zones.ts`: their stretch of the pitch, which is the band over the video, plus colour, `territory` and `entry`)
     - the pitch (`rugby/pitch.ts`: its markings as SVG for the maps and the deck, the lines for "Show lines" over the video, and the calibration's landmark either side of halfway, rugby's 22 at 28 m: the wizard's steps and messages name it, and its points keep the stored keys `left22` / `right22`), in the 700 × 1200 map frame every sport shares
     - the maps drawn by hand (`rugby/maps.ts`: the markers, whose keys maps store, and the maps a match starts with)
@@ -112,13 +115,16 @@ One definition, one component, used everywhere it applies. Before adding somethi
   - **Code, `sportLogic()`** (`sports/logic.ts`):
     - the numbers (`rugby/stats.ts`, which `computeStats` wraps with Track's play)
     - the stat sections (`rugby/statRows.ts`)
-    - the observations (`rugby/observations.ts`)
+    - the observations (`rugby/observations.ts`), and their sections headed for Report and grouped into the deck's columns (`observationSections`, `observationColumns`)
+    - the per-player numbers (`players`, `rugby/players.ts`: each column's field, words and heading, and what counts for it; `playerStats` counts by them, the export and Report head them), and each side's line under its name in the Stats window (`sideLine`: its tries)
     - the text export's sections (`rugby/report.ts`)
     - the deck's content (`rugby/deck.ts`)
     - the maps drawn from the events (`generatedMaps`, `rugby/generated.ts`: kicks, goal kicks, penalties ours and conceded, restarts; `maps/generated.ts` filters them)
     - its suggestion engines (`engines`: rugby's `rugby/engine.ts`; Veo's stays in `src/engines/veo.ts`, beside every sport's) and why a dead ball went dead (`deadReasons`, Check), over its guessers (`rugby/guess.ts`)
 
-    Still rugby's outside `sports/`: Veo's engine names rugby's types (lineout, scrum, try, conversion) and uses rugby's `setPieceGuess`; `EngineId` and `ENGINE_NAMES` (`engines/types.ts`) list `rugby`.
+    Code outside `sports/` reads what a type does from catalogue fields, never its name: `short` (its name over the video), `startsPlay` (a kick-off: the ball goes live), `advantage`, `timed.name` (what Timing times after it: a tackle's ruck), an award detail's `role: 'award'` (its options are the event types made linked to a set piece, `awardTypes`) and `chips` (PK / FK). Match Flow (`flowStats`) steps through Trace's play with `contextAt`'s own `stepContext`, so the two always agree.
+
+    Still rugby's outside `sports/`: Veo's engine names rugby's types (lineout, scrum, try, conversion) and uses rugby's `setPieceGuess`; Veo's cue kinds (`CUE_OF` in `ext/veo.ts`, `CueKind`); `EngineId` and `ENGINE_NAMES` (`engines/types.ts`) list `rugby`; Check's and Timing's `bigTags` / `listKeys` in `PASS_DEFS` name rugby's types (football has neither pass); `trackedEntries` (22m entries, `KICK_LEAD` after a `kick`); `KEY`'s action names (tackle, ruck, lineout…); a penalty option's keys (`tap`) in `track.ts`; the `Observations` keys and `EventType` / `Stoppage` / `ZoneKey` types; `KICK_OUTCOMES` and the web's kick prompt.
 
     It's apart from `sport()` because this code reads `track.ts` and `catalogue.ts`, which read the sport's data. In one object they would make an import cycle, and the data would be read before it was made (`test/unit/load.test.ts` loads each build's modules fresh to catch that).
 
