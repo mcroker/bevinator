@@ -1,5 +1,5 @@
 /* A sport that isn't rugby, as small as a plugin can be: two event types,
-   two zones, one dead-ball reason, one report. It's the template's layout
+   two zones, one dead-ball reason, one report, four quarters. It's the template's layout
    at its smallest (CLAUDE.md, "A sport plugin's layout"): copy it to start
    a sport. It proves the app runs on any sport's plugin (stubSport.test.ts,
    sim/stub.test.ts), and finds what of rugby is still in the shared code.
@@ -23,6 +23,8 @@ import { WORKFLOWS } from './data/workflows';
 export const STUB = {
   key: 'stub',
   name: 'Stub ball',
+  // Four quarters, ends changing at half-time: the app on a count of periods that isn't two.
+  periods: {count: 4, swapEnds: 'half'},
   catalogue: DEFS,
   legacy: {},
   sections: SECTIONS,

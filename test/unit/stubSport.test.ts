@@ -49,16 +49,23 @@ test('a match: its events, the rules, its numbers and every output', async () =>
     {id: 'a2', type: 'pass', half: 1, time: '02:00', outcome: 'dropped', attrs: {side: 'opp'}},
     {id: 'a3', type: 'score', half: 2, time: '41:00', attrs: {side: 'us'}, players: [{num: 9}]},
     {id: 'a4', type: 'lineout', half: 1, time: '03:00'},   // rugby's: not this sport's
+    {id: 'a5', type: 'pass', half: 4, time: '50:00', outcome: 'complete'},   // its fourth quarter
+    {id: 'a6', type: 'pass', half: 5, time: '60:00', outcome: 'complete'},   // past its most: dropped
   ]});
-  expect(state.events.map(e => e.id)).toEqual(['a1', 'a2', 'a3']);
+  expect(state.events.map(e => e.id)).toEqual(['a1', 'a2', 'a3', 'a5']);
+  // Four periods: quarters, in the report's columns and the text.
+  const {reportPeriods} = await import('../../src/report/periods');
+  expect(reportPeriods().map(p => p.short)).toEqual(['Match', 'Q1', 'Q2', 'Q3', 'Q4']);
+  expect((computeStats(4) as unknown as {passes: number}).passes).toBe(1);
   for(let i = 0; i < 10 && suggestFromTrack(); i++);
 
   const all = computeStats('all') as unknown as {passes: number; score: {us: number}};
-  expect(all.passes).toBe(2);
+  expect(all.passes).toBe(3);
   expect(all.score.us).toBe(1);
   expect(playerStats('all')[0]).toMatchObject({num: 9, scores: 1});
   const text = buildExportText();
   expect(text).toContain('Passes');
+  expect(text).toContain('QUARTER 4');
   expect(generateObservations().attack).toEqual([]);
   expect(generatedMaps()).toEqual([]);
   const {pptx, slides} = fakePptx();

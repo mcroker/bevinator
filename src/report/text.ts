@@ -3,6 +3,7 @@
    words (report/metric.ts) and the sport's hooks. A metric with no value
    yet is left out, and a section with none left. */
 
+import { periodNums } from '../periods';
 import { oppName, state, teamName } from '../state';
 import { computeStats } from '../stats';
 import { fmtDate } from '../clock';
@@ -53,7 +54,7 @@ function blockText(b: Block, player?: number): string {
   switch(b.kind){
     case 'head': return '';
     case 'summary': return state.summary.trim() ? 'SUMMARY\n'+state.summary.trim()+'\n\n' : '';
-    case 'stats': return (b.period ? [b.period] : [1, 2, 'all'] as Half[]).filter(hasEvents).map(h => periodText(h, b.columns)).join('');
+    case 'stats': return (b.period ? [b.period] : [...periodNums(), 'all'] as Half[]).filter(hasEvents).map(h => periodText(h, b.columns)).join('');
     case 'compare': {
       const [a, z] = b.periods.map(h => computeStats(h));
       let out = '-- '+period(b.periods[0]).name.toUpperCase()+' v '+period(b.periods[1]).name.toUpperCase()+' --\n\n';

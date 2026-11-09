@@ -6,6 +6,7 @@
    sport's (its code's `observations`); here, drafting and editing.
 ---------------------------------------------------------------- */
 
+import { periodNums } from './periods';
 import { state } from './state';
 import type { Observations } from './types';
 import { computeStats } from './stats';
@@ -16,7 +17,7 @@ import { sportLogic } from './sports';
 
 /** Drafted from the numbers by the sport's rules (its code's `observations`). */
 export function generateObservations(): Observations {
-  return sportLogic().observations(computeStats('all'), computeStats(1), computeStats(2));
+  return sportLogic().observations(computeStats('all'), periodNums().map(n => computeStats(n)));
 }
 
 /** The observations' sections, by key (the sport's): what files, saves and

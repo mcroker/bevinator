@@ -80,12 +80,13 @@ export function ResumeNote(){
 
 export function Scorebar(){
   useStore();
-  const full = computeStats('all'), h1 = computeStats(1), h2 = computeStats(2);
+  const full = computeStats('all');
+  const each = periodNums().map(n => { const s = computeStats(n).score; return periodWords(n).short+' '+s.us+'-'+s.opp; });
   return <div className="scorebar">
     <div className="side"><span className="sname">{state.team || 'Team'}</span><span className="sval">{full.score.us}</span></div>
     <span className="sdash">—</span>
     <div className="side opp"><span className="sval">{full.score.opp}</span><span className="sname">{state.opp || 'Opposition'}</span></div>
-    <span className="shalf">running total · H1 {h1.score.us}-{h1.score.opp} · H2 {h2.score.us}-{h2.score.opp}</span>
+    <span className="shalf">running total · {each.join(' · ')}</span>
   </div>;
 }
 

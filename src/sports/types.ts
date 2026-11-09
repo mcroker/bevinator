@@ -212,8 +212,8 @@ export interface SportLogic<S extends MatchStats = MatchStats> {
   reports: ReportDef[];
   /** How a side's points came, under its points. */
   scoreDetail: (s: S, side: 'us' | 'opp') => string;
-  /** Observations drafted from the match's and each half's numbers. */
-  observations: (all: S, h1: S, h2: S) => Observations;
+  /** Observations drafted from the match's numbers and each period's, in order. */
+  observations: (all: S, periods: S[]) => Observations;
   /** The observations' sections, headed (Report), and how the deck's
       observations slide groups them into its three columns. */
   observationSections: [string, string][];

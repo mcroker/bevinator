@@ -202,6 +202,42 @@ export function veoCue(m: VeoMarker): Cue {
   return {id: k ? 'veo-'+k.group+'-'+Math.round(m.seconds * 10) : null, kind: k?.kind ?? null, label: m.label, seconds: m.seconds, delay: k?.delay ?? 0};
 }
 
+/* Veo's periods (its match API's periods/, readable with the page's cookie:
+   no token): each one's start and end in video seconds. Football's
+   recordings have them and no Half start markers; rugby's have none, so
+   their markers stand. Read once per recording, in the background: the
+   host reads the cues every 2 s, so they come in when they're here. Ids
+   by Veo's tenth of a second, as the markers', so Confirm's accept,
+   reject and corrections stay with them. */
+let periods: {slug: string; cues: Cue[] | null} | null = null;
+const secs = (v: unknown) => typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
+function periodCues(slug: string): Cue[] {
+  if(periods?.slug !== slug){
+    const mine: {slug: string; cues: Cue[] | null} = periods = {slug, cues: null};
+    fetch(location.origin+'/api/app/'+matchPath(slug)+'periods/', {credentials: 'same-origin'})
+      .then(r => r.ok ? r.json() : null).then((d: unknown) => {
+        const list = Array.isArray(d) ? d : Array.isArray((d as {results?: unknown})?.results) ? (d as {results: unknown[]}).results : [];
+        mine.cues = list.flatMap((p): Cue[] => {
+          const tf = (p as {timeframe?: unknown})?.timeframe;
+          const [a, b] = Array.isArray(tf) ? [secs(tf[0]), secs(tf[1])] : [null, null];
+          if(a === null || b === null || b <= a) return [];
+          return [
+            {id: 'veo-pstart-'+Math.round(a * 10), kind: 'halfStart', label: 'Period start', seconds: a, delay: 0},
+            {id: 'veo-pend-'+Math.round(b * 10), kind: 'halfEnd', label: 'Period end', seconds: b, delay: 0},
+          ];
+        }).sort((x, y) => x.seconds - y.seconds);
+      }).catch(() => { mine.cues = []; });
+  }
+  return periods.cues ?? [];
+}
+
+/** Veo's cues: its markers, and its periods where it marked no Half start. */
+function veoCues(): Cue[] {
+  const marks = readMarkers().map(veoCue), slug = matchSlug();
+  if(!slug || marks.some(c => c.kind === 'halfStart')) return marks;
+  return [...marks, ...periodCues(slug)];
+}
+
 const SPEEDS = [1, 1.5, 2, 3, 5];
 const veoPlayer = htmlVideoPlayer(findVideo, SPEEDS);
 
@@ -216,7 +252,7 @@ export const VEO: VideoSource = {
   clubId: slug => 'veo-' + slug.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60),
   storageKey: slug => 'livetag:' + slug,
   layout: {css: skinCss, fonts: 'https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap'},
-  cues: () => readMarkers().map(veoCue),
+  cues: veoCues,
   info: matchInfo,
   camera: async slug => { const d = await loadCameraData(slug); return d && veoCameraModel(d); },
   prepare: clearOldFirestoreKeys,

@@ -14,7 +14,8 @@ export const OBSERVATION_COLUMNS: string[][] = [['defence'], ['attack'], ['setpi
 function n1(v: number){ return (Math.round(v*10)/10).toFixed(1); }
 function plural(n: number, one: string, many: string){ return n === 1 ? one : many; }
 
-export function rugbyObservations(s: Stats, a: Stats, b: Stats): Observations {
+/* Rugby has two halves: the first period's numbers against the second's. */
+export function rugbyObservations(s: Stats, [a, b]: Stats[]): Observations {
   const bothHalves = (a.tackleAttempts + a.carries) > 0 && (b.tackleAttempts + b.carries) > 0;
 
   const D: string[] = [], A: string[] = [], S: string[] = [], K: string[] = [];
