@@ -9,7 +9,7 @@
     - the panel, markers, placing / Setup video / lines / pins, the pad, Detach, the speed button and Scan at 5×
     - `20261004-tw-ac-vs-hh-ac-26-v670fa54` with the date and time cleared should give 4 Oct 2026, 11:00
     - a recording whose slug starts `19700101-` should take its date from the API
-  - **`firestore.rules` needs deploying** (adds `time` to the match doc). Until then the time write fails on its own.
+  - `firestore.rules` (with `time` on the match doc) deployed 9 Nov 2026.
   - Not done:
     - the kick-off is only remembered as the host's default within a session: after a reload, a later H1 correction doesn't move it
     - Veo's score (`VideoState.source.score`) isn't compared with ours yet (a check on Report), and its team colours aren't used
