@@ -15,7 +15,7 @@ import { canSeek, currentSeconds, currentTime, currentVideoSeconds, timeLabelAt,
 import { newId } from './ids';
 import { deleteMark, patchEvent, putMark } from './sync/sync';
 import { removeEvent, saveEdit, tagPlay } from './tagging';
-import { DEAD_REASONS, def, isSuggested, optionName, roleKey, winnerOf, type Restart, isRejected } from './catalogue';
+import { DEAD_REASONS, STOPPAGE_KEYS, awardTypes, def, isSuggested, optionName, roleKey, winnerOf, type Restart, isRejected } from './catalogue';
 import { copyMark, noteUndo, undoGroup } from './undo';
 import { sport, type ZoneDef } from './sports';
 
@@ -393,7 +393,7 @@ function markZoneNow(zone: ZoneKey, poss?: 'us' | 'opp', p?: {x: number; y: numb
   // A penalty or free kick with nothing chosen: this click is the tap.
   const st = restart ? currentStoppage() : null;
   const why = st && stoppageOf(st);
-  if(st && !st.option && (why === 'penalty' || why === 'freeKick')) markTapped(st);
+  if(st && !st.option && takenAs(why)) markTapped(st);
   else if(restart) awardedTap(currentSeconds(), videoHalf() ?? (state.currentHalf === 'all' ? 1 : state.currentHalf));
   const half = videoHalf() ?? (state.currentHalf === 'all' ? 1 : state.currentHalf);
   const tNow = currentSeconds();
@@ -464,7 +464,10 @@ export function currentStoppage(): TrackMark | null {
    it's only ever the first whistle after it. So a penalty tagged answers
    its whistle's why, and answering why tags one, at the whistle. */
 export const WHISTLE_BEFORE = 30, WHISTLE_AFTER = 3;
-const OFFENCE: Partial<Record<EventType, Stoppage>> = {penalty: 'penalty', freeKick: 'freeKick', handlingError: 'handling'};
+const OFFENCE: Partial<Record<EventType, Stoppage>> = Object.fromEntries(STOPPAGE_KEYS
+  .filter(k => STOPPAGES[k].offence && STOPPAGES[k].event).map(k => [STOPPAGES[k].event!, k]));
+/** A reason the side awarded it chooses how to take (a penalty, a free kick: its `options`). */
+const takenAs = (why: Stoppage | null | undefined) => !!why && !!STOPPAGES[why].options;
 const isWhistle = (m: TrackMark) => m.kind === 'ball' && m.value === 'dead' && isOwnMark(m);
 
 /** The penalty, free kick or handling error a dead ball of Trace's was
@@ -530,7 +533,7 @@ export function advantageFor(e: TagEvent): TagEvent | undefined {
   const t = eventSeconds(e);
   if(t === null) return undefined;
   const prev = state.marks.filter(m => isWhistle(m) && m.half === e.half && m.t < t - WHISTLE_AFTER).reduce((a, m) => Math.max(a, m.t), -Infinity);
-  return state.events.filter(x => x.type === 'advantage' && x.half === e.half && !isSuggested(x))
+  return state.events.filter(x => def(x.type).advantage && x.half === e.half && !isSuggested(x))
     .filter(x => { const s = eventSeconds(x); return s !== null && s > prev && s <= t; })
     .sort((a, b) => eventSeconds(a)! - eventSeconds(b)!).pop();
 }
@@ -563,7 +566,7 @@ export function advantageInPlay(t: number, half: HalfNum): TagEvent | undefined 
   const play = s && marks.some(m => m.t > s.t && m.t < t && (m.kind === 'zone' || (m.kind === 'ball' && m.value === 'live')));
   const end = s && !play ? s.t : t;
   const prev = marks.filter(m => stop(m) && m.t < end).reduce((a, m) => Math.max(a, m.t), -Infinity);
-  return state.events.filter(x => x.type === 'advantage' && x.half === half && !isSuggested(x))
+  return state.events.filter(x => def(x.type).advantage && x.half === half && !isSuggested(x))
     .filter(x => { const a = eventSeconds(x); return a !== null && a > prev && a <= end && end - a <= ADVANTAGE_FOR; })
     .sort((a, b) => eventSeconds(a)! - eventSeconds(b)!).pop();
 }
@@ -663,7 +666,7 @@ function awardedTap(t: number, half: HalfNum){
   const last = [...ms].reverse().find(m => awardedAt(m) || (m.kind === 'ball' && m.value === 'dead') || m.kind === 'zone');
   if(!last || !awardedAt(last) || ms.some(m => m.kind === 'kick' && m.t > last.t)) return;
   const sp = setPieceEventFor(last);
-  const e = sp && state.events.find(x => x.link === sp.id && (x.type === 'penalty' || x.type === 'freeKick'));
+  const e = sp && state.events.find(x => x.link === sp.id && awardTypes(sp.type).includes(x.type));
   if(e && !e.attrs?.option){ e.attrs = {...e.attrs, option: 'tap'}; saveEdit(e); }
 }
 
@@ -730,7 +733,7 @@ function markRestartNow(how: string, team?: 'us' | 'opp'): TrackMark | null {
   const half = videoHalf() ?? (state.currentHalf === 'all' ? 1 : state.currentHalf);
   const st = currentStoppage();
   const why = st && stoppageOf(st);
-  if(st && isOwnMark(st) && team && (why === 'penalty' || why === 'freeKick') && (how === 'throw' || how === 'feed')){
+  if(st && isOwnMark(st) && team && takenAs(why) && (how === 'throw' || how === 'feed')){
     st.to = team;
     putMark(st);
     const e = whistleEvent(st);

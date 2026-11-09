@@ -642,7 +642,7 @@ export function closeNudge(save: boolean){
   if(ev){
     if(save && off){
       moveEvent(id, t0 + off);
-      say(ev.type === 'advantage' ? 'track' : 'nudge', 'Moved '+Math.abs(off).toFixed(1)+' s '+(off > 0 ? 'later' : 'earlier')+': '+eventLabel(ev));
+      say(def(ev.type).advantage ? 'track' : 'nudge', 'Moved '+Math.abs(off).toFixed(1)+' s '+(off > 0 ? 'later' : 'earlier')+': '+eventLabel(ev));
     } else seekVideo(t0);
     changed();
     return;
@@ -1616,7 +1616,8 @@ const DEFS: Record<View, PassSpec> = {
         title: 'Move it to where the video is now'+(m.kind === 'period' ? ': the real kick-off or final whistle. The halves and every time in them follow.' : '')},
         ...m.veoT != null ? [{id: 'veoTime', label: 'Back to Veo\'s time', run: () => setVeoTime(m, null), title: 'Put it back where Veo had it'}] : []]; },
       row: {label: 'Time', note: x => veoTimeNote(x as TrackMark)}},
-    bigTags: () => ['lineout', 'scrum', 'try', 'conversion'],
+    // What it confirms: the types the catalogue asks Confirm of (`ask.confirm`).
+    bigTags: () => EVENT_TYPES.filter(t => asks(t, 'confirm').length),
     keys: [
       // Accepted already: Accept just moves on, as everywhere.
       bind('accept', {label: 'Accept: Veo\'s half marker, then on to the next still to do', group: 'The open half marker', when: () => !placing() && !!confirmOpen(),
@@ -1632,7 +1633,7 @@ const DEFS: Record<View, PassSpec> = {
     // Its own marks, Advantage (which it marks too), the events that stop
     // or restart play (tries, set pieces), and greyed out the kicks taken
     // with the ball dead (conversions), which change nothing in play.
-    listKeys: {marks: {except: []}, types: {flags: ['stops', 'restarts', 'deadKick'], types: ['advantage']}, faint: {flags: ['deadKick']}},
+    listKeys: {marks: {except: []}, types: {flags: ['stops', 'restarts', 'deadKick', 'advantage']}, faint: {flags: ['deadKick']}},
     play: {filter: 'game'},
     jump: ['Veo\'s previous / next event', dir => command('nextVeoEvent', dir)],
     keys: [

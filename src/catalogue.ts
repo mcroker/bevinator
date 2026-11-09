@@ -45,8 +45,13 @@ export interface AttrDef {
       unless someone says it was their throw. */
   assumed?: boolean;
   /** What the detail means, for code that works on any type: `side` whose
-      event it is (tackled, kicked, conceded…). Values are 'us' / 'opp'. */
-  role?: 'side';
+      event it is (tackled, kicked, conceded…). Values are 'us' / 'opp'.
+      `award` what a set piece's winner was awarded: its options are event
+      types (a penalty, a free kick), made linked to it (tagging.ts
+      setPieceAward). */
+  role?: 'side' | 'award';
+  /** Shorter names for its options on a row of choices (PK, FK). */
+  chips?: Record<string, string>;
   /** An open question in Review until answered (`needsInfo`). */
   required?: boolean;
   /** Asked, but answered by leaving it blank too (Awarded: neither a
@@ -136,6 +141,7 @@ export type Step = 'pos' | 'end' | 'option' | 'result';
 export interface Def {
   name: string;      // the type on its own: log labels, Detailed buttons
   btn?: string;      // a shorter button label, where the card says the rest
+  short?: string;    // its name over the video (shortName), when not its name less the side
   section: Section;
   tone: Tone;        // when there's no outcome to colour it
   /** Whose event it is, when neither a 'side' detail nor `winner` says:
@@ -178,6 +184,13 @@ export interface Def {
       Check have these, so Tag keeps them small (`isOpenPlay`); nothing else
       reads it. */
   deadBall?: boolean;
+  /** A kick that puts the ball in play (a kick-off): tagged, the ball goes
+      live at it (track.ts ballLiveAt), and Trace's restart mark at its
+      moment is no row of its own (listFilter.ts sources). */
+  startsPlay?: boolean;
+  /** The referee playing advantage from here (track.ts advantageFor):
+      an offence can be moved back to it, and Check offers ▶ Advantage. */
+  advantage?: boolean;
   /** What each pass asks of it, in order (`asks`). Confirm asks only what's
       listed here (a type Veo marks: lineout, scrum, try, conversion), and
       Check of the events Trace's clicks made (turnover, 22m entry, knock-on);
@@ -222,6 +235,10 @@ export interface DeadReason {
   chip?: string;
   /** The event it is, tagged at the whistle when given. */
   event?: EventType;
+  /** Its event is an offence (a penalty, a handling error): one tagged up
+      to WHISTLE_BEFORE before a dead ball is that whistle's (track.ts
+      whistleEvent). A turnover's isn't. */
+  offence?: boolean;
   /** Whose event it is, when the restart says: a penalty's or free kick's
       is conceded by the side not taking the restart. */
   side?: 'notRestarting';
@@ -277,6 +294,9 @@ export function meets(e: TagEvent, when: When | undefined): boolean {
 /** A set piece's put-in detail (a lineout's throw, a scrum's feed). */
 export const putInKey = (t: EventType) => def(t).putIn;
 export const isSetPiece = (t: EventType) => !!def(t).putIn;
+/** The event types a set piece's winner can be awarded (its `award` detail's options). */
+export const awardTypes = (t: EventType): EventType[] =>
+  (def(t).attrs.find(a => a.role === 'award')?.options ?? []).map(([k]) => k).filter(isEventType);
 /** Something in open play: it neither makes the ball dead (`stops`,
     `deadBall`), nor restarts it (`restarts`, `deadKick`), nor gives the
     ball to a side (`winner`: a turnover, a set piece). Trace, Confirm and
@@ -374,11 +394,9 @@ export function attrOf(e: TagEvent, key: string): string | undefined {
 /* A short name for over the video ("Pass", "Tackle Made"): whose it was
    is shown by colour (eventSide), so the type's "Team" / "Opposition" and
    its points go. */
-const SHORT: Partial<Record<string, string>> = {kick: 'Kick', oppTackleAttempt: 'Tackle'};
 export function shortName(e: TagEvent): string {
-  const base = SHORT[e.type] ?? def(e.type).name.replace(/^(Team|Opposition|Opp) /, '').replace(/ — .*$/, '');
+  const base = def(e.type).short ?? def(e.type).name.replace(/^(Team|Opposition|Opp) /, '').replace(/ — .*$/, '');
   const o = outcomeDef(e) && outcomeName(e);
-  if(e.type === 'tackle') return o ? 'Tackle '+o : 'Tackle';
   const title = (t: string) => t.replace(/\b[a-z]/g, c => c.toUpperCase());
   // A set piece's winner is its colour too, so its outcome goes, unless
   // it was Not completed.
@@ -400,7 +418,7 @@ export function eventSide(e: TagEvent): 'us' | 'opp' | undefined {
 
 /** The key of the type's detail with this role (side: 'side' or 'by'),
     if it has one. */
-export const roleKey = (t: EventType, role: 'side') => def(t).attrs.find(a => a.role === role)?.key;
+export const roleKey = (t: EventType, role: 'side' | 'award') => def(t).attrs.find(a => a.role === role)?.key;
 
 /** A detail's display name, e.g. ('lineout', 'zone', 'front') → 'Front'. */
 export const optionName = (t: EventType, key: string, v: string) => {

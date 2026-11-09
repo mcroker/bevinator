@@ -6,7 +6,7 @@ import { state, type Tab } from './state';
 import { changed } from './store';
 import type { EventType, Half, HalfNum, KickOutcomeKey, TagEvent, TagMode } from './types';
 import { canSeek, currentSeconds, currentTime, currentVideoSeconds, videoHalf } from './clock';
-import { CATALOGUE, attrOn, eventLabel, isEventType, isOpenSuggestion, isSetPiece, isSuggested, roleKey, winnerOf, type PTagDef, type QuickDef } from './catalogue';
+import { CATALOGUE, attrOn, awardTypes, def, eventLabel, isEventType, isOpenSuggestion, isSetPiece, isSuggested, roleKey, winnerOf, type PTagDef, type QuickDef } from './catalogue';
 import { ballLiveAt, contextAt, markLabel } from './track';
 import { copyEvent, lastUndo, noteUndo, onUndoChange, undo, type UndoEntry } from './undo';
 import { refreshObservationsIfUntouched } from './observations';
@@ -102,8 +102,8 @@ export function log(type: EventType, outcome?: string, attrs?: Record<string, st
   if(!at) syncHalfToVideo();
   dismissResumeIfOpen();
   const e = addEvent(type, half, outcome, attrs, at);
-  // The kick-off puts the ball in play.
-  if(type === 'kickOff') ballLiveAt(e);
+  // A kick-off puts the ball in play.
+  if(def(type).startsPlay) ballLiveAt(e);
   changed();
   return e;
 }
@@ -225,11 +225,14 @@ export function saveEdit(e: TagEvent){
    either or the set piece. None is made where one was tagged already
    (within 20 s), so it isn't counted twice. */
 const AWARD_NEAR = 20;
+/** Whether the type's offence detail (`reason`) names the set piece (Offence: Scrum). */
+const offersReason = (type: EventType, setPiece: EventType) =>
+  !!def(type).attrs.find(a => a.key === 'reason')?.options.some(([k]) => k === setPiece);
 function setPieceAward(s: TagEvent){
   const w = winnerOf(s.type, s.outcome);
   // Not completed has no winner, so no award counts with it.
   const side = w === 'us' ? 'opp' : w === 'opp' ? 'us' : undefined;
-  for(const type of ['penalty', 'freeKick'] as const){
+  for(const type of awardTypes(s.type)){
     const own = state.events.find(e => e.link === s.id && e.type === type);
     if(s.attrs?.award !== type || !side || isSuggested(s)){ if(own) removeEvent(own.id); continue; }
     if(own){
@@ -239,7 +242,7 @@ function setPieceAward(s: TagEvent){
     const t = s.videoTime;
     if(t != null && state.events.some(e => e.type === type && !e.link && e.half === s.half && Math.abs((e.videoTime ?? -1e9) - t) <= AWARD_NEAR)) continue;
     createEvent({type, half: s.half, time: s.time, videoTime: s.videoTime, link: s.id,
-      attrs: {side, ...(type === 'penalty' ? {reason: s.type} : {})}, ...(s.pos ? {pos: s.pos} : {})});
+      attrs: {side, ...(offersReason(type, s.type) ? {reason: s.type} : {})}, ...(s.pos ? {pos: s.pos} : {})});
   }
 }
 
@@ -263,7 +266,7 @@ export function removeEvent(id: string){
   state.events = state.events.filter(e=>e.id!==id);
   deleteEvent(id);
   // A set piece's penalty or free kick goes with it.
-  if(gone && isSetPiece(gone.type)) for(const e of state.events.filter(x => x.link === id && (x.type === 'penalty' || x.type === 'freeKick'))) removeEvent(e.id);
+  if(gone && isSetPiece(gone.type)) for(const e of state.events.filter(x => x.link === id && awardTypes(gone.type).includes(x.type))) removeEvent(e.id);
   changed();
 }
 

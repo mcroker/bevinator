@@ -29,6 +29,19 @@ test('with no click after it, the side putting in wins it', async () => {
   expect(suggestionWhy(lo)).toMatch(/Veo's marker/);
 });
 
+test('a set piece\'s award makes its linked event, the offence the set piece', async () => {
+  const v = await simVeo([{label: 'Half start', seconds: 60}, {label: 'Scrum', seconds: 420}, {label: 'Half start', seconds: 2700}]);
+  v.view('track').at(65).click('ourHalf', 'us').at(410).key('d');
+  // Won by us with a free kick: their free kick, its offence the scrum.
+  v.view('confirm').confirm('veo-sc-4200', ['attr:feed:us', 'out:won', 'attr:award:freeKick'], true);
+  const linked = () => state.events.filter(e => e.link === 'auto-sc-1-423');
+  expect(linked()).toMatchObject([{type: 'freeKick', attrs: {side: 'opp', reason: 'scrum'}}]);
+  // A penalty instead: the free kick goes, a penalty comes.
+  chooseOn(state.events.find(e => e.id === 'auto-sc-1-423')!, 'attr:award:penalty');
+  v.settle();
+  expect(linked()).toMatchObject([{type: 'penalty', attrs: {side: 'opp', reason: 'scrum'}}]);
+});
+
 test('the throw as chosen, with nothing after: won by the thrower', async () => {
   const v = await simVeo([{label: 'Half start', seconds: 60}, {label: 'Lineout', seconds: 300}, {label: 'Half start', seconds: 2700}]);
   v.view('track').at(65).click('ourHalf', 'opp').at(200).key('d');

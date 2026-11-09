@@ -13,15 +13,15 @@ const PK_OPTIONS: [string, string][] = [['shot', 'Shot'], ['kick', 'Kick to touc
 export type RugbyStoppage = 'handling' | 'touch' | 'penalty' | 'freeKick' | 'try' | 'injury' | 'unplayableRuck' | 'unplayableMaul'
   | 'madeDead' | 'heldUp' | 'kickedDead' | 'restartFault' | 'turnover' | 'regathered' | 'other';
 export const DEAD_REASONS: Record<RugbyStoppage, DeadReason> = {
-  handling: {name: 'Handling error', event: 'handlingError', to: 'other', key: 'handlingError', restart: 'scrum',
+  handling: {name: 'Handling error', event: 'handlingError', offence: true, to: 'other', key: 'handlingError', restart: 'scrum',
     // Advantage played and over: the other side plays on.
     restarts: [['scrum', 'other'], ['play', 'other']]},
   // Into touch, carried or kicked in open play. A penalty kicked to touch is a penalty.
   touch: {name: 'Touch', to: 'other', key: 'lineout', restart: 'lineout', restarts: [['lineout', 'other']]},
   // No option chosen: the next possession click is the tap.
-  penalty: {name: 'Penalty', chip: 'PK', event: 'penalty', side: 'notRestarting', key: 'penalty', restart: 'tap', options: PK_OPTIONS,
+  penalty: {name: 'Penalty', chip: 'PK', event: 'penalty', offence: true, side: 'notRestarting', key: 'penalty', restart: 'tap', options: PK_OPTIONS,
     restarts: [['play', 'any'], ['deadKick', 'any'], ['lineout', 'any'], ['scrum', 'any'], ['restartKick', 'any']]},
-  freeKick: {name: 'Free kick', chip: 'FK', event: 'freeKick', side: 'notRestarting', key: 'freeKick', restart: 'tap', options: PK_OPTIONS.slice(1),
+  freeKick: {name: 'Free kick', chip: 'FK', event: 'freeKick', offence: true, side: 'notRestarting', key: 'freeKick', restart: 'tap', options: PK_OPTIONS.slice(1),
     restarts: [['play', 'any'], ['deadKick', 'any'], ['lineout', 'any'], ['scrum', 'any']]},
   // The side that conceded kicks off.
   try: {name: 'Try', chip: 'Score', to: 'other', key: 'try', restart: 'kick-off', restarts: [['restartKick', 'other']]},

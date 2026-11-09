@@ -140,8 +140,9 @@ export function fieldRows(type: EventType, e: TagEvent | undefined, fields: AskF
         const w = winnerOf(type, cur), ws = winnerOf(type, sug), award = e?.attrs?.award;
         const sides = (['us', 'opp'] as const).map(t => ({key: 'out:'+winnerOutcome(type, t), label: US_THEM.find(o => o[0] === t)![1], on: w === t, sug: !cur && ws === t, tone: t, side: t}));
         const none = d.winner.none ? [{key: 'out:'+d.winner.none, label: 'Not completed', on: w === 'none', sug: !cur && ws === 'none'}] : [];
-        const awarded = awardInRow(type, fields) ? d.attrs.find(a => a.key === 'award')!.options.map(([k, n], i) =>
-          ({key: 'attr:award:'+k, label: k === 'penalty' ? 'PK' : k === 'freeKick' ? 'FK' : n, title: n+' to whoever won it', on: award === k, gap: i === 0})) : [];
+        const aw = awardInRow(type, fields) ? d.attrs.find(a => a.key === 'award') : undefined;
+        const awarded = aw ? aw.options.map(([k, n], i) =>
+          ({key: 'attr:award:'+k, label: aw.chips?.[k] ?? n, title: n+' to whoever won it', on: award === k, gap: i === 0})) : [];
         rows.push({field: f, label: 'Won by', options: [...sides, ...none, ...awarded]
           .map((o, i) => numbered && i < 9 && o.key.startsWith('out:') ? {...o, label: (i + 1)+' '+o.label} : o)});
       } else rows.push({field: f, label: 'Outcome', options: d.outcomes.map((o, i) =>

@@ -17,7 +17,8 @@ const BALL_WON: WinnerDef = {us:'won', opp:'lost'};
    outcome): a toggle, read with who won. It makes a linked penalty or
    free-kick event, conceded by the other side (tagging.ts setPieceAward).
    Older files' scrum `penalty` (for / against) read as it (sanitize.ts). */
-const AWARD: AttrDef = {key:'award', name:'Awarded', options:[['penalty','Penalty'],['freeKick','Free kick']], optional:true};
+const AWARD: AttrDef = {key:'award', name:'Awarded', options:[['penalty','Penalty'],['freeKick','Free kick']], optional:true,
+  role:'award', chips:{penalty:'PK', freeKick:'FK'}};
 /* Why a set piece's ball changed hands: asked, and needed, only when it
    did (our put-in to them, or theirs to us). */
 const turnoverReason = (key: string, options: [string, string][]): AttrDef =>
@@ -120,7 +121,7 @@ export const DEFS = {
     ask:{check:['side', 'via']}},
   ourPass: {name:'Team Pass', whose:'us', section:'attack', tone:'neutral', outcomes:[], attrs:[],
     ptag:[{label:'Pass', title:'A pass by the side with the ball', key:'pass', at:3, pad:9, theirs:'oppPass'}]},
-  oppTackleAttempt: {name:'Opp Tackle Attempt', whose:'opp', section:'attack', tone:'neutral', outcomes:[], attrs:[]},
+  oppTackleAttempt: {name:'Opp Tackle Attempt', short:'Tackle', whose:'opp', section:'attack', tone:'neutral', outcomes:[], attrs:[]},
   // Whose ball: the side with it (Tag works it out from possession).
   maul: {name:'Maul', section:'attack', tone:'neutral', outcomes:[],
     attrs:[{key:'side', role:'side', name:'Ball with', options:US_THEM, assumed:true}],
@@ -169,7 +170,7 @@ export const DEFS = {
     restarts:'feed',
     // Setting, the feed and the ball out at the back take a while.
     playOn:3},
-  kick: {name:'Kick from Hand', section:'setpiece', tone:'neutral',
+  kick: {name:'Kick from Hand', short:'Kick', section:'setpiece', tone:'neutral',
     // Its good results go together (a 22m entry that kept the ball); No Advantage is on its own.
     outcomes:[...KICK_OUTCOMES.map(o => ({key:o.key as string, name:o.name, tone:'positive' as Tone, multi:true})), {key:'none', name:'No Advantage', tone:'negative'}],
     attrs:[
@@ -185,7 +186,7 @@ export const DEFS = {
   kickOff: {name:'Kick-off', section:'setpiece', tone:'neutral', outcomes:[],
     attrs:[{key:'by', role:'side', name:'Kicked by', options:US_THEM, assumed:true, bare:true}],
     quick:[{label:'Our Kick-off', attrs:{by:'us'}, tone:'neutral'}, {label:'Their Kick-off', attrs:{by:'opp'}, tone:'neutral'}],
-    locate:{steps:['end']}},
+    locate:{steps:['end']}, startsPlay:true},
 
   // Restarts that aren't a kick-off: from the 22 or the goal line.
   dropOut: {name:'Drop-out', section:'setpiece', tone:'neutral', outcomes:[],
@@ -243,7 +244,7 @@ export const DEFS = {
   // The referee's arm out: advantage to the side not offending, from here
   // until it's over or play comes back. Marks the start only; no stat
   // counts it yet.
-  advantage: {name:'Advantage', section:'other', tone:'neutral', outcomes:[],
+  advantage: {name:'Advantage', section:'other', tone:'neutral', outcomes:[], advantage:true,
     attrs:[{key:'side', role:'side', name:'To', options:US_THEM, bare:true}],
     ptag:[{label:'Advantage', title:'The referee signals advantage: to the side with the ball (change it in Review)', key:'advantage', at:9, side:'withBall'}]},
   // A moment to come back to: to review until it's marked done (or

@@ -36,7 +36,7 @@ export const itemTime = (x: Item) => isMark(x) ? x.t : eventSeconds(x) ?? Infini
 export function sources(half: Half): Item[] {
   // A kick-off's restart (R) where a Kick-off event was tagged is the
   // same moment twice: the event is the row.
-  const kickOffs = state.events.filter(e => e.type === 'kickOff' && e.videoTime != null).map(e => e.videoTime!);
+  const kickOffs = state.events.filter(e => def(e.type).startsPlay && e.videoTime != null).map(e => e.videoTime!);
   const marks = listMarks(half).filter(m => !(m.how === 'kickOff' && kickOffs.some(t => Math.abs(t - m.t) <= 2))), seen = new Set(marks.map(m => m.id));
   const all: Item[] = [...state.events.filter(e => half === 'all' || e.half === half), ...marks,
     ...state.external.filter(m => m.kind === 'period' && !seen.has(m.id) && (half === 'all' || m.half === half))];
@@ -92,7 +92,7 @@ export function suggestionKeys(half: Half): string[] {
     Setup offers players for, or named; or kinds of mark (`marks`, for
     `faint` only). A key passes if any part says so. */
 export interface TypeRule {
-  flags?: readonly ('stops' | 'restarts' | 'deadKick' | 'timed')[];
+  flags?: readonly ('stops' | 'restarts' | 'deadKick' | 'timed' | 'advantage')[];
   asks?: 'confirm' | 'check';
   players?: true;
   types?: readonly string[];
