@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test } from 'vitest';
-import { state } from '../../src/state';
-import { computeStats } from '../../src/stats';
-import { sportLogic } from '../../src/sports';
-import { allMetrics, metric } from '../../src/report/metric';
-import { availableReports, blocksFor, columnsShown, reportById } from '../../src/report';
-import { reportText } from '../../src/report/text';
-import { PERIODS } from '../../src/report/periods';
-import type { TagEvent } from '../../src/types';
+import { state } from '../../../../state';
+import { computeStats } from '../../../../stats';
+import { sportLogic } from '../../..';
+import { allMetrics, metric } from '../../../../report/metric';
+import { availableReports, blocksFor, columnsShown, reportById } from '../../../../report';
+import { reportText } from '../../../../report/text';
+import { PERIODS } from '../../../../report/periods';
+import type { TagEvent } from '../../../../types';
 
 const ev = (e: Partial<TagEvent>): TagEvent => ({id: 'e', type: 'tackle', half: 1, time: '00:00', ...e});
 // The stats are kept to the end of the task (store.ts perVersion): a new one reads the events afresh.

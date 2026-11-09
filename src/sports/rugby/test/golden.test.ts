@@ -10,11 +10,11 @@
 import { describe, test } from 'vitest';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { applySnapshot } from '../src/persistence';
-import { suggestFromTrack } from '../src/engines';
-import { setExternalMarks } from '../src/track';
-import { snapshotOutputs } from './outputs';
-import type { TrackMark } from '../src/types';
+import { applySnapshot } from '../../../persistence';
+import { suggestFromTrack } from '../../../engines';
+import { setExternalMarks } from '../../../track';
+import { snapshotOutputs } from '../../../../test/outputs';
+import type { TrackMark } from '../../../types';
 
 const DIR = join(__dirname, 'fixtures');
 const fixtures = readdirSync(DIR).filter(f => f.endsWith('.json') && !f.endsWith('.veo.json')).map(f => f.slice(0, -5));
@@ -26,6 +26,6 @@ describe.each(fixtures)('%s', name => {
     setExternalMarks(existsSync(veo) ? JSON.parse(readFileSync(veo, 'utf8')) as TrackMark[] : []);
     // As the Veo tab does on every change, until the rules settle.
     for(let i = 0; i < 10 && suggestFromTrack(); i++);
-    await snapshotOutputs(name);
+    await snapshotOutputs(join(__dirname, '__snapshots__'), name);
   });
 });

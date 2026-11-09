@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
-import { state } from '../../src/state';
-import { dismissPrompt, promptType, resolvePrompt, startPrompt } from '../../src/tagging';
+import { state } from '../../../../state';
+import { dismissPrompt, promptType, resolvePrompt, startPrompt } from '../../../../tagging';
 
 /* Quick mode's outcome prompt: any type's whose Quick button asks
    (rugby's kick from hand). A good result is its answer; Dismiss is its

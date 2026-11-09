@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test } from 'vitest';
-import { state } from '../../src/state';
-import { asks, liveAttrs, locateSteps } from '../../src/catalogue';
-import { stageFields, stageNeeds } from '../../src/fields';
-import { capture, preset, readWorkflow, toggleCustom } from '../../src/workflow';
-import { cleanCapture } from '../../src/sanitize';
-import { passesShown } from '../../src/ext/passes';
-import type { TagEvent } from '../../src/types';
+import { state } from '../../../../state';
+import { asks, liveAttrs, locateSteps } from '../../../../catalogue';
+import { stageFields, stageNeeds } from '../../../../fields';
+import { capture, preset, readWorkflow, toggleCustom } from '../../../../workflow';
+import { cleanCapture } from '../../../../sanitize';
+import { passesShown } from '../../../../ext/passes';
+import type { TagEvent } from '../../../../types';
 
 const ev = (e: Partial<TagEvent>): TagEvent => ({id: 'e', type: 'penalty', half: 1, time: '00:00', ...e});
 const keys = (e: TagEvent) => liveAttrs(e).map(a => a.key);

@@ -4,8 +4,8 @@
    config will vary, so this pins what rugby's does. */
 
 import { describe, expect, test } from 'vitest';
-import { calibrationFromPoints } from '../../src/ext/projection';
-import { sport } from '../../src/sports';
+import { calibrationFromPoints } from '../../../../ext/projection';
+import { sport } from '../../..';
 
 const HALF_TO_22 = sport().pitch.landmark.metres;
 

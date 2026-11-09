@@ -15,5 +15,7 @@
     "skipLibCheck": true,
     "types": ["vite/client", "chrome"]
   },
-  "include": ["src", "vite.config.ts", "vite.ext.config.ts"]
+  "include": ["src", "vite.config.ts", "vite.ext.config.ts"],
+  // Each sport's tests are typechecked with the tests' (test/tsconfig.json: Node's types).
+  "exclude": ["src/sports/*/test"]
 }

@@ -4,11 +4,14 @@
    markers' ids are veo-<kind>-<tenths of Veo's own second>. */
 
 import { expect, test } from 'vitest';
-import { state } from '../../src/state';
-import { simVeo } from './veo';
-import { snapshotOutputs } from '../outputs';
-import { setWorkflow } from '../../src/workflow';
-import { stageFields, stageNeeds } from '../../src/fields';
+import { state } from '../../../../state';
+import { simVeo } from '../../../../../test/sim/veo';
+import { snapshotOutputs } from '../../../../../test/outputs';
+import { join } from 'node:path';
+
+const SNAPS = join(__dirname, '../__snapshots__');
+import { setWorkflow } from '../../../../workflow';
+import { stageFields, stageNeeds } from '../../../../fields';
 
 const accept = (v: Awaited<ReturnType<typeof simVeo>>, type: string, n = Infinity) => {
   for(const e of state.events.filter(x => x.type === type && x.auto).slice(0, n)) v.accept(e.id);
@@ -68,7 +71,7 @@ test('a full match', async () => {
   accept(v, 'turnover', 2);
   accept(v, 'entry22');
 
-  await snapshotOutputs('sim-full-match');
+  await snapshotOutputs(SNAPS, 'sim-full-match');
 });
 
 test('Details, Timing and Players', async () => {
@@ -120,7 +123,7 @@ test('Details, Timing and Players', async () => {
     .open(at('carry', 70)).key('1').key('0').key('Enter')
     .open(at('tackle', 100)).key('1').key('Enter');
 
-  await snapshotOutputs('sim-details-timing-players');
+  await snapshotOutputs(SNAPS, 'sim-details-timing-players');
 });
 
 test('Veo corrected in Confirm', async () => {
@@ -146,7 +149,7 @@ test('Veo corrected in Confirm', async () => {
     .confirm('veo-sc-4200', [], false)
     .confirm('veo-score-5000', ['attr:side:us'])
     .confirm('veo-lo-29000', ['attr:throw:opp', 'out:won']);
-  await snapshotOutputs('sim-veo-corrected');
+  await snapshotOutputs(SNAPS, 'sim-veo-corrected');
 });
 
 test('a Simple match: Tag, Details and the scorer named, a penalty and a handling error without their kinds', async () => {
@@ -180,5 +183,5 @@ test('a Simple match: Tag, Details and the scorer named, a penalty and a handlin
   expect(stageNeeds(of('try')[0], 'players')).toEqual(['players']);
   v.view('players').open(of('try')[0].id).key('1').key('1').key('Enter');
   expect(of('try')[0].players).toEqual([{num: 11}]);
-  await snapshotOutputs('sim-simple');
+  await snapshotOutputs(SNAPS, 'sim-simple');
 });

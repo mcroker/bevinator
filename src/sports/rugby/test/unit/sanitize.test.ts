@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { cleanEvent, cleanMark } from '../../src/sanitize';
-import { validId } from '../../src/ids';
+import { cleanEvent, cleanMark } from '../../../../sanitize';
+import { validId } from '../../../../ids';
 
 describe('loaded data is untrusted', () => {
   test('ids', () => {

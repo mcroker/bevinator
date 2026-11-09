@@ -4,5 +4,7 @@
   "compilerOptions": {
     "types": ["vite/client", "chrome", "node"]
   },
-  "include": [".", "../src", "../vitest.config.ts"]
+  "include": [".", "../src", "../vitest.config.ts"],
+  // The sports' tests too (the app's config leaves them out).
+  "exclude": []
 }

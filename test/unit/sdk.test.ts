@@ -1,7 +1,9 @@
 /* A sport is a plugin: it imports from the app only through the SDK
    (src/sport-sdk/), and its data modules only through the SDK's data half,
    as they're read while the app's modules load. Everything a sport's
-   index.ts imports, by value and not through its `logic` loader, is data. */
+   index.ts imports, by value and not through its `logic` loader, is data.
+   Its tests (its test/ folder) test the app with it, so they reach the
+   app and the test kit (test/) as they need. */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -41,7 +43,7 @@ describe.each(sportDirs.map(d => [relative(SRC, d), d]))('%s', (_, dir) => {
   const own = (p: string) => !relative(dir, p).startsWith('..');
 
   test('imports from the app only through the SDK', () => {
-    const wrong = files(dir).flatMap(f => importsOf(f).filter(i => !own(i.to) && i.to !== SDK && i.to !== SDK_DATA)
+    const wrong = files(dir).filter(f => !relative(dir, f).startsWith('test/')).flatMap(f => importsOf(f).filter(i => !own(i.to) && i.to !== SDK && i.to !== SDK_DATA)
       .map(i => relative(SRC, f)+' → '+relative(SRC, i.to)));
     expect(wrong).toEqual([]);
   });

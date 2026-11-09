@@ -2,8 +2,8 @@
    ball, or BALL DEAD / CLOCK OFF over a white band where it stopped. */
 
 import { expect, test } from 'vitest';
-import { trackBand } from '../../src/ext/passes';
-import { simVeo } from './veo';
+import { trackBand } from '../../../../ext/passes';
+import { simVeo } from '../../../../../test/sim/veo';
 
 test('Trace\'s band over the video', async () => {
   const v = await simVeo([{label: 'Half start', seconds: 60}, {label: 'Half start', seconds: 2700}]);

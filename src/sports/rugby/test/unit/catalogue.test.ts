@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { CATALOGUE, EVENT_TYPES, eventLabel, eventSide, meets, PLAYER_TYPES, winnerOf } from '../../src/catalogue';
-import { KEY } from '../../src/keys';
-import { zoneAt } from '../../src/track';
-import type { TagEvent } from '../../src/types';
+import { CATALOGUE, EVENT_TYPES, eventLabel, eventSide, meets, PLAYER_TYPES, winnerOf } from '../../../../catalogue';
+import { KEY } from '../../../../keys';
+import { zoneAt } from '../../../../track';
+import type { TagEvent } from '../../../../types';
 
 const ev = (e: Partial<TagEvent>): TagEvent => ({id: 'e', type: 'tackle', half: 1, time: '00:00', ...e});
 

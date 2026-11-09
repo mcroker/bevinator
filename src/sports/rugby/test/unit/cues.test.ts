@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { state } from '../../src/state';
-import { veoCue } from '../../src/ext/veo';
-import { cueHalfStarts, cueTrackMarks, cueWindowMarkers, halfStarts as cueHalves, whenFrom } from '../../src/ext/cues';
+import { state } from '../../../../state';
+import { veoCue } from '../../../../ext/veo';
+import { cueHalfStarts, cueTrackMarks, cueWindowMarkers, halfStarts as cueHalves, whenFrom } from '../../../../ext/cues';
 
 /* Veo's markers, read as Veo's source reads them (veoCue), then through
    the host's generic cue code. */
@@ -12,7 +12,7 @@ const veoTrackMarks = (ms: M[]) => cueTrackMarks(cues(ms));
 const veoHalfStarts = (ms: M[]) => cueHalfStarts(cues(ms));
 const halfStarts = (ms: M[]) => cueHalves(cues(ms));
 const veoWindowMarkers = (ms: M[]) => cueWindowMarkers(cues(ms));
-import { halfOf, videoLabelAt } from '../../src/session/video';
+import { halfOf, videoLabelAt } from '../../../../session/video';
 
 const MS = [
   {label: 'Half start', seconds: 60}, {label: 'Lineout', seconds: 300}, {label: 'Try', seconds: 500},

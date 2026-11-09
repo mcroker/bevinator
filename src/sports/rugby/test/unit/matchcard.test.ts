@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
-import { state } from '../../src/state';
-import { cardCheck, cardDef } from '../../src/matchcard';
-import type { TagEvent } from '../../src/types';
+import { state } from '../../../../state';
+import { cardCheck, cardDef } from '../../../../matchcard';
+import type { TagEvent } from '../../../../types';
 
 /* The match card is the sport's (its `matchCard`): rugby reads the RFU's;
    the check against what was tagged is the sport's lines, then the score. */

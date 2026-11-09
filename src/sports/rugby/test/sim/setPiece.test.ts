@@ -2,10 +2,10 @@
    click after it, whoever put it in (as chosen, else as guessed). */
 
 import { expect, test } from 'vitest';
-import { state } from '../../src/state';
-import { suggestionWhy } from '../../src/engines';
-import { chooseOn } from '../../src/review';
-import { simVeo } from './veo';
+import { state } from '../../../../state';
+import { suggestionWhy } from '../../../../engines';
+import { chooseOn } from '../../../../review';
+import { simVeo } from '../../../../../test/sim/veo';
 
 test('with no click after it, the side putting in wins it', async () => {
   const v = await simVeo([{label: 'Half start', seconds: 60}, {label: 'Scrum', seconds: 420}, {label: 'Lineout', seconds: 600}, {label: 'Half start', seconds: 2700}]);

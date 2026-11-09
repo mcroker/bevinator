@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
-import { state } from '../../src/state';
-import { syncGoalPoints } from '../../src/measure';
-import type { TagEvent } from '../../src/types';
+import { state } from '../../../../state';
+import { syncGoalPoints } from '../../../../measure';
+import type { TagEvent } from '../../../../types';
 
 /* A kick at goal's outcome scores what its type's `goal` says (rugby's
    goal kick: our conversion, or our penalty goal by its kind). */

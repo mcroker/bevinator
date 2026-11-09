@@ -1,5 +1,5 @@
 /* Everything the app works out from the match in `state`, each written to
-   a snapshot file under test/__snapshots__/<name>/. The same for a match
+   a snapshot file under the sport's test/__snapshots__/<name>/. The same for a match
    file loaded (golden.test.ts) and a match played against the simulated
    Veo (sim/*.test.ts), so a change to the logic shows up as a diff here. */
 
@@ -21,9 +21,10 @@ import type { HalfNum } from '../src/types';
 
 const json = (v: unknown) => JSON.stringify(v, null, 2)+'\n';
 
-export async function snapshotOutputs(name: string){
-  // Relative to this file's folder, wherever the test calling it is.
-  const snap = (file: string) => `${__dirname}/__snapshots__/${name}/${file}`;
+/** Everything the app works out, to <dir>/<name>/: `dir` the calling
+    sport's snapshots (sports/<sport>/test/__snapshots__). */
+export async function snapshotOutputs(dir: string, name: string){
+  const snap = (file: string) => `${dir}/${name}/${file}`;
 
   // The match after the rules: every event and mark, as stored.
   const byId = <T extends {id: string}>(xs: T[]) => [...xs].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);

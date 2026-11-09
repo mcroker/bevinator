@@ -6,7 +6,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'happy-dom',
-    include: ['test/**/*.test.ts'],
+    // The app's tests, and each sport's beside it (sports/<sport>/test).
+    include: ['test/**/*.test.ts', 'src/sports/*/test/**/*.test.ts'],
     setupFiles: ['test/setup.ts'],
   },
 });
