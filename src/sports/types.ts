@@ -146,8 +146,8 @@ export interface SportLogic<S extends MatchStats = MatchStats> {
   observations: (all: S, h1: S, h2: S) => Observations;
   /** The observations' sections, headed (Report), and how the deck's
       observations slide groups them into its three columns. */
-  observationSections: [keyof Observations, string][];
-  observationColumns: (keyof Observations)[][];
+  observationSections: [string, string][];
+  observationColumns: string[][];
   /** Each side's line under its name in the Stats window's head. */
   sideLine: (s: S, side: 'us' | 'opp') => string;
   /** The per-player numbers, in order. */

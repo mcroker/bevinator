@@ -16,7 +16,7 @@ import { attacksLeft, isExternal, marksIn } from '../track';
 import { lastPoss, made, taggedNear, type Why } from '../infer';
 // Rugby's, until Veo's markers map to each sport's types (the plan's Phase 4).
 import { setPieceGuess } from '../sports/rugby/guess';
-import { ENGINE_NAMES, type Engine, type Made } from './types';
+import type { Engine, Made } from './types';
 
 /* Where the follow-cam looked (the Veo tab sets it once Veo's camera data
    has loaded: 0 at the camera's left dead-ball line, 1 at its right).
@@ -126,7 +126,7 @@ function scoreWhy(e: TagEvent): string | undefined {
 }
 
 export const VEO: Engine = {
-  id: 'veo', name: ENGINE_NAMES.veo,
+  id: 'veo', name: 'Veo',
   rules: [{kind: 'make', id: 'veo', why: 'Veo\'s marker; a score\'s side from the end the camera faced, else who had the ball', make: out => veoEvents(out)}],
   ready: () => state.external.some(isExternal),
   explain: e => scoreWhy(e),

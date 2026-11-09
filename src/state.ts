@@ -1,7 +1,7 @@
 import type { UndoEntry } from './undo';
 import type { WinKind } from './windowDefs';
 import type { CameraSetup, Capture, EventType, Half, MatchCard, Observations, PitchMap, Player, TagEvent, TagMode, TrackMark, Workflow, ZoneKey } from './types';
-import { MAP_COLOURS } from './maps/tools';
+import { MAP_COLOURS, MARKER_TOOLS, TEXT_TOOLS } from './maps/tools';
 import type { SportKey } from './sports';
 
 /** The extension's passes (views), in order. */
@@ -57,7 +57,8 @@ function initialState(){ return {
   camera: {} as CameraSetup,     // the extension's calibration and H1 attack (shared)
   squad: [] as Player[],          // pass 6: numbers and names for this match (shared)
   card: null as MatchCard | null,  // the RFU match card, if one was imported (matchcard.ts; shared)
-  observations: {defence:[], attack:[], setpiece:[], kicking:[]} as Observations,
+  // Its sections are the sport's; a section with no bullets may be missing.
+  observations: {} as Observations,
   observationsTouched: false,
   summary: '',  // the Report's key messages, typed by hand (shared)
 
@@ -140,7 +141,7 @@ function initialState(){ return {
   reportPlayer: null as number | null, // the player report's player (shirt number); null, every player in its text
   listTime: {track: 3} as Partial<Record<ListId, number>>, // each list spaced by time: px per second, 0 or unset stacked (ui/timeLayout.tsx); Trace starts in Time
   activeMapId: null as string | null,
-  mapTool: 'ruck',
+  mapTool: MARKER_TOOLS[0]?.key ?? TEXT_TOOLS[0].key,  // the sport's first marker
   mapColour: MAP_COLOURS[0],
   keysOpen: false,      // the extension's keys pane (? or Keys)
   dragStart: null as { x: number; y: number } | null,

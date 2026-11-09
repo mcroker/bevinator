@@ -25,7 +25,7 @@ export { setCameraLook, cameraCentredAfter } from './veo';
 
 /** Every engine, in the filter's order: Veo's, then the sport's. Read when
     the rules run, not when this loads, as the sport's engines read the app. */
-const engines = (): Engine[] => [VEO, ...sportLogic().engines];
+export const engines = (): Engine[] => [VEO, ...sportLogic().engines];
 const rulesOf = <K extends Rule['kind']>(kind: K) =>
   engines().flatMap(g => g.rules.filter((r): r is Extract<Rule, {kind: K}> => r.kind === kind).map(r => ({g, r})));
 const ruleById = (id?: string) => id ? engines().flatMap(g => g.rules.map(r => ({g, r}))).find(x => x.r.id === id) : undefined;

@@ -19,9 +19,13 @@ export function generateObservations(): Observations {
   return sportLogic().observations(computeStats('all'), computeStats(1), computeStats(2));
 }
 
+/** The observations' sections, by key (the sport's): what files, saves and
+    the match doc keep. */
+export const observationKeys = () => sportLogic().observationSections.map(([k]) => k);
+
 
 /** A section edited by hand: one bullet a line. */
-export function onObsEdit(key: keyof Observations, text: string){
+export function onObsEdit(key: string, text: string){
   state.observationsTouched = true;
   state.observations = {...state.observations, [key]: text.split('\n').map(l => l.trim()).filter(Boolean)};
   pushObservations();

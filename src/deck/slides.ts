@@ -293,7 +293,7 @@ export function addObservationsSlide(pptx: PptxGenJS){
   // The sport's sections, in its columns (rugby: set piece and kicking share the third).
   const { observationSections: names, observationColumns } = sportLogic();
   const cols: { heading: string; bullets: string[] }[][] = observationColumns.map(keys =>
-    keys.map(k => ({heading: names.find(([n]) => n === k)?.[1] ?? k, bullets: obs[k]})));
+    keys.map(k => ({heading: names.find(([n]) => n === k)?.[1] ?? k, bullets: obs[k] ?? []})));
 
   const colW = 2.966, gap = 0.2, startX = 0.35;
   const panelTop = 1.34, panelH = 3.76;

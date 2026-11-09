@@ -16,9 +16,8 @@
 
 import type { TagEvent } from '../types';
 
-export type EngineId = 'veo' | 'rugby';
-/** Each engine's name, in the tab filter's chips ("Suggested by Veo"), in the filter's order. */
-export const ENGINE_NAMES: Record<EngineId, string> = {veo: 'Veo', rugby: 'rugby inference'};
+/** An engine, by its id (`veo`, the sport's: `rugby`), kept on the events it made (`by`). */
+export type EngineId = string;
 /** A guessed answer: values for blanks. */
 export type Guess = {outcome?: string; attrs?: Record<string, string>};
 /** A suggested event as a make rule builds it. */

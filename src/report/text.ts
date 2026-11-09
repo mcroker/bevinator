@@ -71,7 +71,7 @@ function blockText(b: Block, player?: number): string {
     case 'player': return (player != null ? [player] : namedPlayers()).map(playerText).join('') || 'No players named yet.\n\n';
     case 'observations': {
       const obs = state.observations;
-      return sportLogic().observationSections.map(([k, name]) => obs[k].length ? name.toUpperCase()+'\n'+obs[k].map(b => '  • '+b+'\n').join('')+'\n' : '').join('');
+      return sportLogic().observationSections.map(([k, name]) => obs[k]?.length ? name.toUpperCase()+'\n'+obs[k].map(b => '  • '+b+'\n').join('')+'\n' : '').join('');
     }
     case 'maps': return '';
     case 'eventLog': return '-- EVENT LOG --\n'+state.events.map(eventLine).join('');

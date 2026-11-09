@@ -8,11 +8,13 @@
    changes the match.
 ---------------------------------------------------------------- */
 
-import { matchEvents, attrOf, def, isSuggested, putInKey, winnerOutcome, isRejected, contextAt, eventSeconds, marksIn, offenderAtAdvantage, restartOf, whistleEvent, whistleOf, isDeadMark, type HalfNum, type Stoppage, type TagEvent, type TrackMark, type Restart, type Why, type Guess } from '../../sport-sdk';
+import { matchEvents, attrOf, def, isSuggested, putInKey, winnerOutcome, isRejected, contextAt, eventSeconds, marksIn, offenderAtAdvantage, restartOf, whistleEvent, whistleOf, isDeadMark, type HalfNum, type Stoppage, type TagEvent, type TrackMark, type Restart, type DeadReason, type Why, type Guess } from '../../sport-sdk';
 import { DEAD_REASONS } from './deadReasons';
 import { ZONES } from './zones';
 
-const STOPPAGE_KEYS = Object.keys(DEAD_REASONS) as Stoppage[];
+// Read by the app's key (a mark's reason is any sport's).
+const REASONS: Record<Stoppage, DeadReason> = DEAD_REASONS;
+const STOPPAGE_KEYS = Object.keys(REASONS);
 
 const AFTER = 15;   // seconds: the next click has to come within this
 const NEAR = 3;     // seconds: an event this close to a whistle is that whistle
@@ -61,13 +63,13 @@ const RESTART_WORDS: Record<Restart, string> = {
 export function deadReasons(dead: TrackMark): Why<Stoppage>[] {
   const out: Why<Stoppage>[] = [];
   const ev = eventAtWhistle(dead);
-  const tagged = ev && STOPPAGE_KEYS.find(k => DEAD_REASONS[k].event === ev.type);
+  const tagged = ev && STOPPAGE_KEYS.find(k => REASONS[k].event === ev.type);
   if(tagged) out.push({value: tagged, why: 'tagged for the whistle'});
   const r = restartOf(dead);
   const end = r?.t ?? Infinity;
   // An event that stops play (a try), tagged or suggested from Veo: its reason.
   for(const e of matchEvents()){
-    const t = eventSeconds(e), k = def(e.type).stops && STOPPAGE_KEYS.find(r => DEAD_REASONS[r].event === e.type);
+    const t = eventSeconds(e), k = def(e.type).stops && STOPPAGE_KEYS.find(r => REASONS[r].event === e.type);
     if(k && !isRejected(e) && e.half === dead.half && t !== null && t >= dead.t - NEAR && t <= end && !out.some(x => x.value === k))
       out.push({value: k, why: (e.by === 'veo' ? 'Veo\'s ' : 'a ')+def(e.type).name.toLowerCase()+(isSuggested(e) ? ' (suggested)' : '')});
   }
@@ -82,11 +84,11 @@ export function deadReasons(dead: TrackMark): Why<Stoppage>[] {
     const in22 = [contextAt(dead.t - 0.01, dead.half).zone, contextAt(r.t + 0.01, dead.half).zone].some(z => z === 'opp22' || z === 'our22');
     if(drop === 'goalLine' || (in22 && drop !== '22'))
       for(const k of STOPPAGE_KEYS){
-        const how = DEAD_REASONS[k].inGoal?.[r.kind];
+        const how = REASONS[k].inGoal?.[r.kind];
         if(how) out.push({value: k, why: RESTART_WORDS[r.kind]+(drop === 'goalLine' ? ' from the goal line' : ' in the 22')+': likely '+how});
       }
     for(const k of STOPPAGE_KEYS)
-      if(DEAD_REASONS[k].restarts.some(([kind, by]) => kind === r.kind && (by === 'any' || !rel || by === rel))) out.push({value: k, why});
+      if(REASONS[k].restarts.some(([kind, by]) => kind === r.kind && (by === 'any' || !rel || by === rel))) out.push({value: k, why});
   }
   return out.filter((x, i) => out.findIndex(y => y.value === x.value) === i);
 }
@@ -103,7 +105,7 @@ function restartingTeam(dead: TrackMark, setPiece?: 'scrum' | 'lineout'): Why<'u
   if(ev && side) return {value: other(side as 'us' | 'opp'),
     why: ev.type === 'handlingError' ? 'the other side knocked on' : 'awarded the '+(ev.type === 'penalty' ? 'penalty' : 'free kick')};
   // Whose the laws make it, from why it went dead (an injury: the side with the ball).
-  if(dead.to && dead.reason) return {value: dead.to, why: 'after '+DEAD_REASONS[dead.reason].name.toLowerCase()};
+  if(dead.to && dead.reason) return {value: dead.to, why: 'after '+REASONS[dead.reason].name.toLowerCase()};
   // Advantage: play went on after a knock-on, then came back for the
   // scrum. The side with the ball at the whistle may be the other one.
   if(setPiece === 'scrum'){

@@ -32,7 +32,7 @@ import { changed } from '../store';
 import { isSuggested } from '../catalogue';
 import { cleanCamera, cleanCard, cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad, cleanSummary, cleanTeamProgress, cleanVeoTimes, cleanDate, cleanSport, cleanTime, cleanWorkflow, cleanCapture } from '../sanitize';
 import { snapshot } from '../persistence';
-import { refreshObservationsIfUntouched } from '../observations';
+import { observationKeys, refreshObservationsIfUntouched } from '../observations';
 import { applySharedClock, sharedClock, type SharedClock } from '../clock';
 import { flash, isEditing } from '../flash';
 import { publish, syncAll } from '../session/link';
@@ -125,7 +125,7 @@ export function stopSharing(){
   matchId = null;
   eventsSnap = mapsSnap = itemsSnap = marksSnap = null;
   applied.clear();
-  lastObs = {defence:[], attack:[], setpiece:[], kicking:[]};
+  lastObs = {};
   setStatus('off');
 }
 
@@ -147,7 +147,7 @@ let eventsSnap: QuerySnapshot<DocumentData> | null = null;
 let mapsSnap: QuerySnapshot<DocumentData> | null = null;
 let itemsSnap: QuerySnapshot<DocumentData> | null = null;
 let marksSnap: QuerySnapshot<DocumentData> | null = null;
-let lastObs: Observations = {defence:[], attack:[], setpiece:[], kicking:[]};
+let lastObs: Observations = {};
 
 function listen(){
   const id = matchId;
@@ -212,7 +212,7 @@ function applyMatch(d: DocumentData){
   if(d.observationsTouched){
     state.observationsTouched = true;
     const o = d.observations || {};
-    for(const k of OBS_KEYS){
+    for(const k of observationKeys()){
       lastObs[k] = cleanLines(o[k]);
       if(isEditing('obs-'+k)) continue;
       state.observations = {...state.observations, [k]: lastObs[k]};
@@ -412,7 +412,6 @@ let teamTimer: ReturnType<typeof setTimeout> | undefined;
 let summaryTimer: ReturnType<typeof setTimeout> | undefined;
 let obsTimer: ReturnType<typeof setTimeout> | undefined;
 
-const OBS_KEYS = ['defence', 'attack', 'setpiece', 'kicking'] as const;
 
 /** A change made in this session, on its way to the shared match. */
 export function forwardOp(op: LocalOp){
@@ -480,8 +479,9 @@ export function forwardOp(op: LocalOp){
           if(!matchId) return;
           const patch: Record<string, unknown> = {observationsTouched: state.observationsTouched};
           if(state.observationsTouched){
-            for(const k of OBS_KEYS){
-              if(state.observations[k].join('\n') !== lastObs[k].join('\n')) patch['observations.'+k] = state.observations[k];
+            for(const k of observationKeys()){
+              const now = state.observations[k] ?? [];
+              if(now.join('\n') !== (lastObs[k] ?? []).join('\n')) patch['observations.'+k] = now;
             }
           }
           write(updateDoc(matchRef(), patch));

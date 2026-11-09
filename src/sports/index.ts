@@ -17,8 +17,6 @@ import { rugby } from './rugby';
 import type { Sport, SportLogic, SportPlugin } from './types';
 
 export type { BarTone, PlayerColumn, Sport, SportLogic, SportMaps, SportPitch, SportPlugin, ZoneDef } from './types';
-export type { RugbyType } from './rugby/catalogue';
-export type { RugbyStoppage } from './rugby/deadReasons';
 
 /** Every sport this build knows, by its key (state.sport). */
 export type SportKey = 'rugby';

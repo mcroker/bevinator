@@ -15,8 +15,8 @@ import { state, type ListId, type View } from './state';
 import { changed } from './store';
 import type { Half, TagEvent, TrackMark } from './types';
 import { CATALOGUE, EVENT_TYPES, asks, def, isEventType, isRejected, isSuggested, playOnFor } from './catalogue';
-import { ENGINE_NAMES, type EngineId } from './engines/types';
-import { engineOf } from './engines';
+import type { EngineId } from './engines/types';
+import { engineOf, engines as allEngines } from './engines';
 import { eventSeconds, listMarks, offenceTime } from './track';
 import type { Span } from './clip';
 import { namesPlayers } from './workflow';
@@ -70,20 +70,21 @@ const MARKS = [
 ] as const;
 /** A row key that isn't an event type: a kind of Trace mark, or Veo's half marker. */
 export type MarkKey = typeof MARKS[number][0];
-export const keyName = (k: string) => MARKS.find(([m]) => m === k)?.[1] ?? (isEventType(k) ? CATALOGUE[k].name
-  : k === REJECTED ? 'Rejected' : isEngineKey(k) ? 'Suggested by '+ENGINE_NAMES[k.slice(3) as EngineId] : k);
+export const keyName = (k: string) => MARKS.find(([m]) => m === k)?.[1] ?? (isEventType(k) ? CATALOGUE[k].name : null)
+  ?? (k === REJECTED ? 'Rejected' : isEngineKey(k) ? 'Suggested by '+engineName(k.slice(3)) : k);
 /** Keys in the filter's order: marks, then event types as the catalogue has them. */
 export const keyOrder = (k: string) => { const i = MARKS.findIndex(([m]) => m === k); return i >= 0 ? i : MARKS.length + EVENT_TYPES.indexOf(k as never); };
 
 /* Whose suggestions a tab shows: a chip per engine (`by:<engine>`), and
    Rejected for those turned down (kept so they aren't made again). */
 export const REJECTED = 'rejected';
+const engineName = (id: string) => allEngines().find(g => g.id === id)?.name ?? id;
 export const engineKey = (g: EngineId) => 'by:'+g;
 export const isEngineKey = (k: string) => k.startsWith('by:');
 /** The suggestion chips that mean something in the match: each engine with a suggestion, and Rejected if any is. */
 export function suggestionKeys(half: Half): string[] {
   const evs = sources(half).filter((x): x is TagEvent => !isMark(x) && isSuggested(x));
-  const engines = (Object.keys(ENGINE_NAMES) as EngineId[]).filter(g => evs.some(e => engineOf(e) === g));
+  const engines = allEngines().map(g => g.id).filter(g => evs.some(e => engineOf(e) === g));
   return [...engines.map(engineKey), ...(evs.some(isRejected) ? [REJECTED] : [])];
 }
 

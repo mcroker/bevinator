@@ -42,14 +42,12 @@ test('a match: its events, the rules, its numbers and every output', async () =>
   const {addReportSlides} = await import('../../src/deck');
   const {reportById} = await import('../../src/report');
 
-  // Cast: EventType is still rugby's (a sport's types are widened later).
-  const events: unknown[] = [
+  applySnapshot({...snapshot(), events: [
     {id: 'a1', type: 'pass', half: 1, time: '01:00', outcome: 'complete'},
     {id: 'a2', type: 'pass', half: 1, time: '02:00', outcome: 'dropped', attrs: {side: 'opp'}},
     {id: 'a3', type: 'score', half: 2, time: '41:00', attrs: {side: 'us'}, players: [{num: 9}]},
     {id: 'a4', type: 'lineout', half: 1, time: '03:00'},   // rugby's: not this sport's
-  ];
-  applySnapshot({...snapshot(), events: events as never});
+  ]});
   expect(state.events.map(e => e.id)).toEqual(['a1', 'a2', 'a3']);
   for(let i = 0; i < 10 && suggestFromTrack(); i++);
 

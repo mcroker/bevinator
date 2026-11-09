@@ -23,7 +23,7 @@ export {
 } from '../track';
 // Engines and the helpers every engine shares.
 export { isDeadMark, made, real, taggedNear, type Why } from '../infer';
-export { ENGINE_NAMES, type Engine, type EngineId, type Guess, type Made, type Rule } from '../engines/types';
+export type { Engine, EngineId, Guess, Made, Rule } from '../engines/types';
 // Numbers and how reports show them.
 export type { Counter } from '../stats';
 export { NONE, or, pc, plural, signed } from '../report/format';

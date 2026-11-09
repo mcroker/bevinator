@@ -62,7 +62,8 @@ export interface Capture {
 /* Pass 1 (track.ts): the state of play, as the points where it changes.
    Each lasts until the next change of the same kind, and an event takes
    its context from whatever holds at its moment. */
-export type ZoneKey = 'opp22' | 'oppHalf' | 'ourHalf' | 'our22';
+/** A zone of Trace's, by its key (the sport's `zones`; stored on marks). */
+export type ZoneKey = string;
 /** The kinds of moment a video source points out (ext/source.ts Cue). */
 export const CUE_KINDS: readonly unknown[] = ['halfStart', 'halfEnd', 'try', 'conversion', 'lineout', 'scrum'];
 export type CueKind = 'halfStart' | 'halfEnd' | 'try' | 'conversion' | 'lineout' | 'scrum';
@@ -138,12 +139,9 @@ export interface KeyEntry {
   colour: string;
 }
 
-export interface Observations {
-  defence: string[];
-  attack: string[];
-  setpiece: string[];
-  kicking: string[];
-}
+/** Observations' bullets, by section: the sport's keys
+    (`observationSections`), stored in files and on the match doc. */
+export type Observations = Record<string, string[]>;
 
 export interface Snapshot {
   format: string;

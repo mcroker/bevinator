@@ -65,7 +65,7 @@ function ObservationsCard(){
     </div>
     {sportLogic().observationSections.map(([k, name]) => <div key={k} className="obs-group">
       <div className="gh">{name}</div>
-      <SharedInput multiline edit={'obs-'+k} value={state.observations[k].join('\n')} onChange={v => onObsEdit(k, v)}/>
+      <SharedInput multiline edit={'obs-'+k} value={(state.observations[k] ?? []).join('\n')} onChange={v => onObsEdit(k, v)}/>
     </div>)}
   </div>;
 }

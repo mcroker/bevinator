@@ -14,11 +14,12 @@
 
 import type { Capture, TagEvent } from './types';
 import type { KeyAction } from './keys';
-import { sport, type RugbyStoppage, type RugbyType } from './sports';
+import { sport } from './sports';
 import { US_THEM } from './sports/common';
 
 export type Tone = 'positive' | 'negative' | 'neutral';
-export type Section = 'defence' | 'attack' | 'setpiece' | 'scoring' | 'other';
+/** A catalogue section, by its key (the sport's `sections`). */
+export type Section = string;
 
 /** `multi`: it can be chosen with the other `multi` outcomes (a kick's good
     results: a 22m entry that also kept the ball). The event's outcome is
@@ -206,9 +207,10 @@ export interface Def {
     as who won it), or where it was (`pos`, needing `locate`). */
 export type AskField = string | 'outcome' | 'pos';
 
-/* The sport's own types (sports/rugby/catalogue.ts for rugby), read
-   through sport(); everything below works on whichever it is. */
-export type EventType = RugbyType;
+/* An event type, by its key: the sport's (its catalogue), read through
+   sport(); everything below works on whichever it is. The sport keeps its
+   own union (rugby's RugbyType) for its own code. */
+export type EventType = string;
 
 export const CATALOGUE: Record<EventType, Def> = sport().catalogue;
 export const EVENT_TYPES = Object.keys(CATALOGUE) as EventType[];
@@ -219,7 +221,7 @@ export const LEGACY = sport().legacy;
 /* Pass 4 measurements. Map units are 10 to the metre both ways (try lines
    1000 apart, touchlines 700). Our attack is up, so going forward is y
    getting smaller. */
-export const MEASURED = sport().measured as EventType[];
+export const MEASURED: EventType[] = sport().measured;
 export { US_THEM };
 
 /* ---- Why the ball went dead ----
@@ -261,8 +263,9 @@ export interface DeadReason {
       in a 22 (infer.ts deadReasons), and how it would have happened. */
   inGoal?: Partial<Record<Restart, string>>;
 }
-/* The sport's reasons (sports/rugby/deadReasons.ts for rugby). */
-export type Stoppage = RugbyStoppage;
+/* A dead-ball reason, by its key: the sport's (sports/rugby/deadReasons.ts
+   for rugby). */
+export type Stoppage = string;
 export const DEAD_REASONS: Record<Stoppage, DeadReason> = sport().deadReasons;
 export const STOPPAGE_KEYS = Object.keys(DEAD_REASONS) as Stoppage[];
 

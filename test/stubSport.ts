@@ -6,17 +6,14 @@
    Like a real plugin it imports from the app only through the SDK's data
    half (src/sport-sdk/data.ts), and needs nothing at runtime but US_THEM.
    It borrows rugby's words, as they're only words (a real plugin has its
-   own), and EventType until the app's is widened. */
+   own). */
 
 import { US_THEM, type Capture, type MatchStats, type Metric, type ReportDef, type SportLogic, type SportPlugin } from '../src/sport-sdk/data';
-import type { EventType } from '../src/types';
 import { WORDS } from '../src/sports/rugby/words';
 
 type StubType = 'pass' | 'score';
 type StubStoppage = 'other';
 type StubStats = MatchStats & {passes: number};
-// The app's EventType is still rugby's (to be widened): the stub's types, as it.
-const T = (t: StubType) => t as string as EventType;
 
 const capture = (): Capture => ({passes: ['setup', 'tag', 'review', 'stats'], locate: [], players: ['score'], off: []});
 
@@ -30,9 +27,9 @@ const REPORTS: ReportDef[] = [{id: 'match', name: 'Match report', tip: 'Every nu
 
 const logic: SportLogic<StubStats> = {
   stats: c => ({
-    score: {us: c.count(T('score'), undefined, {side: 'us'}), opp: c.count(T('score'), undefined, {side: 'opp'})},
+    score: {us: c.count('score', undefined, {side: 'us'}), opp: c.count('score', undefined, {side: 'opp'})},
     toReview: 0,
-    passes: c.count(T('pass')),
+    passes: c.count('pass'),
   }),
   metrics: METRICS,
   reports: REPORTS,
@@ -41,7 +38,7 @@ const logic: SportLogic<StubStats> = {
   observationSections: [['attack', 'Attack']],
   observationColumns: [['attack']],
   sideLine: s => s.score.us+' scores',
-  players: [{key: 'scores', name: 'scores', head: 'Sc', counts: e => e.type === T('score')}],
+  players: [{key: 'scores', name: 'scores', head: 'Sc', counts: e => e.type === 'score'}],
   engines: [],
   deadReasons: () => [],
   generatedMaps: () => [],

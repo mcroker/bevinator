@@ -8,6 +8,7 @@ import { toggleClock } from './clock';
 import { keepTagMode, setHalf } from './tagging';
 import { defaultMaps } from './maps/tools';
 import { readWorkflow } from './workflow';
+import { observationKeys } from './observations';
 import { isSharing, sharedCode } from './sync/sync';
 import { isHost, publish, syncAll } from './session/link';
 import { flash } from './flash';
@@ -78,14 +79,9 @@ export function applySnapshot(st: Partial<Snapshot>){
   state.maps = maps.length ? maps : defaultMaps();
   state.activeMapId = state.maps.some(m => m.id === st.activeMapId) ? st.activeMapId! : state.maps[0].id;
 
-  state.observations = st.observations && typeof st.observations === 'object'
-    ? {
-        defence:  cleanLines(st.observations.defence),
-        attack:   cleanLines(st.observations.attack),
-        setpiece: cleanLines(st.observations.setpiece),
-        kicking:  cleanLines(st.observations.kicking)
-      }
-    : {defence:[], attack:[], setpiece:[], kicking:[]};
+  // The sport's sections, each cleaned; anything else in the file is dropped.
+  const obs = (st.observations && typeof st.observations === 'object' ? st.observations : {}) as Record<string, unknown>;
+  state.observations = Object.fromEntries(observationKeys().map(k => [k, cleanLines(obs[k])]));
   state.observationsTouched = !!st.observationsTouched;
   state.squad = cleanSquad(st.squad);
   state.camera = cleanCamera(st.camera);

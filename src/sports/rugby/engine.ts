@@ -7,7 +7,7 @@
    and no new stoppage first.
 ---------------------------------------------------------------- */
 
-import { matchEvents, attrOf, def, isSetPiece, isSuggested, winnerOutcome, isRejected, eventSeconds, isExternal, marksIn, setPieceWinner, trackedEntries, isDeadMark, made, real, taggedNear, ENGINE_NAMES, type HalfNum, type TagEvent, type Engine, type Made } from '../../sport-sdk';
+import { matchEvents, attrOf, def, isSetPiece, isSuggested, winnerOutcome, isRejected, eventSeconds, isExternal, marksIn, setPieceWinner, trackedEntries, isDeadMark, made, real, taggedNear, type HalfNum, type TagEvent, type Engine, type Made } from '../../sport-sdk';
 import { kickGuess, penaltyOptionGuess, setPieceFill } from './guess';
 
 /** Possession changing hands in open play: no stoppage, scrum, lineout
@@ -82,7 +82,7 @@ function goalKickEvents(out: TagEvent[]){
 }
 
 export const RUGBY: Engine = {
-  id: 'rugby', name: ENGINE_NAMES.rugby,
+  id: 'rugby', name: 'rugby inference',
   rules: [
     {kind: 'fill', id: 'setPiece', why: 'the throw or feed from the whistle, won by whoever had the ball next, else whoever put it in',
       applies: e => isSetPiece(e.type) && !e.outcome, guess: e => setPieceFill(e)},
