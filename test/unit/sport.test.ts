@@ -43,7 +43,7 @@ describe('a match of another sport', () => {
     expect(matchSport(undefined)).toBe('rugby');
     expect(knownSport('rugby')).toBe('rugby');
     expect(knownSport('curling')).toBe(null);
-    expect(sportFromSource('veo', 'Rugby')).toBe('rugby');
+    expect(sportFromSource('veo', 'Rugby')).toBe('rugby'); // Veo's own value is "rugby"
     expect(sportFromSource('veo', 'curling')).toBe(null);
   });
 });

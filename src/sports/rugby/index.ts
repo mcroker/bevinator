@@ -22,8 +22,8 @@ import { DEV } from './data/dev';
 export const rugby = {
   key: 'rugby',
   name: 'Rugby union',
-  // Veo's match data names it so (to check on a rugby recording: football's is "football").
-  sources: {veo: ['rugby', 'rugby_union']},
+  // Veo's match data names it so (`sport: "rugby"`, checked 9 Nov 2026).
+  sources: {veo: ['rugby']},
   catalogue: DEFS,
   legacy: LEGACY,
   legacyEvent,
