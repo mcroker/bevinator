@@ -12,6 +12,7 @@ import { WEB_PANELS } from './webPanels';
 import { WORKFLOWS } from './workflows';
 import { PITCH } from './pitch';
 import { MAPS } from './maps';
+import { CUES } from './cues';
 
 export const rugby = {
   key: 'rugby',
@@ -35,6 +36,7 @@ export const rugby = {
   workflows: WORKFLOWS,
   pitch: PITCH,
   maps: MAPS,
+  cues: CUES,
   // Typed, not inferred: inferring it would read state.ts's type, which reads SportKey, which reads this.
   logic: (): Promise<SportLogic<RugbyStats>> => import('./logic').then(m => m.rugbyLogic),
 } satisfies SportPlugin<RugbyType, RugbyStoppage, RugbyStats>;

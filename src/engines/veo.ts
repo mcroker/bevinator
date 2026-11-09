@@ -1,22 +1,25 @@
 /* ---------------------------------------------------------------
    THE VEO ENGINE — Veo's markers as suggested events
-   Veo marks lineouts, scrums, tries and conversions. Each is the evidence
-   for one suggested event (its `auto.from`, the marker's id), taken or
-   rejected in Confirm like any suggestion. Set pieces carry the best guess
-   at the throw or feed and who won it; a try or conversion is whoever's
-   end the camera faced (cameraSide), else whoever had the ball before the
-   try, else a question (`needs`), counted for neither side until answered.
+   Each marker of a kind the sport names (its `cues`: rugby's lineouts,
+   scrums, tries and conversions) is the evidence for one suggested event
+   of the type it says (its `auto.from`, the marker's id), taken or
+   rejected in Confirm like any suggestion. The sport guesses its blanks
+   (`cueGuess`: a set piece's throw or feed and who won it); one whose
+   side is read (a score's) is whoever's end the camera faced
+   (cameraSide), else whoever had the ball before it, else a question
+   (`needs`), counted for neither side until answered.
    Veo's half starts and ends are marks, not events: not this engine's.
 ---------------------------------------------------------------- */
 
 import { state } from '../state';
-import type { EventType, HalfNum, TagEvent, TrackMark } from '../types';
-import { putInKey, winnerOutcome } from '../catalogue';
+import type { HalfNum, TagEvent, TrackMark } from '../types';
 import { attacksLeft, isExternal, marksIn } from '../track';
 import { lastPoss, made, taggedNear, type Why } from '../infer';
-// Rugby's, until Veo's markers map to each sport's types (the plan's Phase 4).
-import { setPieceGuess } from '../sports/rugby/guess';
+import { sport, sportLogic, type CueDef } from '../sports';
 import type { Engine, Made } from './types';
+
+/** What a marker of Veo's means in the sport, if anything. */
+const cueOf = (m: TrackMark): CueDef | undefined => m.cue ? sport().cues?.[m.cue] : undefined;
 
 /* Where the follow-cam looked (the Veo tab sets it once Veo's camera data
    has loaded: 0 at the camera's left dead-ball line, 1 at its right).
@@ -70,10 +73,12 @@ function cameraSide(half: HalfNum, t: number): Why<'us' | 'opp'> | undefined {
 /** Veo's markers in a half (evidence: not in Trace's play, but for its half starts and ends). */
 const veoMarkers = (half: HalfNum) => state.external.filter(m => m.half === half && m.kind !== 'period');
 
-/** Whose a Veo try or conversion was, and why: the end the camera faced
-    at the marker, then at its try, else who had the ball before the try. */
+/** Whose a marker's event was (a score's), and why: the end the camera
+    faced at the marker, then at the one it follows (a conversion's try),
+    else who had the ball before that. */
 function scoreSide(half: HalfNum, m: TrackMark, ext: TrackMark[]): Why<'us' | 'opp'> | undefined {
-  const tr = m.label === 'Try' ? m : ext.filter(x => x.label === 'Try' && x.t < m.t && m.t - x.t < 300).pop();
+  const after = cueOf(m)?.side?.after;
+  const tr = !after ? m : ext.filter(x => x.cue === after && x.t < m.t && m.t - x.t < 300).pop();
   const here = cameraSide(half, m.t);
   if(here) return here;
   if(!tr) return undefined;
@@ -89,40 +94,25 @@ function veoEvents(out: Made[]){
     for(const m of ext){
       // By Veo's own time, so a marker moved in Confirm keeps its event.
       const at = half+'-'+Math.round(m.veoT ?? m.t);
-      if(m.cue === 'lineout' || m.cue === 'scrum'){
-        const lo = m.cue === 'lineout', type: EventType = lo ? 'lineout' : 'scrum';
-        if(taggedNear([type], half, m.t - 8, m.t + 8)) continue;
-        const e = made('auto-'+(lo ? 'lo' : 'sc')+'-'+at, type, m, {from: m.id});
-        // The throw or feed as already chosen on it, for the winner's guess.
-        const g = setPieceGuess({...e, attrs: state.events.find(x => x.id === e.id)?.attrs});
-        if(g.winner) e.auto.outcome = winnerOutcome(type, g.winner);
-        if(g.team) e.auto.attrs = {[putInKey(type)!]: g.team};
-        out.push(e);
-      } else if(m.label === 'Try' || m.label === 'Conversion'){
-        const side = scoreSide(half, m, ext)?.value;
-        const whose = side ? {attrs: {side}} : {};
-        let e: Made;
-        if(m.label === 'Try'){
-          if(taggedNear(['try'], half, m.t - 90, m.t + 90)) continue;
-          e = made('auto-try-'+at, 'try', m, {from: m.id, ...whose});
-        } else {
-          if(taggedNear(['conversion'], half, m.t - 90, m.t + 90)) continue;
-          // Veo marks the kick, not whether it went over: made is the guess.
-          e = made('auto-conv-'+at, 'conversion', m, {from: m.id, outcome: 'made', ...whose});
-        }
-        if(!side) e.needs = ['side'];
-        out.push(e);
-      }
+      const c = cueOf(m);
+      if(!c || taggedNear([c.type], half, m.t - c.near, m.t + c.near)) continue;
+      const side = c.side ? scoreSide(half, m, ext)?.value : undefined;
+      const e = made('auto-'+c.id+'-'+at, c.type, m, {from: m.id, ...(c.outcome ? {outcome: c.outcome} : {}), ...(side ? {attrs: {side}} : {})});
+      if(c.side && !side) e.needs = ['side'];
+      // The sport's guess, with what's already chosen on it (a set piece's throw).
+      const g = sportLogic().cueGuess?.({...e, attrs: state.events.find(x => x.id === e.id)?.attrs});
+      if(g?.outcome) e.auto.outcome = g.outcome;
+      if(g?.attrs) e.auto.attrs = {...e.auto.attrs, ...g.attrs};
+      out.push(e);
     }
   }
 }
 
-/** Why a Veo try or conversion has the side it was suggested with (its marker, `from`). */
+/** Why an event from a Veo marker has the side it was suggested with (its marker, `from`). */
 function scoreWhy(e: TagEvent): string | undefined {
-  if(e.type !== 'try' && e.type !== 'conversion') return undefined;
   const ext = veoMarkers(e.half), m = ext.find(x => x.id === e.auto?.from);
-  const w = m && scoreSide(e.half, m, ext)?.why;
-  return w && 'Veo\'s marker; '+w;
+  const w = m && cueOf(m)?.side && cueOf(m)?.type === e.type && scoreSide(e.half, m, ext)?.why;
+  return w ? 'Veo\'s marker; '+w : undefined;
 }
 
 export const VEO: Engine = {
@@ -130,5 +120,6 @@ export const VEO: Engine = {
   rules: [{kind: 'make', id: 'veo', why: 'Veo\'s marker; a score\'s side from the end the camera faced, else who had the ball', make: out => veoEvents(out)}],
   ready: () => state.external.some(isExternal),
   explain: e => scoreWhy(e),
-  idPrefix: /^auto-(lo|sc|try|conv)-/,
+  // Older builds' events from the sport's markers, by id.
+  get idPrefix(){ return new RegExp('^auto-('+Object.values(sport().cues ?? {}).map(c => c.id).join('|')+')-'); },
 };

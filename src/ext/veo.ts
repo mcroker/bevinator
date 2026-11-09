@@ -7,22 +7,26 @@
 
 import skinCss from './veo-skin.css?inline';
 import { htmlVideoPlayer, type Cue, type CueKind, type SourceInfo, type VideoSource } from './source';
+import { sport } from '../sports';
 import { veoCameraModel, type CameraData, type Mat3, type Vec3 } from './veoCamera';
 
 export interface VeoMarker { label: string; seconds: number; }
 
-/* Veo's markers sit a little ahead of the moment itself, by a different
-   amount for each kind, so what Track takes from them comes this many
-   seconds later. Half start is on the kick-off. */
-const VEO_DELAYS: [RegExp, number][] = [
-  [/^half start$/i, 0],
-  [/^half end$/i, 3],
-  [/^try$/i, 3],
-  [/^conversion$/i, 3],
-  [/^lineout$/i, 3],
-  [/^scrum$/i, 3],
+/* Veo's markers by label, matched without case: its halves', every
+   sport's, then the sport's own (its `cues`: what each means there). Each
+   has its kind, its ids' group, and how far ahead of the moment itself it
+   sits (what Track takes from it comes this many seconds later; Half start
+   is on the kick-off). */
+const HALVES: {label: string; kind: CueKind; group: string; delay: number}[] = [
+  {label: 'Half start', kind: 'halfStart', group: 'half', delay: 0},
+  {label: 'Half end', kind: 'halfEnd', group: 'half', delay: 3},
 ];
-export const delayFor = (label: string) => VEO_DELAYS.find(([re]) => re.test(label))?.[1] ?? 0;
+const kindOf = (label: string) => {
+  const l = label.toLowerCase();
+  return HALVES.find(h => h.label.toLowerCase() === l)
+    ?? Object.entries(sport().cues ?? {}).map(([kind, c]) => ({kind, ...c})).find(c => c.label.toLowerCase() === l);
+};
+export const delayFor = (label: string) => kindOf(label)?.delay ?? 0;
 
 export function matchSlug(path = location.pathname): string | null {
   const m = path.match(/^\/matches\/([^/]+)/);
@@ -195,14 +199,9 @@ async function matchInfo(slug: string): Promise<SourceInfo> {
    kind and Veo's own tenth of a second (so an accepted, dismissed or
    corrected one stays so when Veo adds markers). Any other marker is a cue
    with no kind, shown but not used. */
-const CUE_OF: [RegExp, CueKind, string][] = [
-  [/^half start$/i, 'halfStart', 'half'], [/^half end$/i, 'halfEnd', 'half'],
-  [/^try$/i, 'try', 'score'], [/^conversion$/i, 'conversion', 'score'],
-  [/^lineout$/i, 'lineout', 'lo'], [/^scrum$/i, 'scrum', 'sc'],
-];
 export function veoCue(m: VeoMarker): Cue {
-  const k = CUE_OF.find(([re]) => re.test(m.label));
-  return {id: k ? 'veo-'+k[2]+'-'+Math.round(m.seconds * 10) : null, kind: k?.[1] ?? null, label: m.label, seconds: m.seconds, delay: delayFor(m.label)};
+  const k = kindOf(m.label);
+  return {id: k ? 'veo-'+k.group+'-'+Math.round(m.seconds * 10) : null, kind: k?.kind ?? null, label: m.label, seconds: m.seconds, delay: k?.delay ?? 0};
 }
 
 const SPEEDS = [1, 1.5, 2, 3, 5];

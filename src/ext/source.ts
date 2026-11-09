@@ -36,7 +36,12 @@ export interface Player {
 }
 
 import type { CueKind } from '../types';
+import { sport } from '../sports';
 export type { CueKind };
+
+/** A kind the app reads: a half's start or end, or one the sport names. */
+export const isCueKind = (k: unknown): k is CueKind =>
+  k === 'halfStart' || k === 'halfEnd' || (typeof k === 'string' && Object.hasOwn(sport().cues ?? {}, k));
 
 /** A moment the source marked. `kind` is what it is to the app (its half
     starts and ends set the halves, the rest are the evidence for suggested

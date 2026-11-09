@@ -64,9 +64,9 @@ export interface Capture {
    its context from whatever holds at its moment. */
 /** A zone of Trace's, by its key (the sport's `zones`; stored on marks). */
 export type ZoneKey = string;
-/** The kinds of moment a video source points out (ext/source.ts Cue). */
-export const CUE_KINDS: readonly unknown[] = ['halfStart', 'halfEnd', 'try', 'conversion', 'lineout', 'scrum'];
-export type CueKind = 'halfStart' | 'halfEnd' | 'try' | 'conversion' | 'lineout' | 'scrum';
+/** The kinds of moment a video source points out (ext/source.ts Cue): a
+    half's start and end, and the sport's own (its `cues`: rugby's try, …). */
+export type CueKind = string;
 
 export interface TrackMark {
   id: string;

@@ -9,7 +9,7 @@ import type { Capture, MatchStats, Observations, PitchMap, Preset, Stoppage, Tag
 import type { Counter } from '../stats';
 import type { Metric } from '../report/metric';
 import type { ReportDef } from '../report/types';
-import type { Engine } from '../engines/types';
+import type { Engine, Guess } from '../engines/types';
 import type { Why } from '../infer';
 import type { MarkerTool } from '../maps/tools';
 
@@ -86,6 +86,32 @@ export interface LegacyEvent {
   attrs?: (type: string, given: Record<string, unknown>, e: {outcome?: string; attrs: Record<string, string>}) => void;
 }
 
+/** What one kind of a video source's marker means in this sport (beyond
+    the halves, which are every sport's): the event Veo's engine suggests
+    from it (engines/veo.ts), and its point in Trace's play, from its
+    type's `restarts`, `stops` or `deadKick` (ext/cues.ts cueTrackMarks). */
+export interface CueDef<T extends string = string> {
+  /** The marker's label on the source (Veo's), matched without case. */
+  label: string;
+  /** Its markers' id group: veo-<group>-<Veo's tenth of a second>, stored
+      (dismissed, accepted, veoTimes): keep it. Kinds may share one. */
+  group: string;
+  /** Seconds the marker sits ahead of the moment: its mark comes in later by this. */
+  delay: number;
+  /** The event it suggests. */
+  type: T;
+  /** Its suggestion's id: auto-<id>-<half>-<s>, stored: keep it. */
+  id: string;
+  /** An event of its type tagged within this many seconds already is it. */
+  near: number;
+  /** Its side from the end the camera faced (a score), else from who had
+      the ball before; `after`: or at the marker of that kind before it (a
+      conversion's try). Unknown, it's a question (`needs`). */
+  side?: {after?: string};
+  /** The outcome it's suggested with (a conversion: Veo marks the kick, not whether it went over). */
+  outcome?: string;
+}
+
 export interface Sport<T extends string = string, S extends string = string> {
   key: string;
   name: string;
@@ -122,6 +148,9 @@ export interface Sport<T extends string = string, S extends string = string> {
   pitch: SportPitch;
   /** Pitch maps drawn by hand: markers, and the maps a match starts with. */
   maps: SportMaps;
+  /** What a video source's markers mean, by kind (a mark's `cue`), in the
+      order they're matched. None: only the halves are read. */
+  cues?: Record<string, CueDef<T>>;
 }
 
 /** A per-player number (players.ts playerStats): its field on a player's
@@ -158,6 +187,9 @@ export interface SportLogic<S extends MatchStats = MatchStats> {
   deadReasons: (dead: TrackMark) => Why<Stoppage>[];
   /** The maps drawn from the events (maps/generated.ts). */
   generatedMaps: (evs: TagEvent[]) => PitchMap[];
+  /** Blanks guessed on an event suggested from a source's marker (its
+      `cues`), as it's made: rugby's set piece's put-in and winner. */
+  cueGuess?: (e: TagEvent) => Guess | null;
 }
 
 /* A sport plugin: everything about one sport, from one module

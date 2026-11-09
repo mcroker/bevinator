@@ -9,6 +9,8 @@ import { patchEvent, putMark } from '../sync/sync';
 import { halfOf, halvesKnown, videoLabelAt } from '../session/video';
 import type { Cue, Player, SourceInfo } from './source';
 import type { HalfNum, TimeSource, TrackMark } from '../types';
+import { def } from '../catalogue';
+import { sport } from '../sports';
 
 /* The source's cues as they are now: set by the host (setCues), read
    wherever the halves are wanted. */
@@ -47,8 +49,10 @@ export function halfStarts(cs = currentCues()): number[] {
     corrected time, less the delay they add back. */
 export const cueWindowMarkers = (cs: Cue[]) => cs.map(c => ({label: c.label, seconds: cueAt(c) - c.delay}));
 
-/** The half starts and ends as Track's half marks, tries and conversions
-    as dead ball, lineouts and scrums as the restart. Not yet less the
+/** The half starts and ends as Track's half marks; each of the sport's
+    cues by its event's type: one that restarts play (rugby's lineout,
+    scrum) as the ball live by that restart, one that stops it or is a
+    dead-ball kick (a try, a conversion) as the ball dead. Not yet less the
     dismissed (the caller filters, as it reapplies them). */
 export function cueTrackMarks(cs: Cue[]): TrackMark[] {
   const starts = halfStarts(cs);
@@ -61,9 +65,10 @@ export function cueTrackMarks(cs: Cue[]): TrackMark[] {
     const id = c.id;
     if(!id || !c.kind) return [];
     if(c.kind === 'halfStart' || c.kind === 'halfEnd') return [{id, kind: 'period', value: c.kind === 'halfStart' ? 'start' : 'end', ...at(c)}];
-    if(c.kind === 'try' || c.kind === 'conversion') return [{id, kind: 'ball', value: 'dead', label: c.kind === 'try' ? 'Try' : 'Conversion', ...at(c)}];
-    // Lineouts and scrums are the restart: the ball goes live.
-    return [{id, kind: 'ball', value: 'live', how: c.kind === 'lineout' ? 'throw' : 'feed', ...at(c)}];
+    const d = sport().cues?.[c.kind], t = d && def(d.type);
+    if(t?.restarts) return [{id, kind: 'ball', value: 'live', how: t.restarts, ...at(c)}];
+    if(t?.stops || t?.deadKick) return [{id, kind: 'ball', value: 'dead', label: d!.label, ...at(c)}];
+    return [];
   });
 }
 

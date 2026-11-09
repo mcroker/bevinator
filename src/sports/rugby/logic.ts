@@ -9,10 +9,10 @@ import { METRICS, scoreDetail } from './metrics';
 import { REPORTS } from './reports';
 import { rugbyObservations } from './observations';
 import { RUGBY } from './engine';
-import { deadReasons } from './guess';
+import { deadReasons, setPieceGuess } from './guess';
 import { PLAYER_COLUMNS } from './players';
 import { rugbyGeneratedMaps } from './generated';
-import type { SportLogic } from '../../sport-sdk';
+import { isSetPiece, putInKey, winnerOutcome, type Guess, type SportLogic } from '../../sport-sdk';
 
 export const rugbyLogic: SportLogic<RugbyStats> = {
   stats: rugbyStats,
@@ -27,4 +27,12 @@ export const rugbyLogic: SportLogic<RugbyStats> = {
   engines: [RUGBY],
   deadReasons,
   generatedMaps: rugbyGeneratedMaps,
+  cueGuess: e => {
+    if(!isSetPiece(e.type)) return null;
+    // The throw or feed as already chosen on it, for the winner's guess.
+    const g = setPieceGuess(e), out: Guess = {};
+    if(g.winner) out.outcome = winnerOutcome(e.type, g.winner);
+    if(g.team) out.attrs = {[putInKey(e.type)!]: g.team};
+    return out;
+  },
 };

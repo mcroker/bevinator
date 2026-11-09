@@ -50,8 +50,10 @@ export const STUB = {
   catalogue: {
     pass: {name: 'Pass', section: 'attack', tone: 'neutral',
       outcomes: [{key: 'complete', name: 'Complete', tone: 'positive'}, {key: 'dropped', name: 'Dropped', tone: 'negative'}],
-      attrs: [{key: 'side', role: 'side', name: 'By', options: US_THEM, assumed: true, bare: true}]},
+      attrs: [{key: 'side', role: 'side', name: 'By', options: US_THEM, assumed: true, bare: true}],
+      ptag: [{label: 'Pass', title: 'A pass by the side with the ball', key: 'pass', at: 1, side: 'withBall'}]},
     score: {name: 'Score', section: 'scoring', tone: 'positive', outcomes: [], stops: true, players: 'always',
+      ptag: [{label: 'Score', title: 'A score by the side with the ball', key: 'try', at: 2, side: 'withBall'}],
       attrs: [{key: 'side', role: 'side', name: 'Scored by', options: US_THEM}]},
   },
   legacy: {},
@@ -68,6 +70,8 @@ export const STUB = {
   ],
   workflows: {simple: capture, default: capture, full: capture},
   pitch: {markings: () => '', lines: {across: [600], along: []}, landmark: {name: 'Line', metres: 20, y: [400, 800]}},
+  // Veo's Goal marker: a score, its side from the camera else who had the ball.
+  cues: {goal: {label: 'Goal', group: 'goal', delay: 2, type: 'score', id: 'goal', near: 30, side: {}}},
   maps: {markers: [{key: 'spot', name: 'Spot', shape: 'circle', colour: '#000000'}], defaults: ['Scores']},
   logic: async () => logic,
 } satisfies SportPlugin<StubType, StubStoppage, StubStats>;
