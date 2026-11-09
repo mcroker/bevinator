@@ -2,6 +2,8 @@
 
 ## Needs doing
 
+- [ ] **Bigger tag buttons with the list beside the panel** (9 Nov 2026; `.lt-side .lt-pass-continuous .lt-tagpad` in `ext/ext.css`): Trace's and Tag's big buttons, their key hints, and the small grey row a size up while the list is beside. Checked on Tag in the harness; **not yet checked** on Trace, or in the extension docked / detached.
+
 - [ ] **Stepper's progress line goes green, full width, when a pass is done** (9 Nov 2026; `passDone` in `ext/passes.ts`, `PassBar` in `ext/ui/Cards.tsx`, `.lt-prog.done`). Done is: a discrete pass with nothing left to do in its list (its filter, as ›› goes by), or Trace / Tag played through 98% of game time. Only once that pass has some progress. Typechecked; **not yet checked** in the harness or Veo.
 
 - [ ] **Windows open normal-sized, never full screen; Keys and Playback controls fit their content** (9 Nov 2026; `state: 'normal'` in `ext/background.ts`, `fit` in `windowDefs.ts`, `fitWindow` in `ext/ui/windows.tsx`). "Match bar & video" is now "Playback controls". Checked in the harness that both windows measure their content (playback 126 px); **not yet checked** in the extension: opening each window from a full-screen Veo tab on macOS, and the Keys / playback windows shrinking to fit (`chrome.windows.update`).
