@@ -465,8 +465,8 @@ export function ViewOptions(){
         <input type="checkbox" checked={state.overlay} onChange={toggleOverlay}/> Position &amp; possession <kbd>{keyFor('overlay')}</kbd></label>
       {cam && <label title={keyFor('lines')+' · Draws the pitch lines over the paused video, to check the calibration'}>
         <input type="checkbox" checked={cam.lines} onChange={() => command('toggleLines')}/> Lines <kbd>{keyFor('lines')}</kbd></label>}
-      {cam && <label title={'Draws where each of Trace\'s zones ends ('+ZONES.map(z => z.name).join(', ')+') over the video, playing or paused, without the rest of the pitch lines'}>
-        <input type="checkbox" checked={!!cam.zoneLines} onChange={() => command('toggleZoneLines')}/> Zone lines</label>}
+      {cam && <label title={keyFor('zoneLines')+' · Draws where each of Trace\'s zones ends ('+ZONES.map(z => z.name).join(', ')+') over the video, playing or paused, without the rest of the pitch lines'}>
+        <input type="checkbox" checked={!!cam.zoneLines} onChange={() => command('toggleZoneLines')}/> Zone lines <kbd>{keyFor('zoneLines')}</kbd></label>}
     </div>
     <h4 className="lt-layers-h">Events</h4>
     <div className="lt-layers-row">

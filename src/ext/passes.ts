@@ -1227,6 +1227,7 @@ export function toggleHideType(t: EventType){
 }
 const LAYER_KEYS: Binding[] = [
   bind('overlay', {label: 'Position & possession: the ball\'s zone, from Track', group: VIDEO, run: toggleOverlay}),
+  bind('zoneLines', {label: 'Zone lines: where each of Trace\'s zones ends', group: VIDEO, when: () => !!getVideo()?.cam, run: () => command('toggleZoneLines')}),
   bind('lines', {label: 'Show lines: the pitch lines (paused)', group: VIDEO, when: () => !!getVideo()?.cam, run: () => command('toggleLines')}),
 ];
 

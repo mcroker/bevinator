@@ -27,7 +27,9 @@ export const APP_KEYS = {
   prevItem: '⇧ArrowLeft',
   nextItem: '⇧ArrowRight',
   overlay: 'z',
-  lines: 'v',
+  // v the zones' boundaries (used while playing), V the whole pitch's lines (paused, to check the calibration).
+  zoneLines: 'v',
+  lines: 'V',
   keysPane: '?',
   // Answering what's up: a question on the video, a slider, a prompt.
   accept: 'Enter',
