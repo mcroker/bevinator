@@ -44,7 +44,7 @@ export const WORDS: Record<WordKey, string> = {
 
   // Timing (not in football's workflows)
   'timing.title': 'Timing',
-  'timing.tip': 'Times what follows each timed event: {key:ballOut} when it ends, {key:noRuck} if nothing followed.',
+  'timing.tip': 'Times what follows each timed event: {key:ballOut} when it ends, {key:noneAfter} if nothing followed.',
   'timing.what': 'timing',
   'timing.noun': 'event',
   'timing.listTitle': 'Timed events',

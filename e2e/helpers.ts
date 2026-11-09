@@ -11,7 +11,8 @@ const EXPECTED = [/127\.0\.0\.1:38731/, /fonts\.(googleapis|gstatic)\.com/, /ERR
 export const test = base.extend<{errors: string[]}>({
   errors: [async ({page}, use) => {
     const errors: string[] = [];
-    page.on('console', m => { if(m.type() === 'error' && !EXPECTED.some(r => r.test(m.text()))) errors.push(m.text()); });
+    // The app's own dev warnings ("Live Tag: no key for …") count as errors.
+    page.on('console', m => { if((m.type() === 'error' || /^Live Tag:/.test(m.text())) && !EXPECTED.some(r => r.test(m.text()))) errors.push(m.text()); });
     page.on('pageerror', e => errors.push(e.message));
     await use(errors);
     expect(errors, 'console errors').toEqual([]);

@@ -45,7 +45,7 @@ export const WORDS: Record<WordKey, string> = {
 
   // Timing: what follows a timed type (its `timed.name`, a ruck) on each one
   'timing.title': 'Pass 6 · ruck speed: {key:ballOut} when the ball comes out',
-  'timing.tip': 'A ruck may follow any tackle, so each tackle made plays from a second before it to 8 s after, then pauses. Press {key:ballOut} when the ball comes out of the ruck, or {key:noRuck} if there was no ruck; the next tackle follows. Shift+{key:ballOut} first if the ruck formed well after the tackle. {key:playPause} plays on, {key:back5} {key:on5} skip 5 s, ‹ Prev / Next › ({key:prevItem} {key:nextItem}) the previous / next still to time.',
+  'timing.tip': 'A ruck may follow any tackle, so each tackle made plays from a second before it to 8 s after, then pauses. Press {key:ballOut} when the ball comes out of the ruck, or {key:noneAfter} if there was no ruck; the next tackle follows. Shift+{key:ballOut} first if the ruck formed well after the tackle. {key:playPause} plays on, {key:back5} {key:on5} skip 5 s, ‹ Prev / Next › ({key:prevItem} {key:nextItem}) the previous / next still to time.',
   'timing.what': 'ruck speed',
   'timing.noun': 'tackle',
   'timing.listTitle': 'Tackles',
