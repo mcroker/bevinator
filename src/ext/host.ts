@@ -31,7 +31,7 @@ import { mountPanel, type PanelControls } from './ui/Panel';
 import { startPad } from './pad';
 import type { PadLink } from '../padLink';
 import type { Env } from '../ui/hooks';
-import { PASS_DEFS, halfNow, openingPass, passKey, videoOverlay, videoPins, watchScan } from './passes';
+import { PASS_DEFS, halfNow, openingPass, passKey, videoOverlay, videoPins, viewSets, watchScan } from './passes';
 
 /** What differs between the builds that host a recording. */
 export interface HostDeps {
@@ -278,14 +278,16 @@ export async function mountRecording(source: VideoSource, key: string, deps: Hos
   /* The pass to open on (passes.ts openingPass), once the club's copy,
      the cues, the camera and the match info are in (or have had long
      enough): Setup while it isn't done, else Confirm's first cue to
-     confirm, else Tag. Not if a pass was picked meanwhile. */
-  const provisional = state.view, openedAt = Date.now();
+     confirm, else Tag. Not if a pass was picked meanwhile: here (even
+     the one on show, so a click on Setup isn't taken back) or in another
+     window (the view changed). */
+  const provisional = state.view, picks = viewSets(), openedAt = Date.now();
   const openTimer = setInterval(() => {
     if(!deps.isCurrent()){ clearInterval(openTimer); return; }
     const late = Date.now() - openedAt > 90_000;
     if(!late && !(cuesSettled && infoIn && matchLoaded() && (videoPlace || noCam))) return;
     clearInterval(openTimer);
-    if(state.view !== provisional) return;
+    if(state.view !== provisional || viewSets() !== picks) return;
     const cam = videoPlace?.status();
     openingPass(!!(state.team && state.opp && state.date && (!cam || (cam.calibrated && cam.attack))));
   }, 500);

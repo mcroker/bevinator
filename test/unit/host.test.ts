@@ -269,6 +269,18 @@ describe('the opening pass', () => {
     await vi.advanceTimersByTimeAsync(600);
     expect(state.view).toBe('tag');
   });
+
+  // A first visit opens on Setup: a click on Setup itself is a pick too,
+  // and once taken back for Confirm a moment later.
+  test('the pass on show, picked again, stands', async () => {
+    fakeTimers();
+    await mount({cues: () => HALVES.map(veoCue), info: async () => ({teams: ['Ours', 'Theirs'], recordedFrom: Date.now()})});
+    const shown = state.view;
+    setView(shown);
+    await flush();
+    await vi.advanceTimersByTimeAsync(600);
+    expect(state.view).toBe(shown);
+  });
 });
 
 describe('the pass keys', () => {

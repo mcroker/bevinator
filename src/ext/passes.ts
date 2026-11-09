@@ -48,7 +48,12 @@ const now = () => videoSeconds();
    tagging pass returns to the half you left, unless the video says which
    half. Setup (`keepHalf`) leaves it alone. */
 let lastHalf: PeriodNum = 1;
+/** How many times this window has set the pass: the host's opening pass
+    stands aside once one is picked, even the one already on show. */
+let viewsSet = 0;
+export const viewSets = () => viewsSet;
 export function setView(next: View){
+  viewsSet++;
   if(state.view === 'tag' && state.currentHalf !== 'all') lastHalf = state.currentHalf;
   // A discrete pass plays an item at a time, each opened: playback
   // carried in from another pass stops on arriving.
