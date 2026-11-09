@@ -2,6 +2,10 @@
 
 ## Needs doing
 
+- [ ] **Fields that take several values** (asked 9 Nov 2026, not started). A field the catalogue marks as multi-select can hold more than one value, starting with a kick's positive outcomes. Extend the framework (`fields.ts` `fieldRows` / `chooseField`, `EventFields`, the pad's keys, the sanitiser, stats) rather than special-casing kicks. Nothing called `multi` exists yet.
+
+- [ ] **‹ › on Timing and Players step through every item in the filter** (9 Nov 2026; `stepTodo` removed from `ext/passes.ts`). They now match Confirm, Check and Details, and ›› is the way to the next still to do. Typechecked only: **check in the harness** that ‹ › lands on tackles already timed or events already named.
+
 - [ ] **Tag is for open play** (9 Nov 2026; `isOpenPlay` in `src/catalogue.ts`, `ALL_PTAGS` / `tagPad` in `ext/passes.ts`). Tag's big grid and its StreamDock pad are the types that are open play by their config (not `stops`, `deadBall` (new: penalty, free kick, penalty goal, drop goal), `restarts`, `deadKick` or `winner`): Tackle, Missed, Pass, Carry, Kick, Ruck (new button, Shift+R), Maul, Handling error, Advantage, Follow up; the rest are the small row. A ptag's `row` and `pad` are gone (worked out). Typechecked; **still to check** on the real pad. **Open question:** a Ruck tagged in Tag is `timed`, so Timing offers it as well as the tackle before it, and both timings would count in ruck speed: decide whether a tagged ruck replaces timing its tackle.
 
 - [ ] **▶ Kick beside ▶ Play clip** (9 Nov 2026; `kickAfter` in `track.ts`, `playKick` in `clip.ts`, `ClipRow`). An item followed by a kick while the ball was dead (a penalty to touch or at goal, a try's conversion) offers ▶ Kick: the clip runs on to 6 s after the kick and plays from 3 s before it. Typechecked only: **not yet tried** in the harness or Veo (a dead ball, K while dead, then open the penalty on Details or the dead ball on Check).

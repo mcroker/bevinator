@@ -10,7 +10,7 @@ import { changed } from '../store';
 import { say } from '../flash';
 import type { EventType, HalfNum, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
 import { fmtClock, pauseVideo, playVideo, seekVideo, timeLabelAt, videoHalf, videoSeconds } from '../clock';
-import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected, isOpenPlay } from '../catalogue';
+import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected, isOpenPlay, suggestedLabel } from '../catalogue';
 import { deadReasons, stoppageGuess } from '../infer';
 import { cameraCentredAfter, rejectSuggestion, suggestionReason } from '../engines';
 import { removeEvent, setHalf, setWorkflow, tagPlay } from '../tagging';
@@ -160,7 +160,7 @@ function whistleNear(w: HalfWhistle): number | undefined {
   return w.value === 'end' ? ts[at - 1] + 30 : Math.max(0, ts[at] - 120);
 }
 
-export const suggestedLabel = (e: TagEvent) => eventLabel(e.auto ? {...e, outcome: e.outcome ?? e.auto.outcome, attrs: {...e.auto.attrs, ...e.attrs}} : e);
+export { suggestedLabel };
 
 /* ---- Confirm (pass 1): one at a time ----
    Every set piece and score (the types the catalogue asks `ask.confirm`
@@ -1129,7 +1129,7 @@ function kickKey(): PadKey {
 }
 
 /** All fifteen, row by row: the pass's own, and the video's under them
-    unless the pass gives all fifteen (Trace). */
+    unless the pass gives all fifteen. */
 export function padKeys(view: View): PadKey[] {
   const d = PASS_DEFS[view];
   if(d.kind === 'special') return [];
@@ -1251,8 +1251,6 @@ export interface Discrete {
   open: (x: Item, play: boolean) => void;
   /** Its own rows' clip, also their Queue window (any other row: its plain clip). */
   clip: (x: Item) => Segment | null;
-  /** ‹ › go to the previous / next still to do, not just the next. */
-  stepTodo?: boolean;
   /** Done before the rest: Next to do and Accept's move to next take these first (Confirm's half markers). */
   first?: (x: Item) => boolean;
   /** Its own rows offer ▶ Play advantage when one may still have been in play (itemAdvantage). */
@@ -1402,8 +1400,8 @@ function sharedOpen(): TagEvent | null {
   return x && !isMark(x) && !d!.own(x) ? x : null;
 }
 
-/** ‹ › / ⇧← ⇧→: the item before or after the open one (with `stepTodo`,
-    the one still to do), or from the video's time when none is open. */
+/** ‹ › / ⇧← ⇧→: the item before or after the open one (every item in the
+    filter: ›› is the one for the next still to do), or from the video's time when none is open. */
 export function stepItem(view: View, dir: 1 | -1){
   const d = discreteOf(view);
   if(!d) return;
@@ -1411,7 +1409,7 @@ export function stepItem(view: View, dir: 1 | -1){
   let at = list.findIndex(x => x.id === d.openId());
   if(at < 0){ const t = now(); at = list.findIndex(x => (d.at(x) ?? -1) > t); if(at < 0) at = list.length; if(dir > 0) at--; }
   const rest = dir > 0 ? list.slice(at + 1) : list.slice(0, Math.max(0, at)).reverse();
-  openItem(view, d.stepTodo ? rest.find(d.todo) : rest[0]);
+  openItem(view, rest[0]);
 }
 
 /** The next still to do after `from` (by time; it may be gone from the
@@ -1483,7 +1481,7 @@ function pass(d: PassSpec, view: View): PassDef {
     discrete: x,
     play: {filter: 'queue', queue: () => x.items().filter(x.todo).map(it => itemClip(view, it)).filter((c): c is Segment => !!c), stopAfterClip: true, ...d.play},
     clip: d.clip ?? {now: () => { const it = state.clip ? x.get(state.clip) : undefined; const c = it && itemClip(view, it); return c ? shifted(it!.id, c) : null; }, end: () => { state.clip = null; }},
-    jump: d.jump ?? ['Previous / next '+x.noun+(x.stepTodo ? ' still to do' : ''), dir => stepItem(view, dir)],
+    jump: d.jump ?? ['Previous / next '+x.noun, dir => stepItem(view, dir)],
     // Nothing over the video but Locate's click: the box asks everything.
     video: {clicks: d.video?.clicks ?? placeClick, clicksWhen: d.video?.clicksWhen ?? placing},
   } : {...d, discrete: undefined};
@@ -1629,7 +1627,7 @@ const DEFS: Record<View, PassSpec> = {
   rucks: {kind: 'discrete', n: '6', name: 'Timing', full: true, title: 'Pass 6 · ruck speed: '+keyFor('ballOut')+' when the ball comes out',
     listKeys: {marks: [], types: {flags: ['timed']}},
     discrete: {noun: 'tackle', stage: 'timing', list: 'rucks', own: timedOwn,
-      openId: () => state.measureId, open: openMeasured('rucks', selectRuck, timedOwn), clip: x => ruckClip(asEvent(x)), stepTodo: true,
+      openId: () => state.measureId, open: openMeasured('rucks', selectRuck, timedOwn), clip: x => ruckClip(asEvent(x)),
       // The open tackle's ruck: in its box, not the tag pad (they add nothing).
       choices: rucksChoices,
       row: {label: 'Ruck', note: x => { const e = x as TagEvent; return e.dur != null ? e.dur.toFixed(1)+' s' : e.attrs?.ruck === 'none' ? 'No ruck' : undefined; }}},
@@ -1645,7 +1643,7 @@ const DEFS: Record<View, PassSpec> = {
     // The types chosen in Setup.
     listKeys: {marks: [], types: {players: true}},
     discrete: {noun: 'event', stage: 'players', list: 'players', own: playersOwn,
-      openId: () => state.measureId, open: openMeasured('players', selectPlayerEvent, playersOwn), clip: x => playerClip(asEvent(x)), stepTodo: true,
+      openId: () => state.measureId, open: openMeasured('players', selectPlayerEvent, playersOwn), clip: x => playerClip(asEvent(x)),
       row: {label: 'Who', note: playersNote}},
     bigTags: () => state.playerTypes.filter(isEventType),
     keys: [

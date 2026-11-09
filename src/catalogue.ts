@@ -17,7 +17,11 @@ import { KICK_OUTCOMES } from './constants';
 export type Tone = 'positive' | 'negative' | 'neutral';
 export type Section = 'defence' | 'attack' | 'setpiece' | 'scoring' | 'other';
 
-export interface OutcomeDef { key: string; name: string; tone: Tone }
+/** `multi`: it can be chosen with the other `multi` outcomes (a kick's good
+    results: a 22m entry that also kept the ball). The event's outcome is
+    then their keys joined with ',' (`valuesOf`), in catalogue order. One
+    without `multi` (No Advantage) is chosen on its own. */
+export interface OutcomeDef { key: string; name: string; tone: Tone; multi?: boolean }
 export type Side = 'us' | 'opp';
 export interface WinnerDef { us: string; opp: string; none?: string }
 export interface AttrDef {
@@ -44,7 +48,38 @@ export interface AttrDef {
   /** Asked, but answered by leaving it blank too (Awarded: neither a
       penalty nor a free kick): never counted as still to do (fields.ts). */
   optional?: boolean;
+  /** Several options at once, as a `multi` outcome: the value is their
+      keys joined with ',' (`valuesOf`). */
+  multi?: boolean;
 }
+
+/** A field's value as its keys: one, or a `multi` field's several. */
+export const valuesOf = (v: string | undefined): string[] => v ? v.split(',') : [];
+/** Several keys as one value, in the order the catalogue lists them. */
+export const joinValues = (keys: string[], order: string[]) => order.filter(k => keys.includes(k)).join(',');
+/** The value with this key chosen: a `multi` key joins the other `multi`
+    keys chosen (or leaves them, chosen again); any other replaces the lot.
+    `again`: what choosing a lone key again does (a detail clears, an
+    outcome stays). undefined: nothing chosen. */
+export function pickValue(cur: string | undefined, key: string, opts: {key: string; multi?: boolean}[], again: 'clear' | 'keep'): string | undefined {
+  const multi = (k: string) => !!opts.find(o => o.key === k)?.multi;
+  const vals = valuesOf(cur);
+  if(multi(key) && vals.every(multi)){
+    const next = vals.includes(key) ? vals.filter(k => k !== key) : [...vals, key];
+    return joinValues(next, opts.map(o => o.key)) || undefined;
+  }
+  return vals.length === 1 && vals[0] === key && again === 'clear' ? undefined : key;
+}
+/** Is this a valid value for these options: one key, or several `multi` ones. */
+export function cleanValue(v: unknown, opts: {key: string; multi?: boolean}[]): string | undefined {
+  if(typeof v !== 'string') return undefined;
+  const keys = [...new Set(v.split(','))].filter(k => opts.some(o => o.key === k));
+  if(keys.length <= 1) return keys[0];
+  const multi = keys.filter(k => opts.find(o => o.key === k)?.multi);
+  return multi.length === keys.length ? joinValues(multi, opts.map(o => o.key)) : keys[0];
+}
+/** A detail's options in the shape pickValue / cleanValue take. */
+export const attrOpts = (a: AttrDef) => a.options.map(([key]) => ({key, multi: a.multi}));
 /** A one-tap button in Quick mode: the type with its outcome (and any
     details) already chosen. */
 export interface QuickDef { label: string; outcome?: string; attrs?: Record<string, string>; tone: Tone; action?: string }
@@ -316,7 +351,8 @@ const DEFS = {
     // Setting, the feed and the ball out at the back take a while.
     playOn:3},
   kick: {name:'Kick from Hand', section:'setpiece', tone:'neutral',
-    outcomes:[...KICK_OUTCOMES.map(o => ({key:o.key as string, name:o.name, tone:'positive' as Tone})), {key:'none', name:'No Advantage', tone:'negative'}],
+    // Its good results go together (a 22m entry that kept the ball); No Advantage is on its own.
+    outcomes:[...KICK_OUTCOMES.map(o => ({key:o.key as string, name:o.name, tone:'positive' as Tone, multi:true})), {key:'none', name:'No Advantage', tone:'negative'}],
     attrs:[
       {key:'by', role:'side', name:'Kicked by', options:US_THEM, assumed:true, bare:true},
       {key:'kind', name:'Kick', options:[['box','Box'],['contestable','Contestable'],['touch','To touch'],['grubber','Grubber'],['chip','Chip'],['long','Long / territorial'],['other','Other']]},
@@ -497,8 +533,9 @@ function fact(e: TagEvent, k: string): string | undefined {
 /** Whether an event meets a `when` (none: every event of its type). */
 export function meets(e: TagEvent, when: When | undefined): boolean {
   for(const [k, want] of Object.entries(when ?? {})){
-    const v = fact(e, k);
-    if(typeof want === 'string' ? v !== want : v === want.not) return false;
+    // A `multi` field meets a value it includes.
+    const v = valuesOf(fact(e, k));
+    if(typeof want === 'string' ? !v.includes(want) : v.includes(want.not)) return false;
   }
   return true;
 }
@@ -572,9 +609,14 @@ export const asks = (t: EventType, pass: 'confirm' | 'check' | 'details'): AskFi
     event, or a guessed outcome), the outcome, or a question it raised. */
 export const needsInfo = (e: TagEvent) => !isRejected(e) && (!!e.auto || needsReview(e) || openQuestions(e).length > 0);
 
-export function outcomeDef(e: TagEvent): OutcomeDef | undefined {
-  return e.outcome ? def(e.type).outcomes.find(o => o.key === e.outcome) : undefined;
-}
+/** The outcome (the first, of several `multi` ones: they share a tone). */
+export const outcomeDef = (e: TagEvent): OutcomeDef | undefined => outcomeDefs(e)[0];
+/** Every outcome it has: one, or several `multi` ones. */
+export const outcomeDefs = (e: TagEvent): OutcomeDef[] => def(e.type).outcomes.filter(o => valuesOf(e.outcome).includes(o.key));
+/** Its outcome is, or includes, this one. */
+export const hasOutcome = (e: TagEvent, key: string) => valuesOf(e.outcome).includes(key);
+/** The outcome's name ("22m Entry + Ball Retained"). */
+const outcomeName = (e: TagEvent) => outcomeDefs(e).map(o => o.name).join(' + ');
 
 /** The detail as read for stats: set, or the assumed first option, unless
     it has been left as a question (then it's unknown until answered). */
@@ -592,13 +634,13 @@ export function attrOf(e: TagEvent, key: string): string | undefined {
 const SHORT: Partial<Record<string, string>> = {kick: 'Kick', oppTackleAttempt: 'Tackle'};
 export function shortName(e: TagEvent): string {
   const base = SHORT[e.type] ?? def(e.type).name.replace(/^(Team|Opposition|Opp) /, '').replace(/ — .*$/, '');
-  const o = outcomeDef(e);
-  if(e.type === 'tackle') return o ? 'Tackle '+o.name : 'Tackle';
+  const o = outcomeDef(e) && outcomeName(e);
+  if(e.type === 'tackle') return o ? 'Tackle '+o : 'Tackle';
   const title = (t: string) => t.replace(/\b[a-z]/g, c => c.toUpperCase());
   // A set piece's winner is its colour too, so its outcome goes, unless
   // it was Not completed.
   const won = winnerOf(e.type, e.outcome);
-  return title(base+(o && e.type !== 'flag' && won !== 'us' && won !== 'opp' ? ' '+o.name : ''));
+  return title(base+(o && e.type !== 'flag' && won !== 'us' && won !== 'opp' ? ' '+o : ''));
 }
 
 /** Whose event it was, for colouring it: the side that did it (tackled,
@@ -618,13 +660,15 @@ export function eventSide(e: TagEvent): 'us' | 'opp' | undefined {
 export const roleKey = (t: EventType, role: 'side') => def(t).attrs.find(a => a.role === role)?.key;
 
 /** A detail's display name, e.g. ('lineout', 'zone', 'front') → 'Front'. */
-export const optionName = (t: EventType, key: string, v: string) =>
-  def(t).attrs.find(a => a.key === key)?.options.find(o => o[0] === v)?.[1] ?? v;
+export const optionName = (t: EventType, key: string, v: string) => {
+  const a = def(t).attrs.find(a => a.key === key);
+  return valuesOf(v).map(k => a?.options.find(o => o[0] === k)?.[1] ?? k).join(' + ');
+};
 
 /** The details that apply to the event as it stands: its outcome (`when`),
     and anything else they depend on (`if`). */
 export const liveAttrs = (e: TagEvent) => def(e.type).attrs.filter(a =>
-  (!a.when || (!!e.outcome && a.when.includes(e.outcome))) && (!a.if || meets(e, a.if)));
+  (!a.when || valuesOf(e.outcome).some(o => a.when!.includes(o))) && (!a.if || meets(e, a.if)));
 
 /** Does the event fit a Quick button (or a stats bucket)? */
 /** Made by an engine (src/engines) and not accepted: the event itself is
@@ -638,8 +682,9 @@ export const isOpenSuggestion = (e: TagEvent) => isSuggested(e) && !isRejected(e
 
 export function fits(e: TagEvent, type: EventType, outcome?: string, attrs?: Record<string, string>): boolean {
   if(e.type !== type) return false;
-  if(outcome !== undefined && e.outcome !== outcome) return false;
-  if(attrs) for(const k in attrs) if(attrOf(e, k) !== attrs[k]) return false;
+  // A `multi` value fits each of its keys.
+  if(outcome !== undefined && !hasOutcome(e, outcome)) return false;
+  if(attrs) for(const k in attrs) if(!valuesOf(attrOf(e, k)).includes(attrs[k])) return false;
   return true;
 }
 
@@ -666,9 +711,9 @@ export function eventLabel(e: TagEvent): string {
   const o = outcomeDef(e);
   let label = d.name;
   const detail = (a: AttrDef) => {
-    const v = e.attrs?.[a.key];
-    const opt = v ? a.options.find(x => x[0] === v) : undefined;
-    if(opt) label += ' · '+(a.options === US_THEM ? a.name.toLowerCase()+' '+opt[1].toLowerCase() : a.bare ? opt[1].toLowerCase() : opt[1]);
+    const vs = valuesOf(e.attrs?.[a.key]);
+    const name = a.options.filter(x => vs.includes(x[0])).map(x => x[1]).join(' + ');
+    if(name) label += ' · '+(a.options === US_THEM ? a.name.toLowerCase()+' '+name.toLowerCase() : a.bare ? name.toLowerCase() : name);
   };
   // A set piece's throw or feed first, as Review asks it: who came away
   // with it reads against it.
@@ -677,7 +722,7 @@ export function eventLabel(e: TagEvent): string {
   // A set piece's outcome is who came away with it: "won by them".
   const w = d.winner && winnerOf(e.type, e.outcome);
   if(w === 'us' || w === 'opp') label += ' · won by '+(w === 'us' ? 'us' : 'them');
-  else if(o) label += ' · '+o.name;
+  else if(o) label += ' · '+outcomeName(e);
   else if(hasOutcomes(e.type)) label += ' · to review';
   for(const a of attrs) if(a !== putIn) detail(a);
   const m = measureLabel(e);
@@ -686,5 +731,7 @@ export function eventLabel(e: TagEvent): string {
   if(e.players?.length) label += ' · '+e.players.map(p => '#'+p.num).join(', ');
   return label;
 }
+/** The label, with a suggestion's guesses read in: a row reads with what it suggests. */
+export const suggestedLabel = (e: TagEvent) => eventLabel(e.auto ? {...e, outcome: e.outcome ?? e.auto.outcome, attrs: {...e.auto.attrs, ...e.attrs}} : e);
 
 export const kickOutcomeKey = (k: string): k is KickOutcomeKey => KICK_OUTCOMES.some(o => o.key === k);

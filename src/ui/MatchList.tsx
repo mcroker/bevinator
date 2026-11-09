@@ -1,14 +1,17 @@
-/* The list under a discrete pass's box, the same in Confirm, Check and
-   Details: every event and Trace / Veo mark in match order, through the
-   tab's filter (ListFilter, listFilter.ts), which is also what ‹ › step
-   through. A tap on any row opens it in the box; each pass adds its own to
-   the rows it works on (`decorate`: a badge, buttons, its label). */
+/* Every tab's event list, the one component (Confirm, Trace, Check, Tag,
+   Details, Timing, Players, and the web's Review): every event and Trace /
+   Veo mark in match order, through the tab's filter (ListFilter,
+   listFilter.ts), which is also what ‹ › step through. Each pass adds its
+   own to the rows it works on (`decorate`: a badge, buttons, its label).
+   A discrete pass opens a tapped row in its box (`onOpen`); without one,
+   a tap seeks. Trace's and Tag's take their time layout (`timed`). */
 
 import type { ReactNode } from 'react';
 import { state } from '../state';
 import { changed } from '../store';
-import type { Half, TrackMark } from '../types';
-import { eventLabel, isRejected, toneOf } from '../catalogue';
+import type { Half, TimedList, TrackMark } from '../types';
+import { TimeLayoutSelect } from './timeLayout';
+import { isRejected, suggestedLabel, toneOf } from '../catalogue';
 import { restoreSuggestion } from '../engines';
 import { eventSeconds, markLabel } from '../track';
 import { canSeek } from '../clock';
@@ -34,8 +37,8 @@ export const rejectedRow = (x: Source): Partial<LogRow> => isMark(x) || !isRejec
 function baseRow(x: Source): LogRow {
   if(isMark(x)) return {id: 'm'+x.id, t: x.t, when: 'H'+x.half+' '+x.time, label: markLabel(x),
     cls: x.kind === 'ball' && x.value === 'dead' ? 'k-dead' : 'k-'+x.kind};
-  return {id: x.id, t: eventSeconds(x) ?? NaN, when: 'H'+x.half+' '+x.time, label: eventLabel(x),
-    cls: 'rv-ev tone-'+toneOf(x)+(x.auto ? ' unconfirmed' : '')};
+  return {id: x.id, t: eventSeconds(x) ?? NaN, when: 'H'+x.half+' '+x.time,
+    label: suggestedLabel(x), cls: 'rv-ev tone-'+toneOf(x)+(x.auto ? ' unconfirmed' : '')};
 }
 
 /** An open row that isn't the pass's own kind: what it is and its clip. */
@@ -90,31 +93,39 @@ export function listSummary(list: ListId, half: Half = 'all'): string {
   return [hidden ? hidden+' of '+keys.length+' kinds hidden' : '', todoOnly(list) ? 'to do only' : ''].filter(Boolean).join(' · ');
 }
 
-export function MatchList({list, half = 'all', todo, openId, onOpen, decorate, follow = canSeek() && state.listFollow, setFollow = on => { state.listFollow = on; changed(); }, actions, title, empty}: {
+export function MatchList({list, half = 'all', todo, openId = null, onOpen, decorate, follow = canSeek() && state.listFollow, setFollow = on => { state.listFollow = on; changed(); }, actions, above, timed, className = 'lt-track-log rv-log', title, empty}: {
   list: ListId; half?: Half;
   /** Still wanting something on this pass (Only to do, and the row's mark). */
   todo: (x: Source) => boolean;
-  /** The row open in the box, and opening one (a tap). */
-  openId: string | null; onOpen: (x: Source) => void;
+  /** The row open in the box, and opening one (a tap). Without, a tap seeks. */
+  openId?: string | null; onOpen?: (x: Source) => void;
   /** What this pass adds to a row (for the rows it works on). */
   decorate: (x: Source) => Partial<LogRow>;
   /** The list keeps pace with the video (every list's own Follow video, by default). */
   follow?: boolean; setFollow?: (on: boolean) => void;
-  /** Buttons in the list's head (Accept all…). */
+  /** Buttons in the list's head (Accept all, Delete all…). */
   actions?: ReactNode;
-  title: string; empty: string;
+  /** Between the head and the rows (Trace's and Tag's ⇆ slider). */
+  above?: ReactNode;
+  /** Its time layout (the head's Stacked / Time select). */
+  timed?: TimedList;
+  /** Details' look (`rv-log`: events stand out, Trace's frame muted) by default. */
+  className?: string;
+  title: ReactNode; empty: string;
 }){
   const any = sources(half).length > 0;
   const rows = listItems(list, half, todo).map(x => {
-    const r: LogRow = {...baseRow(x), open: x.id === openId, todo: todo(x), onPick: () => onOpen(x), ...decorate(x), ...rejectedRow(x)};
+    const r: LogRow = {...baseRow(x), open: openId != null && x.id === openId, todo: todo(x), onPick: onOpen && (() => onOpen(x)), ...decorate(x), ...rejectedRow(x)};
     return {...r, cls: (r.cls ?? '')+faintCls(list, x)};
   });
   return <>
     <div className="lt-track-head">
       <span>{title}</span>
       {canSeek() && <label><input type="checkbox" checked={follow} onChange={e => setFollow(e.target.checked)}/> Follow video</label>}
+      {timed && <TimeLayoutSelect list={timed}/>}
       {actions}
     </div>
-    <LogList className="lt-track-log rv-log" rows={rows} following={follow} empty={any ? 'Nothing to show with this filter.' : empty}/>
+    {above}
+    <LogList className={className} rows={rows} following={follow} timed={timed} empty={any ? 'Nothing to show with this filter.' : empty}/>
   </>;
 }

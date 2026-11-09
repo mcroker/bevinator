@@ -21,7 +21,7 @@ import { stageTodo } from '../../fields';
 import { removeEvent, resetMatch, setDate } from '../../tagging';
 import { restoreSuggestion, suggestionReason } from '../../engines';
 import { PLAYER_TYPE_CHOICES, playerTag, removePlayer, setPlayerType, setSquadFromText, squadText } from '../../players';
-import { STOPPAGES, isExternal, listMarks, markLabel, removeAllMarks, removeMark } from '../../track';
+import { STOPPAGES, isExternal, markLabel, removeAllMarks, removeMark } from '../../track';
 import { isSharing } from '../../sync/sync';
 import { say } from '../../flash';
 import { keyFor } from '../../keys';
@@ -33,15 +33,14 @@ import {
   askedOn, passName, halfWhistles, halvesMissing, markWhistle, veoShift, itemNav, openItem, stepItem, veoName,
 } from '../passes';
 import { PlaybackOptions } from './PlayBar';
-import { faintCls, listOf, passes } from '../../listFilter';
-import { LogList, type LogRow } from '../../ui/LogList';
+import { listOf } from '../../listFilter';
+import type { LogRow } from '../../ui/LogList';
 import { ChoiceRow, ClipRow, DecideRow, ItemBox, ItemLine, PassCard } from '../../ui/PassCard';
 import { EventFields } from '../../ui/EventFields';
-import { ListFilter, MatchList, PlainItem, rejectedRow, type Source } from '../../ui/MatchList';
+import { ListFilter, MatchList, PlainItem, type Source } from '../../ui/MatchList';
 import { DetailsActions, REVIEW_TIP, TypeSelect, detailsDecorate, eventWhere, useFollow } from '../../ui/Review';
 import { MapsPanel } from '../../ui/Maps';
 import { TagPad } from './AddPad';
-import { TimeLayoutSelect } from '../../ui/timeLayout';
 
 /* ---- the pass stepper ---- */
 
@@ -366,40 +365,38 @@ function Nudge(){
 const traceTodo = (x: Item) => isMark(x) ? veoPending(x) : unconfirmed(x);
 const tagTodo = (x: Item) => isMark(x) ? needsWhy(x) : unconfirmed(x);
 
+// The buttons on a row of Trace's or Tag's: ✓ takes a suggestion, ⇆ moves
+// its time (`moveTime`: every row on Trace; on Tag, only a suggestion's,
+// whose time comes from Trace or Veo), ✕ removes it.
+const eventButtons = (e: TagEvent, moveTime: boolean) => <>
+  {moveTime && <button className="lt-nudge-btn" onClick={() => openNudge(e.id)} title="Adjust the time">⇆</button>}
+  {e.auto && <button className="lt-accept" onClick={() => tagAccept(e.id)} title={'Accept: '+suggestionReason(e)+' ('+keyFor('accept')+')'}>✓</button>}
+  <button onClick={() => removeEvent(e.id)} title="Remove">✕</button>
+</>;
+const nudging = (x: Item) => x.id === state.nudge?.id ? ' nudging' : '';
+
+/* Trace's rows: its own marks (⇆ and ✕; Veo's half markers ✓ / ✕), and
+   the events it lists (Advantage, the set pieces and scores that stop
+   and restart play), all through the tab's filter (View ▾). */
+function traceRow(x: Item): Partial<LogRow> {
+  if(!isMark(x)) return {cls: 'k-'+x.type+(unconfirmed(x) ? ' unconfirmed' : '')+nudging(x), buttons: eventButtons(x, true)};
+  const p = veoPending(x);
+  return {
+    cls: 'k-'+x.kind+nudging(x)+(p ? ' unconfirmed' : ''),
+    badge: p ? 'Veo' : '',
+    buttons: veoChoice(x) ? <>
+        {p && <button className="lt-accept" onClick={() => veoConfirm([x], true)} title={'Accept: suggested by '+VEO_WHY+' ('+keyFor('accept')+')'}>✓</button>}
+        <button onClick={() => veoConfirm([x], false)} title={'Reject: Veo got this wrong, gone for good ('+keyFor('reject')+')'}>✕</button>
+      </> : isExternal(x) ? null : <>
+        <button className="lt-nudge-btn" onClick={() => openNudge(x.id)} title="Adjust the time">⇆</button>
+        <button onClick={() => removeMark(x.id)} title="Remove">✕</button>
+      </>,
+  };
+}
+
 export function TrackCard(){
   useStore();
   useVideo();
-  const [follow, setFollow] = useState(true);
-  // Through the tab's list filter (View ▾): its own marks and Advantage to start with.
-  const events = state.events.filter(e => e.videoTime != null && passes('track', e, traceTodo));
-  const marks = listMarks('all').filter(m => passes('track', m, traceTodo)).sort((a, b) => a.t - b.t);
-  const rows: LogRow[] = marks.map(m => {
-    const p = veoPending(m);
-    return {
-      id: m.id, t: m.t, when: 'H'+m.half+' '+m.time, label: markLabel(m),
-      cls: 'k-'+m.kind+(m.id === state.nudge?.id ? ' nudging' : '')+(p ? ' unconfirmed' : ''),
-      badge: p ? 'Veo' : '',
-      buttons: veoChoice(m) ? <>
-          {p && <button className="lt-accept" onClick={() => veoConfirm([m], true)} title={'Accept: suggested by '+VEO_WHY+' ('+keyFor('accept')+')'}>✓</button>}
-          <button onClick={() => veoConfirm([m], false)} title={'Reject: Veo got this wrong, gone for good ('+keyFor('reject')+')'}>✕</button>
-        </> : isExternal(m) ? null : <>
-          <button className="lt-nudge-btn" onClick={() => openNudge(m.id)} title="Adjust the time">⇆</button>
-          <button onClick={() => removeMark(m.id)} title="Remove">✕</button>
-        </>,
-    };
-  });
-  // Advantage is an event, but marked in Track, so it's listed here too,
-  // as is any type tagged here or shown in the filter.
-  for(const e of events) rows.push({
-    id: e.id, t: e.videoTime!, when: 'H'+e.half+' '+e.time, label: suggestedLabel(e), cls: 'k-'+e.type+faintCls('track', e)+(unconfirmed(e) ? ' unconfirmed' : '')+(e.id === state.nudge?.id ? ' nudging' : ''),
-    buttons: <>
-      {e.auto && <button className="lt-accept" onClick={() => tagAccept(e.id)} title={'Accept: '+suggestionReason(e)+' ('+keyFor('accept')+')'}>✓</button>}
-      <button className="lt-nudge-btn" onClick={() => openNudge(e.id)} title="Adjust the time">⇆</button>
-      <button onClick={() => removeEvent(e.id)} title="Remove">✕</button>
-    </>,
-    ...rejectedRow(e),
-  });
-  rows.sort((a, b) => a.t - b.t);
   const deleteAll = () => {
     const n = state.marks.length;
     if(!n){ say('track', 'Nothing tracked to delete.'); return; }
@@ -410,14 +407,9 @@ export function TrackCard(){
     <h3>Trace — ball position, live / dead, clock <Info tip={TRACK_TIP}/></h3>
     <TagPad view="track"/>
     <p className="lt-vidmap-msg"><Msg k="track"/></p>
-    <div className="lt-track-head">
-      <span>Tracked so far</span>
-      <label><input type="checkbox" checked={follow} onChange={e => setFollow(e.target.checked)}/> Follow video</label>
-      <TimeLayoutSelect list="track"/>
-      <button className="lt-delall" onClick={deleteAll} title="Delete everything tracked on this match (Veo's own markers stay). Undo puts it back.">Delete all</button>
-    </div>
-    <Nudge/>
-    <LogList rows={rows} empty="Nothing tracked yet." following={follow} timed="track"/>
+    <MatchList list="track" todo={traceTodo} decorate={traceRow} timed="track" className="lt-track-log" title="Tracked so far" empty="Nothing tracked yet."
+      actions={<button className="lt-delall" onClick={deleteAll} title="Delete everything tracked on this match (Veo's own markers stay). Undo puts it back.">Delete all</button>}
+      above={<Nudge/>}/>
   </div>;
 }
 
@@ -435,51 +427,26 @@ export function PTagCard(){
   </div>;
 }
 
-/* Tag's list: what's been tagged against the video, like Track's, with
-   Track's frame (half start / end, restarts, dead balls) between. */
+/* Tag's list: what's been tagged, with Track's frame (half start / end,
+   restarts, dead balls) between, through the tab's filter (View ▾). */
+function tagRow(x: Item): Partial<LogRow> {
+  if(isMark(x)) return {badge: needsWhy(x) ? 'why?' : ''};
+  const u = unconfirmed(x), on = u ? askedOn(x) : undefined;
+  return {
+    cls: (u ? 'unconfirmed' : 'confirmed')+(x.type === 'flag' && !x.outcome ? ' k-flag' : '')+nudging(x),
+    // Which pass will ask it, so a row still dashed here isn't one missed there.
+    badge: (x.auto ? 'suggested' : u ? 'to confirm' : '')+(on ? ' · '+passName(on) : ''),
+    badgeTip: on ? passName(on)+' asks this'+(x.auto ? ' ('+suggestionReason(x)+')' : '') : undefined,
+    buttons: eventButtons(x, isSuggested(x)),
+  };
+}
+
 export function TagLogCard(){
   useStore();
-  const [follow, setFollow] = useState(true);
-  const evs = state.events.filter(e => e.videoTime != null);
-  const listed = evs.filter(e => passes('tag', e, tagTodo));
-  const kickOffs = evs.filter(e => e.type === 'kickOff').map(e => e.videoTime!);
-  // Through the tab's list filter (View ▾): Trace's frame to start with,
-  // but not a bare ball live, nor a kick-off's restart when K tagged it
-  // (Veo's lineouts and scrums are their events, hidden to start with).
-  const marks = listMarks('all').filter(m => passes('tag', m, tagTodo) && !(m.kind === 'ball' && m.value === 'live' && !m.how)
-    && !(m.how === 'kickOff' && kickOffs.some(t => Math.abs(t - m.t) <= 2)));
-  const rows: LogRow[] = [
-    ...marks.map(m => ({id: m.id, t: m.t, when: 'H'+m.half+' '+m.time, label: markLabel(m),
-      cls: (m.kind === 'ball' ? (m.value === 'dead' ? 'k-dead' : 'k-restart') : 'k-'+m.kind)+faintCls('tag', m),
-      badge: needsWhy(m) ? 'why?' : ''})),
-    ...listed.map((e: TagEvent) => {
-      const u = unconfirmed(e), on = u ? askedOn(e) : undefined;
-      return {
-        // A suggestion reads with what it suggests.
-        id: e.id, t: e.videoTime!, when: 'H'+e.half+' '+e.time, label: suggestedLabel(e),
-        cls: (u ? 'unconfirmed' : 'confirmed')+faintCls('tag', e)+(e.type === 'flag' && !e.outcome ? ' k-flag' : '')+(e.id === state.nudge?.id ? ' nudging' : ''),
-        // Which pass will ask it, so a row still dashed here isn't one missed there.
-        badge: (e.auto ? 'suggested' : u ? 'to confirm' : '')+(on ? ' · '+passName(on) : ''),
-        badgeTip: on ? passName(on)+' asks this'+(e.auto ? ' ('+suggestionReason(e)+')' : '') : undefined,
-        buttons: <>
-          {/* A suggestion's time comes from Track or Veo, which can be a little out. */}
-          {isSuggested(e) && <button className="lt-nudge-btn" onClick={() => openNudge(e.id)} title="Adjust the time">⇆</button>}
-          {e.auto && <button className="lt-accept" onClick={() => tagAccept(e.id)} title={'Accept: '+suggestionReason(e)+' ('+keyFor('accept')+')'}>✓</button>}
-          <button onClick={() => removeEvent(e.id)} title="Remove">✕</button>
-        </>,
-        ...rejectedRow(e),
-      };
-    }),
-  ].sort((a, b) => a.t - b.t);
   return <div className="card lt-taglog">
-    <div className="lt-track-head">
-      <span>Tagged so far <Info tip="Tap a row to play from it. Dashed rows still want something, however they were tagged: a suggestion Live Tag worked out (✓ takes it), or a question such as whose penalty it was. Each says which pass will ask it. ⇆ moves a suggestion's time; once moved, it stays put when Track changes."/></span>
-      <label><input type="checkbox" checked={follow} onChange={e => setFollow(e.target.checked)}/> Follow video</label>
-      <TimeLayoutSelect list="tag"/>
-    </div>
-    <Nudge/>
-    <p className="lt-vidmap-msg"><Msg k="nudge"/></p>
-    <LogList rows={rows} empty="Nothing tagged against the video yet." following={follow} timed="tag"/>
+    <MatchList list="tag" todo={tagTodo} decorate={tagRow} timed="tag" className="lt-track-log" empty="Nothing tagged against the video yet."
+      title={<>Tagged so far <Info tip="Tap a row to play from it. Dashed rows still want something, however they were tagged: a suggestion Live Tag worked out (✓ takes it), or a question such as whose penalty it was. Each says which pass will ask it. ⇆ moves a suggestion's time; once moved, it stays put when Track changes."/></>}
+      above={<><Nudge/><p className="lt-vidmap-msg"><Msg k="nudge"/></p></>}/>
   </div>;
 }
 
