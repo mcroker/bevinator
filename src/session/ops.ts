@@ -12,6 +12,7 @@ import {
 } from '../sanitize';
 import { applySharedClock, type SharedClock } from '../clock';
 import { validId } from '../ids';
+import { observationKeys } from '../observations';
 
 /** Fields of the match itself (the match document, on a shared match).
     genInDeck stays on this device. */
@@ -144,7 +145,7 @@ export function applyMatchFields(f: MatchFields){
   if('observationsTouched' in f) state.observationsTouched = !!f.observationsTouched;
   if(f.observations && typeof f.observations === 'object'){
     const o = f.observations;
-    state.observations = {defence: cleanLines(o.defence), attack: cleanLines(o.attack), setpiece: cleanLines(o.setpiece), kicking: cleanLines(o.kicking)};
+    state.observations = Object.fromEntries(observationKeys().map(k => [k, cleanLines(o[k])]));
   }
   if(f.clock && typeof f.clock === 'object') applySharedClock(f.clock);
   if('workflow' in f){ const w = cleanWorkflow(f.workflow); if(w) state.workflow = w; }
