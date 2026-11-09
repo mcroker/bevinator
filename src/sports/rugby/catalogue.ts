@@ -214,7 +214,9 @@ export const DEFS = {
       {key:'kind', name:'Kind', options:[['conversion','Conversion'],['penalty','Penalty']]},
       {key:'side', role:'side', name:'Kicked by', options:US_THEM, assumed:true, bare:true},
     ],
-    locate:{steps:['pos', 'result']}, players:'always'},
+    locate:{steps:['pos', 'result']}, players:'always',
+    // Ours (the rules make one per our try and penalty shot): Made scores our conversion or penalty goal.
+    goal:{by:'kind', else:'conversion', makes:{conversion:{type:'conversion', outcome:'made', attrs:{side:'us'}}, penalty:{type:'ourPen'}}}},
   // By either side; scores 5. Older files' ourTry / oppTry read as one
   // (LEGACY).
   try: {name:'Try', section:'scoring', tone:'neutral', outcomes:[],

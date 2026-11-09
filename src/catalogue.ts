@@ -183,6 +183,12 @@ export interface Def {
   restarts?: string;
   /** A kick while the ball is dead, its own point of play (Trace and Tag grey it as context; Live skips it): a conversion. */
   deadKick?: boolean;
+  /** A kick at goal whose outcome scores (rugby's goal kick, measure.ts
+      syncGoalPoints): Made adds the event its `by` detail names in `makes`
+      (`else` when unset), linked to it, unless one like it is tagged
+      within 90 s; Missed takes the linked one back. One like it: its type,
+      and the details `makes` gives it. */
+  goal?: {by: string; else: string; makes: Record<string, {type: string; outcome?: string; attrs?: Record<string, string>}>};
   /** It is the ball going dead, or comes of it, with nothing above to say
       so: a penalty, a free kick, a penalty goal, a drop goal. Trace and
       Check have these, so Tag keeps them small (`isOpenPlay`); nothing else

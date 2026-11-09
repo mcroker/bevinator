@@ -6,7 +6,7 @@
 import { Fragment } from 'react';
 import { state } from '../state';
 import type { EventType, TagEvent } from '../types';
-import { locateOf, locateSteps } from '../catalogue';
+import { def, locateOf, locateSteps } from '../catalogue';
 import { fieldRows, type FieldOption, type FieldSpec, type WhereOpts } from '../fields';
 import { isClickStep, pendingStep, replace } from '../measure';
 import { keyFor } from '../keys';
@@ -35,7 +35,8 @@ function WhereRow({type, e, label, locate, placing, later, noCamera, need}: Wher
   const steps = (e ? locateSteps(e) : locateOf(type)?.steps ?? []).filter(isClickStep);
   if(!steps.length || (e && e.videoTime == null)) return null;
   const now = e ? pendingStep(e) : 'pos';
-  const kicked = steps.includes('end') || ['goalKick', 'conversion'].includes(type);
+  // A kick's place is where it was kicked from.
+  const kicked = steps.includes('end') || !!def(type).goal || !!def(type).deadKick;
   const name = (s: 'pos' | 'end') => s === 'end' ? 'where it landed' : kicked ? 'where from' : 'where it was';
   const placed = !!(e?.pos || e?.end);
   const asking = placing || (!locate && isClickStep(now));
