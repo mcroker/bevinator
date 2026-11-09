@@ -62,13 +62,14 @@ export function rowKey(x: Item): string {
   if(!isMark(x)) return x.type;
   if(x.id.startsWith('veo-')) return 'veo:half';
   // A ball live with no restart named (L with no position yet, a kick-off)
-  // is its own key: Trace lists it, Tag leaves it out.
-  return x.kind === 'zone' ? 'position' : x.kind === 'ball' ? (x.value === 'dead' ? 'dead' : x.how ? 'restart' : 'live') : x.kind;
+  // is its own key: Trace lists it, Tag leaves it out. A dead-ball Kick
+  // isn't 'kick', the kick from hand's type: each has its own chip.
+  return x.kind === 'zone' ? 'position' : x.kind === 'ball' ? (x.value === 'dead' ? 'dead' : x.how ? 'restart' : 'live') : x.kind === 'kick' ? 'kick:dead' : x.kind;
 }
 
 const MARKS = [
   ['veo:half', 'Veo: half start / end'],
-  ['period', 'Half start / end'], ['dead', 'Ball dead'], ['restart', 'Restart'], ['live', 'Ball live'], ['kick', 'Kick (ball dead)'], ['position', 'Position'], ['clock', 'Clock'],
+  ['period', 'Half start / end'], ['dead', 'Ball dead'], ['restart', 'Restart'], ['live', 'Ball live'], ['kick:dead', 'Kick (ball dead)'], ['position', 'Position'], ['clock', 'Clock'],
 ] as const;
 /** A row key that isn't an event type: a kind of Trace mark, or Veo's half marker. */
 export type MarkKey = typeof MARKS[number][0];

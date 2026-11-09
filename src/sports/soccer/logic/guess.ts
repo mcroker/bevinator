@@ -12,7 +12,7 @@ export function deadReasons(dead: TrackMark): Why<Stoppage>[] {
   const out: Why<Stoppage>[] = [];
   // A foul or offside, or a goal, tagged round the whistle.
   for(const e of matchEvents()){
-    const t = eventSeconds(e), k = KEYS.find(r => DEAD_REASONS[r as keyof typeof DEAD_REASONS].event === e.type || (e.type === 'goal' && r === 'goal'));
+    const t = eventSeconds(e), k = KEYS.find(r => { const d = DEAD_REASONS[r as keyof typeof DEAD_REASONS]; return d.event === e.type || d.named === e.type; });
     if(k && !isRejected(e) && e.half === dead.half && t !== null && Math.abs(t - dead.t) <= NEAR) out.push({value: k, why: 'a '+e.type+' tagged at the whistle'});
   }
   const r = restartOf(dead);

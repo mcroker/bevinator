@@ -27,7 +27,7 @@ export const DEAD_REASONS: Record<SoccerStoppage, DeadReason> = {
   foul: {name: 'Foul', event: 'foul', offence: true, side: 'notRestarting', key: 'foul', restart: 'free kick', restarts: [['freeKick', 'any'], ['penalty', 'any']]},
   offside: {name: 'Offside', event: 'offside', offence: true, side: 'notRestarting', to: 'other', key: 'offside', restart: 'free kick', restarts: [['freeKick', 'other']]},
   // The side that conceded kicks off.
-  goal: {name: 'Goal', chip: 'Score', to: 'other', key: 'goal', restart: 'kick-off', restarts: [['kickOff', 'other']]},
+  goal: {name: 'Goal', chip: 'Score', named: 'goal', to: 'other', key: 'goal', restart: 'kick-off', restarts: [['kickOff', 'other']]},
   // A dropped ball, or the ball given back.
   injury: {name: 'Injury', restart: 'dropped ball', restarts: [['play', 'any']]},
   other: {name: 'Other', restarts: [['play', 'any'], ['freeKick', 'any'], ['throwIn', 'any']]},

@@ -44,11 +44,9 @@ describe('why the ball went dead', () => {
     expect(deadReasons(deads()[0])[0]).toEqual({value: 'freeKick', why: 'tagged for the whistle'});
   });
 
-  // deadReasons puts an event that stops play (a try) first by its reason's
-  // `event`, but rugby's Try reason names none (it would tag a try at the
-  // whistle when answered), so a try never comes first: the in-goal
-  // reasons for the restart kick in the 22 do.
-  test.fails('Veo\'s try, suggested, before the restart\'s reasons', async () => {
+  // A try names the Try reason (its `named`), ahead of the in-goal
+  // reasons for the restart kick in the 22, without answering it tagging one.
+  test('Veo\'s try, suggested, before the restart\'s reasons', async () => {
     const v = await simVeo([...HALVES, {label: 'Try', seconds: 300}]);
     v.view('track').at(65).click('opp22', 'us').at(302).key('d').at(400).key('r');
     expect(deadReasons(deads()[0])[0]).toEqual({value: 'try', why: 'Veo\'s try (suggested)'});

@@ -252,6 +252,10 @@ export interface DeadReason {
   chip?: string;
   /** The event it is, tagged at the whistle when given. */
   event?: EventType;
+  /** An event of this type round the whistle names it (a try), but
+      answering it tags none: a score is tagged as itself, with its scorer
+      (Check's guess, deadReasons). */
+  named?: EventType;
   /** Its event is an offence (a penalty, a handling error): one tagged up
       to WHISTLE_BEFORE before a dead ball is that whistle's (track.ts
       whistleEvent). A turnover's isn't. */

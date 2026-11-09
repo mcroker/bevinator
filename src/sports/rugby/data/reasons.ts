@@ -39,7 +39,7 @@ export const DEAD_REASONS: Record<RugbyStoppage, DeadReason> = {
   freeKick: {name: 'Free kick', chip: 'FK', event: 'freeKick', offence: true, side: 'notRestarting', key: 'freeKick', restart: 'tap', playOn: 'tap', options: PK_OPTIONS.slice(1), optionRestart: OPTION_RESTART,
     restarts: [['play', 'any'], ['deadKick', 'any'], ['lineout', 'any'], ['scrum', 'any']]},
   // The side that conceded kicks off.
-  try: {name: 'Try', chip: 'Score', to: 'other', key: 'try', restart: 'kick-off', restarts: [['restartKick', 'other']]},
+  try: {name: 'Try', chip: 'Score', named: 'try', to: 'other', key: 'try', restart: 'kick-off', restarts: [['restartKick', 'other']]},
   injury: {name: 'Injury', to: 'had', restart: 'scrum', restarts: [['scrum', 'had']]},
   // The side in possession feeds after a ruck; the side not in possession at its start after a maul.
   unplayableRuck: {name: 'Unplayable ruck', to: 'had', restart: 'scrum', restarts: [['scrum', 'had']]},

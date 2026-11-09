@@ -232,15 +232,15 @@ describe('the list filter', () => {
     expect(shown('confirm', 'rejected')).toBe(false);
   });
 
-  // Trace's dead-ball Kick mark's key is its kind, 'kick', which is also
-  // the kick from hand's type: the two share one chip, and as an event
-  // type 'kick' isn't faint, so Tag's list doesn't grey the dead-ball
-  // kicks out as its listKeys (faint marks: ['kick']) say.
-  test.fails('Tag greys out Trace\'s dead-ball kicks, not kicks from hand', async () => {
+  // A dead-ball Kick mark has its own key ('kick:dead'), not the kick
+  // from hand's type, so the two have their own chips.
+  test('Tag greys out Trace\'s dead-ball kicks, not kicks from hand', async () => {
     const v = await simVeo([{label: 'Half start', seconds: 60}, {label: 'Half start', seconds: 2700}]);
     v.view('track').at(65).click('oppHalf', 'us').at(70).key('k').at(80).key('d').at(90).key('k');
     const fromHand = state.events.find(x => x.type === 'kick')!, dead = state.marks.find(m => m.kind === 'kick')!;
     expect(faintCls('tag', fromHand)).toBe('');
     expect(faintCls('tag', dead)).toBe(' faint');
+    expect(rowKey(dead)).toBe('kick:dead');
+    expect(rowKey(fromHand)).toBe('kick');
   });
 });

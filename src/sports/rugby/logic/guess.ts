@@ -69,7 +69,7 @@ export function deadReasons(dead: TrackMark): Why<Stoppage>[] {
   const end = r?.t ?? Infinity;
   // An event that stops play (a try), tagged or suggested from Veo: its reason.
   for(const e of matchEvents()){
-    const t = eventSeconds(e), k = def(e.type).stops && STOPPAGE_KEYS.find(r => REASONS[r].event === e.type);
+    const t = eventSeconds(e), k = def(e.type).stops && STOPPAGE_KEYS.find(r => REASONS[r].event === e.type || REASONS[r].named === e.type);
     if(k && !isRejected(e) && e.half === dead.half && t !== null && t >= dead.t - NEAR && t <= end && !out.some(x => x.value === k))
       out.push({value: k, why: (e.by === 'veo' ? 'Veo\'s ' : 'a ')+def(e.type).name.toLowerCase()+(isSuggested(e) ? ' (suggested)' : '')});
   }

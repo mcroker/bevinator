@@ -1713,7 +1713,7 @@ const DEFS: Record<View, PassSpec> = {
   tag: {kind: 'continuous', n: '4', name: 'Tag', title: 'Pass 4 · live time only: tap what happens',
     // Every event, with Trace's frame (halves, dead balls, restarts) between;
     // a conversion (`deadKick`) and a dead-ball kick greyed out, as Live doesn't play them.
-    listKeys: {marks: ['period', 'dead', 'restart', 'kick', 'veo:half'], types: 'all', faint: {flags: ['deadKick'], marks: ['kick']}},
+    listKeys: {marks: ['period', 'dead', 'restart', 'kick:dead', 'veo:half'], types: 'all', faint: {flags: ['deadKick'], marks: ['kick:dead']}},
     play: {filter: 'live', queue: () => state.events.filter(e => e.videoTime != null && !isRejected(e)).map(e => ({start: Math.max(0, offenceTime(e)! - 3), end: e.videoTime! + 3 + playOnFor(e.type)}))},
     jump: ['Previous / next spell of live play', liveJump],
     // A suggestion's ⇆ (Tagged so far). Nothing is asked over the video:

@@ -41,6 +41,10 @@
   ],
   "auto-try-1-603": [
     {
+      "value": "try",
+      "why": "Veo's try"
+    },
+    {
       "value": "madeDead",
       "why": "a restart kick in the 22: likely taken in and made dead in goal"
     },
@@ -50,10 +54,6 @@
     },
     {
       "value": "penalty",
-      "why": "a restart kick"
-    },
-    {
-      "value": "try",
       "why": "a restart kick"
     },
     {
@@ -143,6 +143,10 @@
   ],
   "auto-try-2-3303": [
     {
+      "value": "try",
+      "why": "Veo's try"
+    },
+    {
       "value": "madeDead",
       "why": "a restart kick in the 22: likely taken in and made dead in goal"
     },
@@ -152,10 +156,6 @@
     },
     {
       "value": "penalty",
-      "why": "a restart kick"
-    },
-    {
-      "value": "try",
       "why": "a restart kick"
     },
     {
