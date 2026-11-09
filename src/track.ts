@@ -15,7 +15,7 @@ import { canSeek, currentSeconds, currentTime, currentVideoSeconds, timeLabelAt,
 import { newId } from './ids';
 import { deleteMark, patchEvent, putMark } from './sync/sync';
 import { removeEvent, saveEdit, tagPlay } from './tagging';
-import { DEAD_REASONS, STOPPAGE_KEYS, awardTypes, def, isSuggested, optionName, roleKey, winnerOf, type Restart, isRejected } from './catalogue';
+import { CENTRE_RESTART, DEAD_REASONS, RESTART_HOWS, STOPPAGE_KEYS, awardTypes, restartName, def, isSuggested, optionName, roleKey, winnerOf, type Restart, isRejected } from './catalogue';
 import { copyMark, noteUndo, undoGroup } from './undo';
 import { sport, type ZoneDef } from './sports';
 
@@ -23,9 +23,6 @@ import { sport, type ZoneDef } from './sports';
    DEAD_REASONS. A penalty, free kick or handling error is also an event:
    the whistle can come well after the offence when advantage is played. */
 export const STOPPAGES = DEAD_REASONS;
-/* A penalty or free kick kicked goes to touch: the ball stays dead until
-   the lineout throw. A shot is followed by a kick-off or drop-out. */
-const OPTION_RESTART: Record<string, string> = {shot: 'restart', tap: 'tap', kick: 'lineout', scrum: 'scrum'};
 
 /** The sport's zones along the pitch (sports/rugby/zones.ts), from the end we attack. */
 export const ZONES: ZoneDef[] = sport().zones;
@@ -149,7 +146,11 @@ export function colourCause(t: number, half: HalfNum): string | null {
 }
 
 /** A set piece's restart (its event's point of play): whose ball not yet known. */
-export const isSetPieceRestart = (m: TrackMark) => m.kind === 'ball' && m.value === 'live' && fromEvent(m) && (m.how === 'throw' || m.how === 'feed');
+export const isSetPieceRestart = (m: TrackMark) => m.kind === 'ball' && m.value === 'live' && fromEvent(m) && putsIn(m.how);
+/** A dead ball made from an event that stops play (a try's: eventPoints). */
+const stopsPlay = (m: TrackMark) => { const e = fromEvent(m) && state.events.find(x => x.id === m.event); return !!e && !!def(e.type).stops; };
+/** A restart that is a set piece's put-in (a throw, a feed). */
+const putsIn = (how: string | undefined) => !!how && !!RESTART_HOWS[how]?.putIn;
 
 /** The set piece a restart is: the event it was made from. */
 export const setPieceEventFor = (m: TrackMark): TagEvent | undefined =>
@@ -340,7 +341,7 @@ export function markDeadKick(): TrackMark | null {
     ball goes live; whose it is waits for the next click. Only while the
     ball is dead. */
 export function markRestartKick(): TrackMark | null {
-  return nowContext().ball === 'dead' ? markRestart('kickOff') : null;
+  return nowContext().ball === 'dead' && CENTRE_RESTART ? markRestart(CENTRE_RESTART) : null;
 }
 
 /* ---- marking ---- */
@@ -519,9 +520,10 @@ export function restartOf(dead: TrackMark): {kind: Restart; by?: 'us' | 'opp'; t
   if(isSetPieceRestart(live)){
     const e = setPieceEventFor(live), k = e && def(e.type).putIn;
     const by = k ? e.attrs?.[k] : undefined;
-    return {kind: live.how === 'feed' ? 'scrum' : 'lineout', t: live.t, ...(by === 'us' || by === 'opp' ? {by} : {})};
+    return {kind: RESTART_HOWS[live.how!].kind ?? 'play', t: live.t, ...(by === 'us' || by === 'opp' ? {by} : {})};
   }
-  if(live.how === 'kickOff') return {kind: 'restartKick', t: live.t};
+  const kind = live.how ? RESTART_HOWS[live.how]?.kind : undefined;
+  if(kind) return {kind, t: live.t};
   return {kind: 'play', t: live.t, ...(live.kind === 'zone' && live.poss ? {by: live.poss} : {})};
 }
 
@@ -678,12 +680,6 @@ function markTapped(m: TrackMark){
   if(e && !e.attrs?.option){ e.attrs = {...e.attrs, option: 'tap'}; saveEdit(e); }
 }
 
-/* Restart buttons on the video: how play restarted, by whom, and whether
-   that puts the ball somewhere (the lineout, the scrum, halfway). */
-export const RESTARTS: Record<string, string> = {
-  throw: 'lineout', quickThrow: 'quick throw', feed: 'scrum', kickOff: 'kick-off',
-  missedTouch: 'kick missed touch', playOn: 'shot missed, play on',
-};
 const other = (t: 'us' | 'opp'): 'us' | 'opp' => t === 'us' ? 'opp' : 'us';
 
 /** Whose restart is due, when Track can tell: who throws, feeds or kicks
@@ -733,7 +729,7 @@ function markRestartNow(how: string, team?: 'us' | 'opp'): TrackMark | null {
   const half = videoHalf() ?? (state.currentHalf === 'all' ? 1 : state.currentHalf);
   const st = currentStoppage();
   const why = st && stoppageOf(st);
-  if(st && isOwnMark(st) && team && takenAs(why) && (how === 'throw' || how === 'feed')){
+  if(st && isOwnMark(st) && team && takenAs(why) && putsIn(how)){
     st.to = team;
     putMark(st);
     const e = whistleEvent(st);
@@ -742,9 +738,10 @@ function markRestartNow(how: string, team?: 'us' | 'opp'): TrackMark | null {
   ensureHalfStarted();
   if(!team) return addMark({kind: 'ball', value: 'live', how});
   const last = marksIn(half).filter(m => m.kind === 'zone' && m.t <= currentSeconds()).pop();
-  const x = how === 'kickOff' ? 350 : last?.x ?? 350;
+  const centre = !!RESTART_HOWS[how]?.centre;
+  const x = centre ? 350 : last?.x ?? 350;
   // Halfway, into the receivers' half.
-  const y = how === 'kickOff' ? (team === 'us' ? 599 : 601) : last?.y ?? 600;
+  const y = centre ? (team === 'us' ? 599 : 601) : last?.y ?? 600;
   return addMark({kind: 'zone', value: zoneAt(y), poss: team, x, y, how});
 }
 
@@ -752,11 +749,13 @@ function markRestartNow(how: string, team?: 'us' | 'opp'): TrackMark | null {
     a scrum after a knock-on, a tap after a tapped penalty. */
 function restartAfter(dead: TrackMark | undefined): string {
   if(!dead) return '';
-  if(dead.kind === 'period') return dead.value === 'start' ? 'kick-off' : '';
+  // A half's start, and a score (an event that `stops` play), restart from halfway.
+  const centre = CENTRE_RESTART ? restartName(CENTRE_RESTART) : '';
+  if(dead.kind === 'period') return dead.value === 'start' ? centre : '';
   const why = stoppageOf(dead);
-  if(!why) return dead.label === 'Try' ? 'kick-off' : '';
+  if(!why) return stopsPlay(dead) ? centre : '';
   const option = dead.option ?? whistleEvent(dead)?.attrs?.option;
-  if(option) return OPTION_RESTART[option] ?? '';
+  if(option) return STOPPAGES[why].optionRestart?.[option] ?? '';
   return STOPPAGES[why].restart ?? '';
 }
 
@@ -865,7 +864,7 @@ export function markLabel(m: TrackMark): string {
     const before = contextAt(m.t - 0.001, m.half);
     if(before.ball !== 'dead' && before.clock !== 'off') return '→ '+where;
     const dead = marksIn(m.half).filter(x => x.t < m.t && ((x.kind === 'ball' && x.value === 'dead') || x.kind === 'period')).pop();
-    const how = m.how ? RESTARTS[m.how] ?? m.how : restartAfter(dead);
+    const how = m.how ? restartName(m.how) : restartAfter(dead);
     return 'Ball live · '+(how ? how+' · ' : '')+where;
   }
   const why = m.kind === 'ball' && m.value === 'dead' ? stoppageOf(m) : undefined;
@@ -882,7 +881,7 @@ export function markLabel(m: TrackMark): string {
     return 'Ball dead · '+st.name.toLowerCase()+who+opt;
   }
   if(m.kind === 'ball' && m.how){
-    return 'Ball live · '+(RESTARTS[m.how] ?? m.how)+(isExternal(m) ? ' (from Veo)' : '');
+    return 'Ball live · '+restartName(m.how)+(isExternal(m) ? ' (from Veo)' : '');
   }
   // Track only says the ball is dead: why is for the tagging passes.
   if(m.kind === 'ball' && m.value === 'dead') return 'Ball dead';

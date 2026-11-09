@@ -3,7 +3,7 @@
    for every sport and reads what differs from here, through sport()
    (sports/index.ts). One module per sport (sports/rugby/, …). */
 
-import type { DeadReason, Def, Section } from '../catalogue';
+import type { DeadReason, Def, RestartHow, Section } from '../catalogue';
 import type { Capture, Preset, ZoneKey } from '../types';
 import type { MarkerTool } from '../maps/tools';
 
@@ -62,6 +62,8 @@ export interface Sport<T extends string = string, S extends string = string> {
   /** Why the ball goes dead, and how play restarts after each by the laws,
       most likely first (Check, infer.ts deadReasons). */
   deadReasons: Record<S, DeadReason>;
+  /** How play restarts, by a ball-live mark's `how` (catalogue.ts RestartHow). */
+  restarts: Record<string, RestartHow>;
   /** Trace's zones along the pitch, from the end we attack. */
   zones: ZoneDef[];
   /** What each preset workflow captures (workflow.ts): its tabs, the types

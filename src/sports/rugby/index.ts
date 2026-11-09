@@ -2,7 +2,7 @@
 
 import type { Sport } from '../types';
 import { DEFS, LEGACY, MEASURED, SECTION_NAMES, type RugbyType } from './catalogue';
-import { DEAD_REASONS, type RugbyStoppage } from './deadReasons';
+import { DEAD_REASONS, RESTART_HOWS, type RugbyStoppage } from './deadReasons';
 import { ZONES } from './zones';
 import { WORKFLOWS } from './workflows';
 import { PITCH } from './pitch';
@@ -16,6 +16,7 @@ export const rugby = {
   sections: SECTION_NAMES,
   measured: MEASURED,
   deadReasons: DEAD_REASONS,
+  restarts: RESTART_HOWS,
   zones: ZONES,
   workflows: WORKFLOWS,
   pitch: PITCH,

@@ -175,8 +175,9 @@ export interface Def {
   /** It stops play: the ball is dead from it until the next restart (a try). */
   stops?: boolean;
   /** It restarts play, the ball going live: a lineout's throw, a scrum's
-      feed. Whose ball from then is its winner, once confirmed. */
-  restarts?: 'throw' | 'feed';
+      feed (a key of the sport's RESTART_HOWS, with `putIn`). Whose ball
+      from then is its winner, once confirmed. */
+  restarts?: string;
   /** A kick while the ball is dead, its own point of play (Trace and Tag grey it as context; Live skips it): a conversion. */
   deadKick?: boolean;
   /** It is the ball going dead, or comes of it, with nothing above to say
@@ -248,6 +249,8 @@ export interface DeadReason {
   restarts: [Restart, Rel | 'any'][];
   /** How a penalty or free kick can be taken. */
   options?: [string, string][];
+  /** The restart each option leads to, for labels (kick to touch: "lineout"). */
+  optionRestart?: Record<string, string>;
   /** The restart, for labels ("Ball live · scrum"). */
   restart?: string;
   /** Its key: Tag's letter for the same thing (P a penalty, l a lineout for touch). */
@@ -260,6 +263,28 @@ export interface DeadReason {
 export type Stoppage = RugbyStoppage;
 export const DEAD_REASONS: Record<Stoppage, DeadReason> = sport().deadReasons;
 export const STOPPAGE_KEYS = Object.keys(DEAD_REASONS) as Stoppage[];
+
+/* ---- How play restarted ----
+   A ball-live mark's `how` (stored on marks: keep the keys): made by Veo's
+   set pieces (a type's `restarts`), Trace's Restart (`kickOff`), and older
+   builds' restart buttons, which still read. */
+export interface RestartHow {
+  /** Its word in labels ("Ball live · lineout"). */
+  name: string;
+  /** The restart it is, for why the ball went dead (track.ts restartOf). */
+  kind?: Restart;
+  /** A set piece's put-in, made from its event: whose it was is the
+      event's put-in detail, and its winner's the ball (track.ts). */
+  putIn?: true;
+  /** From halfway (a kick-off): where the ball goes live, the restart after
+      a half's start or a score. */
+  centre?: true;
+}
+export const RESTART_HOWS: Record<string, RestartHow> = sport().restarts;
+/** A restart's word for labels: its name, else the key as it is. */
+export const restartName = (how: string) => RESTART_HOWS[how]?.name ?? how;
+/** The restart from halfway (the kick-off), if the sport has one. */
+export const CENTRE_RESTART = Object.keys(RESTART_HOWS).find(k => RESTART_HOWS[k].centre);
 
 export const isEventType = (t: unknown): t is EventType => typeof t === 'string' && Object.hasOwn(CATALOGUE, t);
 export const def = (t: EventType): Def => CATALOGUE[t];
