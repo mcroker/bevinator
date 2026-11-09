@@ -160,6 +160,7 @@
 .lt-view .lt-prog.all{ opacity: .35; }
 .lt-view.active .lt-prog{ background: var(--ink); opacity: .55; }
 .lt-view.active .lt-prog.all{ opacity: .2; }
+.lt-view .lt-prog.done, .lt-view.active .lt-prog.done{ background: var(--positive); opacity: 1; }
 .veo-mode:not(.stats-view) #allbtn,
 .veo-mode .tab[data-arg="stats"],
 .veo-mode .tab[data-arg="review"],

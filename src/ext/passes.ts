@@ -1430,6 +1430,16 @@ export function nextToDo(view: View){
   const t = now(), todo = firstOnes(d, d.items().filter(d.todo));
   openItem(view, todo.find(x => (d.at(x) ?? -1) > t) ?? todo[0]);
 }
+/** Nothing more to do on a pass, for the stepper's progress line: a
+    discrete pass with nothing left to do in its list (the same list ›› and
+    the Queue go by); a continuous one played through its game time
+    (`share`, from `passProgress`: stored every 5 s, so nearly all of it). */
+export function passDone(view: View, share: number): boolean {
+  const d = discreteOf(view);
+  if(d) return !d.items().some(d.todo);
+  return PASS_DEFS[view].kind === 'continuous' && share >= 0.98;
+}
+
 /** Those to do first (`first`), while there are any; else all. */
 function firstOnes(d: DiscreteFull, todo: Item[]){
   const f = d.first ? todo.filter(d.first) : [];

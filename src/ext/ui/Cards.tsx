@@ -31,6 +31,7 @@ import {
   unconfirmed, VEO_WHY, confirmAcceptAll, confirmPending, veoChoice, veoConfirm, veoPending,
   isMark,
   askedOn, passName, halfWhistles, halvesMissing, markWhistle, veoShift, itemNav, openItem, veoName, toggleListSide,
+  passDone,
 } from '../passes';
 import { PlaybackOptions } from './PlayBar';
 import { listOf } from '../../listFilter';
@@ -57,12 +58,14 @@ export function PassBar(){
   return <div className="lt-views">
     {passesShown().map(v => { const d = PASS_DEFS[v], p = passProgress(v, vid?.duration ?? 0);
       const ahead = p?.all && p.all.t > (p.mine?.t ?? -1);
+      // Done (nothing left to do): the line goes green, and full, as the rest needs no playing.
+      const done = !!p?.mine && passDone(v, p.mine.share);
       const tip = !p ? '' : '\nYou: '+(p.mine ? where(p.mine) : 'not started')
         +(ahead ? '\nFurthest: '+where(p.all!)+' ('+p.who+')' : '');
       return <button key={v} data-arg={v} data-usage={'view-'+v} className={'lt-view'+(state.view === v ? ' active' : '')} title={d.title+tip} onClick={() => setView(v)}>
         <b>{d.n}</b><span>{d.name}</span>
-        {ahead && <i className="lt-prog all" style={{width: pct(p.all!)+'%'}}/>}
-        {p?.mine && <i className="lt-prog" style={{width: pct(p.mine)+'%'}}/>}</button>; })}
+        {ahead && !done && <i className="lt-prog all" style={{width: pct(p.all!)+'%'}}/>}
+        {p?.mine && <i className={'lt-prog'+(done ? ' done' : '')} style={{width: (done ? 100 : pct(p.mine))+'%'}}/>}</button>; })}
   </div>;
 }
 
