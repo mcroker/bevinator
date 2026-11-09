@@ -11,7 +11,7 @@ import { say } from '../flash';
 import type { EventType, HalfNum, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
 import { fmtClock, pauseVideo, playVideo, seekVideo, timeLabelAt, videoHalf, videoPlaying, videoSeconds } from '../clock';
 import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateOf, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected, isOpenPlay, suggestedLabel } from '../catalogue';
-import { sportLogic } from '../sports/logic';
+import { sportLogic } from '../sports';
 import { cameraCentredAfter, rejectSuggestion, suggestionReason } from '../engines';
 import { removeEvent, setHalf, tagPlay } from '../tagging';
 import { capture, namesPlayersOn, playerTypes, setWorkflow } from '../workflow';

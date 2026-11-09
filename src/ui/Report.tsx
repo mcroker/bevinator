@@ -6,7 +6,7 @@
 import { useRef } from 'react';
 import { state } from '../state';
 import { useEnv, useStore } from './hooks';
-import { sportLogic } from '../sports/logic';
+import { sportLogic } from '../sports';
 import { Info, Msg, SharedInput, Toggle } from './common';
 import { changed } from '../store';
 import { eventLabel, needsReview } from '../catalogue';

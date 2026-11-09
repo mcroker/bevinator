@@ -8,7 +8,7 @@
 import { state } from '../state';
 import type { MarkerShape, PitchMap } from '../types';
 import { isSuggested, locateSteps } from '../catalogue';
-import { sportLogic } from '../sports/logic';
+import { sportLogic } from '../sports';
 
 /** A generated map's symbol: its key name and look. */
 export interface GenTool { key: string; name: string; shape?: MarkerShape; colour: string }

@@ -219,7 +219,7 @@ export const LEGACY = sport().legacy;
 /* Pass 4 measurements. Map units are 10 to the metre both ways (try lines
    1000 apart, touchlines 700). Our attack is up, so going forward is y
    getting smaller. */
-export const MEASURED: EventType[] = sport().measured;
+export const MEASURED = sport().measured as EventType[];
 export { US_THEM };
 
 /* ---- Why the ball went dead ----

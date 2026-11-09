@@ -14,7 +14,7 @@ import type { MatchStats } from '../types';
 import type { Needs } from './needs';
 import { meetsNeeds } from './needs';
 import { commonMetrics } from './common';
-import { sportLogic } from '../sports/logic';
+import { sportLogic } from '../sports';
 
 /** A share in a bar: its %, its colour, its name. */
 export interface BarPart { pct: number; tone: BarTone; label: string }

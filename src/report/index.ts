@@ -1,7 +1,7 @@
 /* The sport's reports (sportLogic().reports), as the workflow allows,
    and what of each goes to an output. */
 
-import { sportLogic } from '../sports/logic';
+import { sportLogic } from '../sports';
 import { meetsNeeds } from './needs';
 import { shown, type Metric } from './metric';
 import type { Block, Output, ReportDef, SectionDef } from './types';

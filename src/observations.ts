@@ -12,7 +12,7 @@ import { computeStats } from './stats';
 import { changed } from './store';
 import { flash } from './flash';
 import { pushObservations, pushSummary } from './sync/sync';
-import { sportLogic } from './sports/logic';
+import { sportLogic } from './sports';
 
 /** Drafted from the numbers by the sport's rules (sports/rugby/observations.ts). */
 export function generateObservations(): Observations {

@@ -8,7 +8,7 @@ import { state } from '../state';
 import { PITCH_H, PITCH_W } from '../maps/tools';
 import { BRAND, BODY, HEAD } from './theme';
 import { addNativeKey } from './key';
-import { sportLogic } from '../sports/logic';
+import { sportLogic } from '../sports';
 
 /* The slides' layout. What's on them is a report's blocks (report/deck.ts):
    its sections of metrics in three columns, the observations, the maps. */

@@ -2,6 +2,7 @@
    autosave for this build, and this window's place in the session. The
    views (ui/) are mounted separately, by each build's entry. */
 
+import { activateSport } from './sports';
 import { resetState, state } from './state';
 import { changed } from './store';
 import type { TimeSource } from './types';
@@ -56,6 +57,7 @@ function shareCommands(opts: StartOptions){
 /** Start from a blank match: then the host's (a window joining the
     session), or whatever the storage adapter hands back. */
 export async function startApp(opts: StartOptions): Promise<boolean> {
+  await activateSport();
   if(isHost() && isSharing()) stopSharing();
   resetState();
   setTimeSource(opts.timeSource ?? null);

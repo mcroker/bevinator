@@ -7,7 +7,7 @@ import { oppName, state, teamName } from '../state';
 import { computeStats } from '../stats';
 import { fmtDate } from '../clock';
 import { eventLabel } from '../catalogue';
-import { sportLogic } from '../sports/logic';
+import { sportLogic } from '../sports';
 import { namedPlayers, playerEvents, playerNum, playerStats, playerTag } from '../players';
 import { blocksFor, columnsShown, type ShownSection } from './index';
 import { NONE, plural } from './format';

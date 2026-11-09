@@ -8,7 +8,7 @@ import { changed } from '../store';
 import { computeStats } from '../stats';
 import { eventLabel } from '../catalogue';
 import { canSeek, seekVideo } from '../clock';
-import { sportLogic } from '../sports/logic';
+import { sportLogic } from '../sports';
 import { namedPlayers, playerEvents, playerNum, playerStats, playerTag } from '../players';
 import { blocksFor, columnsShown, type ShownSection } from '../report';
 import { PERIODS, period } from '../report/periods';

@@ -7,7 +7,7 @@ import { expect } from 'vitest';
 import { state } from '../src/state';
 import { computeStats } from '../src/stats';
 import { playerStats } from '../src/players';
-import { sportLogic } from '../src/sports/logic';
+import { sportLogic } from '../src/sports';
 import { suggestionWhy } from '../src/engines';
 import { contextAt, marksIn } from '../src/track';
 import { buildExportText } from '../src/textExport';

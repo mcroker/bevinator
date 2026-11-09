@@ -9,7 +9,7 @@ import { changed, perVersion } from './store';
 import { state } from './state';
 import type { Half, TagEvent } from './types';
 import { isSuggested, isRejected, ourEvent } from './catalogue';
-import { sportLogic } from './sports/logic';
+import { sportLogic } from './sports';
 import { playClip } from './clip';
 import { offenceTime } from './track';
 import { patchEvent, pushSquad } from './sync/sync';

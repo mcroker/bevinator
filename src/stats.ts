@@ -12,7 +12,7 @@ import { perVersion } from './store';
 import { attrOf, fits, isSuggested } from './catalogue';
 import { ballTracked, marksIn, stepContext, trackedEntries, ZONES, type Context } from './track';
 import type { EventType, Half, HalfNum, MatchStats, TagEvent, ZoneKey } from './types';
-import { sportLogic } from './sports/logic';
+import { sportLogic } from './sports';
 
 const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : null;
 

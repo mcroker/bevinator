@@ -1,6 +1,8 @@
-/* Rugby union, as a sport config (sports/types.ts). */
+/* Rugby union, as a sport plugin (sports/types.ts SportPlugin): its data
+   here, its code in logic.ts, loaded on activation. */
 
-import type { Sport } from '../types';
+import type { SportLogic, SportPlugin } from '../types';
+import type { RugbyStats } from './stats';
 import { DEFS, LEGACY, MEASURED, SECTION_NAMES, type RugbyType } from './catalogue';
 import { DEAD_REASONS, RESTART_HOWS, type RugbyStoppage } from './deadReasons';
 import { ZONES } from './zones';
@@ -33,4 +35,6 @@ export const rugby = {
   workflows: WORKFLOWS,
   pitch: PITCH,
   maps: MAPS,
-} satisfies Sport<RugbyType, RugbyStoppage>;
+  // Typed, not inferred: inferring it would read state.ts's type, which reads SportKey, which reads this.
+  logic: (): Promise<SportLogic<RugbyStats>> => import('./logic').then(m => m.rugbyLogic),
+} satisfies SportPlugin<RugbyType, RugbyStoppage, RugbyStats>;

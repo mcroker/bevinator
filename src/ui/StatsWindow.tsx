@@ -13,7 +13,7 @@ import type { MatchStats } from '../types';
 import { useStore } from './hooks';
 import { Info } from './common';
 import { Bar } from './ReportView';
-import { sportLogic } from '../sports/logic';
+import { sportLogic } from '../sports';
 
 function Cell({row, s}: {row: Metric; s: MatchStats}){
   return <td className={row.small ? 'small' : undefined} title={row.sub?.(s) || undefined}>

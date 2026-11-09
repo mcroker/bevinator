@@ -18,7 +18,7 @@ import { deleteEvent, patchEvent, putEvent } from '../sync/sync';
 import { blanks } from '../infer';
 import type { Engine, EngineId, Made, Rule } from './types';
 import { VEO } from './veo';
-import { sportLogic } from '../sports/logic';
+import { sportLogic } from '../sports';
 
 export type { EngineId } from './types';
 export { setCameraLook, cameraCentredAfter } from './veo';

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { state } from '../../src/state';
 import { computeStats } from '../../src/stats';
-import { sportLogic } from '../../src/sports/logic';
+import { sportLogic } from '../../src/sports';
 import { allMetrics, metric } from '../../src/report/metric';
 import { availableReports, blocksFor, columnsShown, reportById } from '../../src/report';
 import { reportText } from '../../src/report/text';

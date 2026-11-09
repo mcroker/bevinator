@@ -6,7 +6,7 @@
 import { fmtClock } from '../clock';
 import { ZONES } from '../track';
 import { word } from '../words';
-import { sportLogic } from '../sports/logic';
+import { sportLogic } from '../sports';
 import { pc, NONE } from './format';
 import type { Metric } from './metric';
 

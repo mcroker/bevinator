@@ -129,7 +129,7 @@ export interface Sport<T extends string = string, S extends string = string> {
     of ours naming the player that count for it. */
 export interface PlayerColumn { key: string; name: string; head: string; counts: (e: TagEvent) => boolean }
 
-/* The sport's code (sports/logic.ts sportLogic()): its numbers, its
+/* The sport's code (sportLogic(), sports/index.ts): its numbers, its
    reports, its suggestion engines and why the ball went dead. `S` is the
    sport's numbers (rugby's RugbyStats); shared code sees them as
    MatchStats, what every sport has. */
@@ -158,4 +158,14 @@ export interface SportLogic<S extends MatchStats = MatchStats> {
   deadReasons: (dead: TrackMark) => Why<Stoppage>[];
   /** The maps drawn from the events (maps/generated.ts). */
   generatedMaps: (evs: TagEvent[]) => PitchMap[];
+}
+
+/* A sport plugin: everything about one sport, from one module
+   (sports/<sport>/index.ts), listed once in SPORTS (sports/index.ts).
+   Its data is read as the app's modules load, so it's chosen first
+   (useSport); its code reads the app, so it's loaded after them
+   (activateSport, from startApp). `N` is its numbers. */
+export interface SportPlugin<T extends string = string, S extends string = string, N extends MatchStats = MatchStats> extends Sport<T, S> {
+  /** Its code: numbers, reports, engines and the rest (SportLogic). */
+  logic: () => Promise<SportLogic<N>>;
 }
