@@ -66,7 +66,7 @@ function WindowsMenu(){
   const set = (on: boolean) => { state.windowsMenu = on; changed(); };
   return <span className="lt-viewmenu">
     <button className={'lt-hide'+(open ? ' on' : '')} onClick={() => set(!open)} aria-expanded={open}
-      title="Open the timeline, the event list, the maps, the stats, the keys or the match bar in a window of its own">Windows ▾</button>
+      title="Open the timeline, the event list, the maps, the stats, the keys or the playback controls in a window of its own">Windows ▾</button>
     {open && <>
       <div className="lt-pop-shade" onClick={() => set(false)}/>
       <div className="lt-pop lt-winmenu">{WIN_KINDS.filter(k => WINDOWS[k].menu).map(k => {

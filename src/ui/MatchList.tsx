@@ -4,12 +4,13 @@
    listFilter.ts), which is also what ‹ › step through. Each pass adds its
    own to the rows it works on (`decorate`: a badge, buttons, its label).
    A discrete pass opens a tapped row in its box (`onOpen`); without one,
-   a tap seeks. Trace's and Tag's take their time layout (`timed`). */
+   a tap seeks. Every list has its time layout (Stacked / Time, in its head),
+   one per list (`state.listTime`). */
 
 import { createContext, useContext, type ReactNode } from 'react';
 import { state } from '../state';
 import { changed } from '../store';
-import type { Half, TimedList, TrackMark } from '../types';
+import type { Half, TrackMark } from '../types';
 import { TimeLayoutSelect } from './timeLayout';
 import { isRejected, suggestedLabel, toneOf } from '../catalogue';
 import { restoreSuggestion } from '../engines';
@@ -99,7 +100,7 @@ export function listSummary(list: ListId, half: Half = 'all'): string {
   return [hidden ? hidden+' of '+keys.length+' kinds hidden' : '', todoOnly(list) ? 'to do only' : ''].filter(Boolean).join(' · ');
 }
 
-export function MatchList({list, half = 'all', todo, openId = null, onOpen, decorate, follow = canSeek() && state.listFollow, setFollow = on => { state.listFollow = on; changed(); }, actions, above, timed, className = 'lt-track-log rv-log', title, empty}: {
+export function MatchList({list, half = 'all', todo, openId = null, onOpen, decorate, follow = canSeek() && state.listFollow, setFollow = on => { state.listFollow = on; changed(); }, actions, above, className = 'lt-track-log rv-log', title, empty}: {
   list: ListId; half?: Half;
   /** Still wanting something on this pass (Only to do, and the row's mark). */
   todo: (x: Source) => boolean;
@@ -113,8 +114,6 @@ export function MatchList({list, half = 'all', todo, openId = null, onOpen, deco
   actions?: ReactNode;
   /** Between the head and the rows (Trace's and Tag's ⇆ slider). */
   above?: ReactNode;
-  /** Its time layout (the head's Stacked / Time select). */
-  timed?: TimedList;
   /** Details' look (`rv-log`: events stand out, Trace's frame muted) by default. */
   className?: string;
   title: ReactNode; empty: string;
@@ -129,11 +128,11 @@ export function MatchList({list, half = 'all', todo, openId = null, onOpen, deco
     <div className="lt-track-head">
       <span>{title}</span>
       {canSeek() && <label><input type="checkbox" checked={follow} onChange={e => setFollow(e.target.checked)}/> Follow video</label>}
-      {timed && <TimeLayoutSelect list={timed}/>}
+      <TimeLayoutSelect list={list}/>
       {actions}
       {tools}
     </div>
     {above}
-    <LogList className={className} rows={rows} following={follow} timed={timed} empty={any ? 'Nothing to show with this filter.' : empty}/>
+    <LogList className={className} rows={rows} following={follow} timed={list} empty={any ? 'Nothing to show with this filter.' : empty}/>
   </>;
 }

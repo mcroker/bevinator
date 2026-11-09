@@ -1285,6 +1285,8 @@ export interface DiscreteFull extends Discrete {
   at: (x: Item) => number | undefined;
 }
 
+const latest = (ts: number[]) => ts.length ? Math.max(...ts) : null;
+
 export interface PassDef {
   kind: 'discrete' | 'continuous' | 'special';
   n: string;
@@ -1338,6 +1340,11 @@ export interface PassDef {
       else `from` seconds after it, at `rate`×; Restart while scanning goes `back`
       seconds at the speed from before. */
   scanRestart?: {rate: number; from: number; back: number};
+  /** ⏭'s stop on a continuous pass: the latest video second of what this
+      pass adds, by kind (nothing records which tab added a thing), in place
+      of how far it's been played. Read live, so others' tags count and a
+      delete or undo moves it back. */
+  lastAdded?: () => number | null;
   /** On the video: Locate's prompt, and clicks (taken
       only while `clicksWhen`, else the click is Veo's own). A discrete
       pass shows nothing over the video: everything is in its box. */
@@ -1430,6 +1437,16 @@ export function nextToDo(view: View){
   const t = now(), todo = firstOnes(d, d.items().filter(d.todo));
   openItem(view, todo.find(x => (d.at(x) ?? -1) > t) ?? todo[0]);
 }
+/** Nothing more to do on a pass, for the stepper's progress line: a
+    discrete pass with nothing left to do in its list (the same list ›› and
+    the Queue go by); a continuous one played through its game time
+    (`share`, from `passProgress`: stored every 5 s, so nearly all of it). */
+export function passDone(view: View, share: number): boolean {
+  const d = discreteOf(view);
+  if(d) return !d.items().some(d.todo);
+  return PASS_DEFS[view].kind === 'continuous' && share >= 0.98;
+}
+
 /** Those to do first (`first`), while there are any; else all. */
 function firstOnes(d: DiscreteFull, todo: Item[]){
   const f = d.first ? todo.filter(d.first) : [];
@@ -1462,6 +1479,12 @@ const SHARED_KEYS: Binding[] = [
   bind('reject', {label: 'Later: leave where it was', group: 'Where', when: placing, run: skipPlace}),
   bind('accept', {label: 'Accept, then on to the next still to do', group: 'The open event', when: () => !!sharedOpen(), run: () => decideEvent(state.view, sharedOpen()!, true)}),
   bind('reject', {label: 'Reject: the suggestion goes, for good', group: 'The open event', when: () => !!sharedOpen()?.auto, run: () => decideEvent(state.view, sharedOpen()!, false)}),
+  // While there's work left, getting to it is always one key: ⇧Enter is
+  // ›› itself, and Enter is ›› whenever the open item has nothing for it
+  // to settle (it's done, it's a plain row, nothing is open). So the box's
+  // Accept and the pad's top-right key never sit greyed with work to do.
+  bind('nextTodo', {label: 'Next to do: the next item still needing action', group: 'The list', when: () => itemNav(state.view).left > 0, run: () => nextToDo(state.view)}),
+  bind('accept', {label: 'Next to do: nothing to accept here, so on to the next still needing action', group: 'The list', when: () => itemNav(state.view).left > 0, run: () => nextToDo(state.view)}),
 ];
 
 /** A discrete pass's items in full: its list through its filter, and
@@ -1617,6 +1640,8 @@ const DEFS: Record<View, PassSpec> = {
     pad: tracePad,
     whistles: true,
     scanRestart: {rate: 5, from: 10, back: 6},
+    // Trace's own marks (Veo's are in state.external; event points aren't stored).
+    lastAdded: () => latest(state.marks.map(m => m.t)),
     // A click on the ball is counted as the pad's zone key for the same thing.
     video: {clicks: (p, side) => { use('mouse', 'zone-'+zoneAt(p.y)); return markZone(p, side ?? undefined); }}},
 
@@ -1652,7 +1677,9 @@ const DEFS: Record<View, PassSpec> = {
     // A suggestion's ⇆ (Tagged so far). Nothing is asked over the video:
     // every letter is a tag.
     keys: NUDGE_BINDINGS,
-    pad: tagPad},
+    pad: tagPad,
+    // Events tagged by hand against the video, not an engine's.
+    lastAdded: () => latest(state.events.filter(e => !e.by && !isSuggested(e) && e.videoTime != null).map(e => e.videoTime!))},
 
   // `review` in code: Review and Locate, on review.ts's own stepping and
   // clip and keys (shared with the web's Review). Where it was is clicked

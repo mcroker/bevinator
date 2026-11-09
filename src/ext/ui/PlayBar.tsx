@@ -32,13 +32,15 @@ const ToStart = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 
 const ToEnd = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.5 2.5h2v11h-2zM2 2.5v11L10.5 8z"/></svg>;
 
 /* The bookends' stops. Back: the video's start and each half's (from just
-   before its kick-off, `gameSpans`). On: each half's start and how far this
+   before its kick-off, `gameSpans`). On: each half's start and, on Trace
+   and Tag, the last thing added there (`lastAdded`), elsewhere how far this
    person has played this pass (`passProgress`). A press goes to the nearest
    more than a second away, so presses step through them. */
 function bookend(view: View, dir: 1 | -1){
   const dur = getVideo()?.duration ?? 0, t = videoNow();
   const starts = (gameSpans(dur) ?? []).map(s => s.start);
-  const high = passProgress(view, dur)?.mine?.t;
+  const last = PASS_DEFS[view].lastAdded;
+  const high = last ? last() : passProgress(view, dur)?.mine?.t;
   const to = dir < 0 ? [0, ...starts].filter(x => x < t - 1).sort((a, b) => b - a)[0]
     : [...starts, ...(high != null ? [high] : [])].filter(x => x > t + 1).sort((a, b) => a - b)[0];
   if(to !== undefined) command('seek', to);
@@ -103,7 +105,7 @@ export function NowBar({own}: {own?: boolean}){
   useStore();
   useVideo();
   // In a window of its own (Windows ▾), the panel shows a line in its place.
-  if(!own && windowOpen('control')) return <p className="lt-vc-out">Match bar and video control: in their own window</p>;
+  if(!own && windowOpen('control')) return <p className="lt-vc-out">Playback controls: in their own window</p>;
   const known = halvesKnown(getVideo()?.halfStarts ?? []);
   return <div className="card lt-nowbar">
     <div className="lt-nb-line">
@@ -133,12 +135,13 @@ export function PlayBar(){
       {jump && <button data-usage="prevItem" className="lt-jump" onClick={() => jumpItem(state.view, -1)} title={jumpTip} aria-label="Previous">‹</button>}
       {jump && <button data-usage="nextItem" className="lt-jump" onClick={() => jumpItem(state.view, 1)} title={jumpTip} aria-label="Next">›</button>}
       {todo !== null && <button data-usage="nextTodo" className="lt-jump lt-todo" disabled={!todo} onClick={() => nextToDo(state.view)}
-        title={todo ? 'Next to do ('+todo+' left), round from the start if need be' : 'Nothing else to do'} aria-label="Next to do">››</button>}
+        title={todo ? 'Next to do ('+todo+' left), round from the start if need be ('+keyFor('nextTodo')+'; Enter too when the open item has nothing to accept)' : 'Nothing else to do'} aria-label="Next to do">››</button>}
       <button data-usage="back5" disabled={atStart} onClick={() => command('skip', -5)} title={'Back 5 s ('+keyFor('back5')+')'}>−5</button>
       <button data-usage="playPause" className="lt-pp" onClick={() => command('togglePlay')} aria-label={playing ? 'Pause' : 'Play'}
         title={(playing ? 'Pause' : 'Play')+' ('+keyFor('playPause')+')'}>{playing ? <Pause/> : <Play/>}</button>
       <button data-usage="on5" disabled={atEnd} onClick={() => command('skip', 5)} title={'On 5 s ('+keyFor('on5')+')'}>+5</button>
-      <button data-usage="toEnd" className="lt-end" onClick={() => bookend(state.view, 1)} title="On to a half's start, or as far as you've played this pass" aria-label="On to a start or how far you've got"><ToEnd/></button>
+      <button data-usage="toEnd" className="lt-end" onClick={() => bookend(state.view, 1)} title={PASS_DEFS[state.view].lastAdded ? 'On to a half\'s start, or the last thing tagged on this pass' : 'On to a half\'s start, or as far as you\'ve played this pass'}
+        aria-label={PASS_DEFS[state.view].lastAdded ? 'On to a start or the last thing tagged' : 'On to a start or how far you\'ve got'}><ToEnd/></button>
       <button data-usage="mute" className={'lt-mute'+(v?.muted ? ' active' : '')} onClick={() => command('toggleMute')} aria-label={v?.muted ? 'Unmute' : 'Mute'}
         title={v?.muted ? 'Unmute' : 'Mute'}>{v?.muted ? <Muted/> : <Sound/>}</button>
       <button data-usage="rate" className={'lt-rate'+(rate !== 1 ? ' active' : '')} onClick={() => command('rate', RATES[(RATES.indexOf(rate) + 1) % RATES.length])}
@@ -150,12 +153,12 @@ export function PlayBar(){
   </div>;
 }
 
-/** The match bar in a window of its own (Windows ▾). */
+/** The match bar in a window of its own (Windows ▾ › Playback controls). */
 export function ControlWindow(){
   useStore();
   useVideo();
   return <div className="lt-body lt-vc-window">
-    <div className="lt-keys-head"><span>Match · {passName(state.view)}</span></div>
+    <div className="lt-keys-head"><span>Playback · {passName(state.view)}</span></div>
     <NowBar own/>
   </div>;
 }

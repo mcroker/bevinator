@@ -28,7 +28,6 @@ import { clearOldFirestoreKeys, findVideo, loadCameraData, matchDate, matchSlug,
 import { halfStarts, ownStart, rehalveEvents, veoAt, veoTime, veoTrackMarks, veoWindowMarkers } from './veoMarks';
 import { movePlace } from '../measure';
 import { createVideoPlace, type VideoPlace } from './video-place';
-import { createTimelineRows } from './timeline-rows';
 import { createPlayFollower } from './play';
 import { mountPanel } from './ui/Panel';
 import { kindOfPort, type WinKind } from '../windowDefs';
@@ -485,7 +484,6 @@ async function mount(slug: string){
     const cam = videoPlace?.status();
     openingPass(!!(state.team && state.opp && state.date && (!cam || (cam.calibrated && cam.attack))));
   }, 500);
-  const timelineRows = createTimelineRows(s => veoTime.seek(s));
 
   /* Pass keys, wherever the focus is on this page: caught before Veo's
      own shortcuts see them. */
@@ -511,7 +509,6 @@ async function mount(slug: string){
     unsub();
     videoPlace?.destroy();
     setCameraLook(null);
-    timelineRows.destroy();
     clearInterval(veoTimer);
     clearInterval(videoTimer);
     clearTimeout(settleTimer);

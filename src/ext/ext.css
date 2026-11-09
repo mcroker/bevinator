@@ -160,6 +160,7 @@
 .lt-view .lt-prog.all{ opacity: .35; }
 .lt-view.active .lt-prog{ background: var(--ink); opacity: .55; }
 .lt-view.active .lt-prog.all{ opacity: .2; }
+.lt-view .lt-prog.done, .lt-view.active .lt-prog.done{ background: var(--positive); opacity: 1; }
 .veo-mode:not(.stats-view) #allbtn,
 .veo-mode .tab[data-arg="stats"],
 .veo-mode .tab[data-arg="review"],
@@ -236,6 +237,13 @@
 .lt-add-grid{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .lt-add-rucks .lt-add-grid{ grid-template-columns: repeat(3, 1fr); }
 .lt-add-grid .tagbtn{ padding: 9px 4px; font-size: 12.5px; }
+/* With the list beside the panel, Trace's and Tag's card has the room the
+   list left: their big buttons, and their keys, a size up. */
+.lt-side .lt-pass-continuous .lt-tagpad .lt-add-grid{ gap: 7px; }
+.lt-side .lt-pass-continuous .lt-tagpad .lt-add-grid .tagbtn{ padding: 15px 6px; font-size: 15px; }
+.lt-side .lt-pass-continuous .lt-tagpad .lt-add-grid .tagbtn .kb{ font-size: 11.5px; top: 3px; right: 5px; }
+.lt-side .lt-pass-continuous .lt-tagpad .lt-add-minor{ grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 5px; }
+.lt-side .lt-pass-continuous .lt-tagpad .lt-add-minor .tagbtn{ padding: 7px 14px 7px 4px; font-size: 12.5px; }
 /* The button's key, small in its corner. */
 .lt-add .tagbtn{ position: relative; }
 .lt-add .tagbtn .kb{ position: absolute; top: 2px; right: 4px; font-family: 'Barlow Condensed'; font-size: 9.5px; font-weight: 600; color: var(--muted); opacity: .8; }

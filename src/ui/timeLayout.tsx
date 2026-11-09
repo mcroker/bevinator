@@ -17,7 +17,7 @@ import { changed } from '../store';
 import { canSeek, seekVideo, videoPlaying } from '../clock';
 import { videoNow } from '../session/video';
 import { Info } from './common';
-import type { TimedList } from '../types';
+import type { ListId } from '../state';
 
 /** Longest gap drawn to scale, in seconds; a longer one (half-time, a
     long stoppage) is cut short and drawn dashed. */
@@ -287,9 +287,9 @@ export function useTimeLayout(ref: RefObject<HTMLElement | null>, scale: number,
   }, [ref, scale]);
 }
 
-export function TimeLayoutSelect({list}: {list: TimedList}){
+export function TimeLayoutSelect({list}: {list: ListId}){
   return <span className="time-layout">
-    <select value={state.listTime[list]} onChange={e => { state.listTime[list] = Number(e.target.value) || 0; changed(); }}>
+    <select value={state.listTime[list] ?? 0} onChange={e => { state.listTime[list] = Number(e.target.value) || 0; changed(); }}>
       {TIME_SCALES.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
     </select>
     <Info tip={`Time spaces the rows by when they happen. Where they're too close together, the list stretches to fit. Gaps over ${MAX_GAP} s are cut short and drawn dashed. The line is the video's time; with Follow video on, it stays a third of the way down and the rows scroll past it. Drag the list to scrub the video.`}/>

@@ -15,8 +15,8 @@ import { seekVideo } from '../clock';
 import { videoNow } from '../session/video';
 import { useVideo } from './hooks';
 import { useTimeLayout } from './timeLayout';
-import { state } from '../state';
-import type { TimedList, TrackMark } from '../types';
+import { state, type ListId } from '../state';
+import type { TrackMark } from '../types';
 
 export interface LogRow {
   id: string;
@@ -39,12 +39,12 @@ export type RowKind = 'event' | TrackMark['kind'];
 /** `following` left out: the list doesn't follow the video (no ▶).
     `timed`: which list's time layout it takes (`state.listTime`).
     `hide`: kinds of row left out. */
-export function LogList({rows: all, empty, following, timed, hide, className = 'lt-track-log'}: {rows: LogRow[]; empty: string; following?: boolean; timed?: TimedList; hide?: readonly RowKind[]; className?: string}){
+export function LogList({rows: all, empty, following, timed, hide, className = 'lt-track-log'}: {rows: LogRow[]; empty: string; following?: boolean; timed?: ListId; hide?: readonly RowKind[]; className?: string}){
   const rows = hide?.length ? all.filter(r => !r.kind || !hide.includes(r.kind)) : all;
   useVideo();
   const list = useRef<HTMLDivElement>(null);
   const holdUntil = useRef(0);
-  const scale = timed ? state.listTime[timed] : 0;
+  const scale = timed ? state.listTime[timed] ?? 0 : 0;
   useTimeLayout(list, scale, () => !!following && Date.now() >= holdUntil.current);
   let nowId: string | null = null;
   if(following !== undefined){
