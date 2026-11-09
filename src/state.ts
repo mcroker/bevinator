@@ -3,6 +3,7 @@ import type { WinKind } from './windowDefs';
 import type { CameraSetup, EventType, Half, MatchCard, Observations, PitchMap, Player, TagEvent, TagMode, TrackMark, Workflow, ZoneKey } from './types';
 import { MAP_COLOURS } from './maps/tools';
 import { EVENT_TYPES, def } from './catalogue';
+import type { SportKey } from './sports';
 
 /** The extension's passes (views), in order. */
 /* The extension's passes (ext/passes.ts PASSES), by their keys in code:
@@ -39,6 +40,8 @@ function initialState(){ return {
   team: '',
   opp: '',
   date: '',     // the match's date, YYYY-MM-DD ('' unknown; the extension takes it from Veo) (shared)
+  // Which sport (sports/index.ts): set when the match is made, never changed after (shared; missing reads as rugby).
+  sport: 'rugby' as SportKey,
   workflow: 'full' as Workflow, // 'reduced' (Simplified) skips Track (1), Locate (4), Rucks (5) and Players (6)
   clockSeconds: 0,
   clockRunning: false,

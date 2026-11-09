@@ -30,7 +30,7 @@ import { currentAccount } from './account';
 import { state, type ShareStatus, type View } from '../state';
 import { changed } from '../store';
 import { isSuggested } from '../catalogue';
-import { cleanCamera, cleanCard, cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad, cleanSummary, cleanTeamProgress, cleanVeoTimes, cleanDate } from '../sanitize';
+import { cleanCamera, cleanCard, cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad, cleanSummary, cleanTeamProgress, cleanVeoTimes, cleanDate, cleanSport } from '../sanitize';
 import { snapshot } from '../persistence';
 import { refreshObservationsIfUntouched } from '../observations';
 import { applySharedClock, sharedClock, type SharedClock } from '../clock';
@@ -201,6 +201,7 @@ function applyMatch(d: DocumentData){
   if(typeof d.opp === 'string' && !isEditing('opp')) state.opp = d.opp.slice(0, 80);
   if(!isEditing('summary')) state.summary = cleanSummary(d.summary);
   state.date = cleanDate(d.date);
+  state.sport = cleanSport(d.sport);
 
   /* Untouched observations are drafted from the numbers on each device,
      so only edited text is shared. */
@@ -313,6 +314,8 @@ function seedOps(): Op[] {
     ...(st.card ? {card: st.card} : {}),
     ...(st.summary ? {summary: st.summary} : {}),
     ...(st.date ? {date: st.date} : {}),
+    // Only another sport is written: missing reads as rugby (cleanSport).
+    ...(st.sport && st.sport !== 'rugby' ? {sport: st.sport} : {}),
     ...(st.veoTimes && Object.keys(st.veoTimes).length ? {veoTimes: st.veoTimes} : {}),
     createdBy: currentAccount().email ?? '', updatedAt: Date.now(),
     ...(seedVeoSlug ? {veoSlug: seedVeoSlug} : {}),
@@ -546,6 +549,7 @@ export async function uploadSaved(id: string, raw: Record<string, unknown>, veoS
       ...(Object.keys(cleanVeoTimes(raw.veoTimes)).length ? {veoTimes: cleanVeoTimes(raw.veoTimes)} : {}),
       ...(cleanSummary(raw.summary) ? {summary: cleanSummary(raw.summary)} : {}),
       ...(cleanDate(raw.date) ? {date: cleanDate(raw.date)} : {}),
+      ...(cleanSport(raw.sport) !== 'rugby' ? {sport: cleanSport(raw.sport)} : {}),
     }));
     putAll(new Set());
     result = 'created';

@@ -6,7 +6,7 @@ import type { CameraSetup, CardTeam, MapItem, MarkerShape, MatchCard, PitchMap, 
 import type { View } from './state';
 import { LEGACY, STOPPAGE_KEYS, attrOpts, cleanValue, def, isEventType, kickOutcomeKey, type Stoppage } from './catalogue';
 import { validId } from './ids';
-import { sport } from './sports';
+import { SPORT_KEYS, sport, type SportKey } from './sports';
 
 type Raw = Record<string, unknown>;
 
@@ -291,6 +291,9 @@ export function cleanTypes(v: unknown): string[] | null {
   return Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && /^[A-Za-z0-9]{1,40}$/.test(t)) : null;
 }
 
+/** The match's sport: one this build knows, else rugby (every match before
+    there was a choice). */
+export const cleanSport = (v: unknown): SportKey => SPORT_KEYS.find(k => k === v) ?? 'rugby';
 /** A match date: YYYY-MM-DD, else unknown. */
 export const cleanDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
 export const cleanName = (v: unknown) => typeof v === 'string' ? v.slice(0, 80) : '';

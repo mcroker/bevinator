@@ -2,7 +2,7 @@ import { oppName, state, teamName } from './state';
 import { changed, subscribe } from './store';
 import { FILE_FORMAT, FILE_FORMATS_ACCEPTED, FILE_VERSION, STORAGE_KEY } from './constants';
 import type { PitchMap, Snapshot, TagEvent, TrackMark } from './types';
-import { cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanProgress, cleanSquad, cleanSummary, cleanTypes, cleanVeoTimes, cleanDate } from './sanitize';
+import { cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanProgress, cleanSquad, cleanSummary, cleanTypes, cleanVeoTimes, cleanDate, cleanSport } from './sanitize';
 import { validId } from './ids';
 import { toggleClock } from './clock';
 import { keepTagMode, setHalf } from './tagging';
@@ -23,6 +23,7 @@ export function snapshot(): Snapshot {
     team: teamName() || '',
     opp: oppName() || '',
     date: state.date,
+    sport: state.sport,
     currentHalf: state.currentHalf,
     pendingKickId: state.pendingKickId,
     clockSeconds: state.clockSeconds,
@@ -49,6 +50,8 @@ export function snapshot(): Snapshot {
 
 /** Loaded from localStorage or a file someone picked, so trust nothing. */
 export function applySnapshot(st: Partial<Snapshot>){
+  // The sport first: its catalogue is what the events are read against.
+  state.sport = cleanSport(st.sport);
   // Files before v13 numbered their events, and before v14 the outcome was
   // part of the type; cleanEvent brings both up to date.
   state.events = Array.isArray(st.events) ? st.events.map(e => cleanEvent(e)).filter((e): e is TagEvent => !!e) : [];
