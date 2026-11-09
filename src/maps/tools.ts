@@ -85,7 +85,7 @@ export function markerGlyph(shape: MarkerShape | undefined, colour: string, size
 }
 
 function heptPath(cx: number, cy: number, r: number, colour: string, extra?: string): string {
-  let pts: string[] = [];
+  const pts: string[] = [];
   for(let i=0;i<7;i++){
     const a = (Math.PI*2*i/7) - Math.PI/2;
     pts.push((cx + r*Math.cos(a)).toFixed(1)+','+(cy + r*Math.sin(a)).toFixed(1));

@@ -14,7 +14,8 @@
     "dev:ext": "vite build -c vite.ext.config.ts --watch & vite build -c vite.ext-pages.config.ts --watch",
     "build:pad": "tsc --noEmit -p streamdock && vite build -c vite.pad.config.ts && node streamdock/scene.mjs",
     "install:pad": "npm run build:pad && D=\"$HOME/Library/Application Support/HotSpot/StreamDock/plugins/com.twrfc.livetag.sdPlugin\" && rm -rf \"$D\" && cp -R streamdock/com.twrfc.livetag.sdPlugin \"$D\"",
-    "test:cov": "vitest run --coverage"
+    "test:cov": "vitest run --coverage",
+    "lint": "eslint ."
   },
   "dependencies": {
     "firebase": "^12.19.0",
