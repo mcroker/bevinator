@@ -560,6 +560,26 @@ export function advantageInPlay(t: number, half: HalfNum): TagEvent | undefined 
     .sort((a, b) => eventSeconds(a)! - eventSeconds(b)!).pop();
 }
 
+/* The kick taken while the ball was dead after a moment t (the ▶ Kick
+   beside a box's clip): a penalty to touch or at goal, a conversion. Play
+   stopped at the first dead ball from t (the offence is tagged up to
+   WHISTLE_AFTER before its whistle), or at t when it was dead already;
+   the kick is Trace's dead-ball Kick mark, or an event of a `deadKick`
+   type, before the ball is next live. */
+export function kickAfter(t: number, half: HalfNum): number | undefined {
+  const marks = marksIn(half);
+  const isDead = (m: TrackMark) => (m.kind === 'ball' && m.value === 'dead') || (m.kind === 'period' && m.value === 'end');
+  const live = (m: TrackMark) => m.kind === 'zone' || (m.kind === 'ball' && m.value === 'live') || (m.kind === 'period' && m.value === 'start');
+  const stop = contextAt(t, half).ball === 'dead' ? t : marks.find(m => isDead(m) && m.t >= t && m.t - t <= WHISTLE_AFTER)?.t;
+  if(stop == null) return undefined;
+  const until = marks.find(m => m.t > stop && live(m))?.t ?? Infinity;
+  const kicks = [
+    ...marks.filter(m => m.kind === 'kick' && m.value === 'dead').map(m => m.t),
+    ...state.events.filter(e => e.half === half && def(e.type)?.deadKick && !isRejected(e) && e.videoTime != null).map(e => e.videoTime!),
+  ].filter(k => k > t + 0.5 && k >= stop && k < until);
+  return kicks.length ? Math.min(...kicks) : undefined;
+}
+
 /* An answer's offence, tagged at the whistle as Tag would (its side from
    whose ball it was just before), unless one is tagged for it already.
    One at the whistle under another answer (PK for FK, a slip) becomes

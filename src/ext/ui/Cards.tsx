@@ -29,7 +29,7 @@ import {
   PASS_DEFS, passesShown, chooseWorkflow, needsWhy, nudgeLabel, nudgePoss, nudgeRange, nudgeTo,
   closeNudge, openNudge, setView, suggestedLabel, tagAccept, toggleHideType, toggleOverlay, toggleTagNames,
   unconfirmed, VEO_WHY, confirmAcceptAll, confirmPending, veoChoice, veoConfirm, veoPending,
-  eventSpec, decideEvent, decideKeys, type AddBtn, isMark, itemAdvantage, itemClip, playAdvantage,
+  eventSpec, decideEvent, decideKeys, type AddBtn, isMark, itemAdvantage, itemClip, itemKick, playAdvantage,
   askedOn, passName, halfWhistles, halvesMissing, markWhistle, veoShift, itemNav, openItem, stepItem, veoName,
 } from '../passes';
 import { PlaybackOptions } from './PlayBar';
@@ -174,10 +174,10 @@ function DiscreteBox({view, className, empty, children}: {view: View; className?
 
 /** The open item's clip: ▶ and its ends moved (ui/PassCard.tsx ClipRow). */
 function PlayItem({view, x}: {view: View; x: Item}){
-  const base = itemClip(view, x), adv = itemAdvantage(view, x);
+  const base = itemClip(view, x), adv = itemAdvantage(view, x), kick = itemKick(x);
   const also = adv?.videoTime != null && <button className="rv-clip" onClick={() => playAdvantage(view, x)}
     title={'Advantage may still have been in play: play from 3 s before it was signalled ('+fmtClock(adv.videoTime)+') to the clip\'s end'}>▶ Advantage</button>;
-  return base ? <ClipRow id={x.id} base={base} play={() => openItem(view, x)} also={also}/> : null;
+  return base ? <ClipRow id={x.id} base={base} play={() => openItem(view, x)} also={also} kick={kick}/> : null;
 }
 
 /* A mark that isn't the pass's own (the filter shows it): what it is and its clip. */

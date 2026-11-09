@@ -20,7 +20,7 @@ import { DIGITS, KEY, bind, dirOf, findBinding, keyFor, pressOf, runKey, type Bi
 import { pushDismissed, pushVeoTimes } from '../sync/sync';
 import { undoGroup } from '../undo';
 import {
-  STOPPAGES, advantageInPlay, contextAt, halfOver, isOwnMark, markDead, markDeadKick, markLabel, markPeriod, markRestartKick,
+  STOPPAGES, advantageInPlay, kickAfter, contextAt, halfOver, isOwnMark, markDead, markDeadKick, markLabel, markPeriod, markRestartKick,
   awaitingPlace, isExternal, markStoppage, markZone, markZoneKey, marksIn, moveEvent, moveMark, offenceTime, restartOf, setMarkPoss, setStoppageReason, stoppageOf, toggleMatchClock, whistleEvent, whistleOf, ZONES, attacksLeft, zoneAt, zoneName,
 } from '../track';
 import { currentStep, isClickStep, measureClick, noRuck, pendingStep, replace, ruckClip, ruckList, selectRuck, timeRuck } from '../measure';
@@ -1375,6 +1375,14 @@ export function playAdvantage(view: View, x: Item){
   if(a == null || !base) return;
   moveClip(x.id, base, 'start', Math.max(0, a - 3) - shifted(x.id, base).start);
 }
+
+/** The dead-ball kick after a row's moment (a penalty to touch or at goal,
+    a conversion: track.ts kickAfter), on any discrete pass, for ▶ Kick. */
+export function itemKick(x: Item): number | undefined {
+  const at = itemAt(x);
+  return at == null ? undefined : kickAfter(at, x.half);
+}
+
 
 /** The open event on a discrete pass, when it isn't the pass's own kind
     (the shared box: its fields for the stage, Accept / Reject). */

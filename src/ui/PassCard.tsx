@@ -7,7 +7,7 @@ import { Fragment, type ReactNode } from 'react';
 import { Info } from './common';
 import { keyFor } from '../keys';
 import { state } from '../state';
-import { CLIP_STEP, clipShift, moveClip, shifted, type Span } from '../clip';
+import { CLIP_STEP, clipShift, moveClip, playKick, shifted, type Span } from '../clip';
 import { fmtClock } from '../clock';
 import { canMoveToVideo, moveToVideo } from '../track';
 
@@ -90,8 +90,10 @@ export function DecideRow({buttons, left}: {buttons: (BoxBtn & {del?: boolean} |
 
 /** The open item's clip, on its own row: ▶ plays it again, and its start
     and end each move 3 s earlier or later (clip.ts). Shows where it runs;
-    `also`: another way to play it, beside ▶ (Check's ▶ Advantage). */
-export function ClipRow({id, base, play, also}: {id: string; base: Span; play: () => void; also?: ReactNode}){
+    `also`: another way to play it, beside ▶ (Check's ▶ Advantage);
+    `kick`: a dead-ball kick after it (track.ts kickAfter: a penalty to
+    touch or at goal), offered as ▶ Kick. */
+export function ClipRow({id, base, play, also, kick}: {id: string; base: Span; play: () => void; also?: ReactNode; kick?: number}){
   const c = shifted(id, base);
   const end = (which: 'start' | 'end', name: string) => {
     const by = clipShift(id, which);
@@ -105,6 +107,8 @@ export function ClipRow({id, base, play, also}: {id: string; base: Span; play: (
     {end('start', 'Start')}
     <span className="rv-clip-plays"><button data-usage="playClip" className={'rv-clip'+(state.clip === id ? ' on' : '')} onClick={play}
       title={'Play its clip, '+fmtClock(c.start)+' to '+fmtClock(c.end)+', then pause'}>▶ Play clip</button>{also}
+      {kick != null && <button data-usage="playKick" className="rv-clip" onClick={() => playKick(id, base, kick)}
+        title={'A kick followed while the ball was dead (to touch, at goal): play from 3 s before it ('+fmtClock(kick)+') to 6 s after'}>▶ Kick</button>}
       {canMoveToVideo(id) && <button data-usage="setVideoTime" className="rv-clip" onClick={() => moveToVideo(id)}
         title="Move it to where the video is now: the offence itself, when advantage was played and the whistle came later">⟲ Set to video time</button>}</span>
     {end('end', 'End')}

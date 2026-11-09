@@ -34,3 +34,20 @@ export function moveClip(id: string, base: Span, which: 'start' | 'end', by: num
   else if(by > 0 && t !== undefined && t >= c.start && t < c.end){ state.clip = id; playVideo(); }
   changed();
 }
+
+/** ▶ Kick: the clip runs on to KICK_AFTER past a dead-ball kick after its
+    item (track.ts kickAfter), as the End button would, and plays from 3 s
+    before the kick. */
+const KICK_AFTER = 6;
+export function playKick(id: string, base: Span, kick: number){
+  if(!canSeek()) return;
+  const c = shifted(id, base);
+  if(kick + KICK_AFTER > c.end){
+    const m = state.clipMore?.id === id ? state.clipMore : {id, start: 0, end: 0};
+    state.clipMore = {...m, end: m.end + kick + KICK_AFTER - c.end};
+  }
+  state.clip = id;
+  seekVideo(Math.max(shifted(id, base).start, kick - 3));
+  playVideo();
+  changed();
+}
