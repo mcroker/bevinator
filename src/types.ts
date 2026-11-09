@@ -46,7 +46,6 @@ export interface TagEvent {
 
 export type TagMode = 'quick' | 'detailed';
 /** The lists that can be spaced by time (ui/timeLayout.tsx). */
-export type TimedList = 'track' | 'tag';
 /** Full: passes 1–5 (Track, Tag, Review, Measure, Players). Simplified,
     stored as 'reduced': passes 2 and 3 (Tag, Review). */
 export type Workflow = 'full' | 'reduced';

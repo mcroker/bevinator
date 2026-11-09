@@ -41,5 +41,33 @@ export function mountWin(host: HTMLElement, kind: Exclude<WinKind, 'panel'>, slu
   title();
   // The rest keep theirs (the stats' names their teams).
   if(def.followsPass) subscribe(title);
-  mountWindow(host, root.node(), root.css);
+  mountWindow(host, root.node(), (root.css ?? '') + (def.fit ? FIT_CSS : ''));
+  if(def.fit) fitWindow(host);
+}
+
+/* A window sized to what it shows: its body takes its natural height (up
+   to the window's, then scrolls) and the window follows it, up to the
+   screen's height. */
+const FIT_CSS = ':host{ bottom: auto; } .lt-body{ height: auto; max-height: 100vh; overflow-y: auto; }';
+
+function fitWindow(host: HTMLElement){
+  let queued = false, last = 0;
+  const ro = new ResizeObserver(() => queue());
+  const fit = () => {
+    queued = false;
+    const body = host.shadowRoot?.querySelector<HTMLElement>('.lt-body');
+    if(!body) return queue();
+    for(const c of body.children) ro.observe(c);
+    const chrome_ = window.outerHeight - window.innerHeight;
+    const want = Math.min(screen.availHeight, Math.ceil(body.scrollHeight) + chrome_);
+    if(Math.abs(want - last) < 3 && Math.abs(want - window.outerHeight) < 3) return;
+    last = want;
+    // An extension page sizes its own window; a page opened by script can resize itself.
+    const ext = typeof chrome !== 'undefined' ? chrome.windows : undefined;
+    if(ext) ext.update(ext.WINDOW_ID_CURRENT, {height: want}).catch(() => {});
+    else window.resizeTo(window.outerWidth, want);
+  };
+  const queue = () => { if(!queued){ queued = true; requestAnimationFrame(fit); } };
+  subscribe(queue);
+  queue();
 }

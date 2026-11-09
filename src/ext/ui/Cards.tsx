@@ -117,8 +117,18 @@ export function SetupCard(){
     <Scorebar/>
     <ClubBar/>
     <div className="lt-reset"><button className="lt-delall" onClick={reset}>Reset match…</button>
-      <Info tip="Deletes everything tagged, tracked, answered and drawn on this match, and takes back every Veo marker accepted, rejected or moved, so it's back to Veo's suggestions. Team names, calibration, attack, squad and workflow stay. Can't be undone."/></div>
+      <Info tip="Deletes everything tagged, tracked, answered and drawn on this match, and takes back every Veo marker accepted, rejected or moved, so it's back to Veo's suggestions. Team names, calibration, attack, squad and workflow stay. Can't be undone."/>
+      <button className="lt-delall" onClick={deleteTracked}>Delete Trace's marks…</button>
+      <Info tip="Deletes everything Trace recorded on this match (positions, dead balls, clock, restarts, half marks of its own); events and Veo's own markers stay. Undo last puts them back."/></div>
   </div>;
+}
+
+/* Trace's marks only, all of them: confirmed first, undoable. */
+function deleteTracked(){
+  const n = state.marks.length;
+  if(!n){ say('setup', 'Nothing tracked to delete.'); return; }
+  if(!confirm('Delete all '+n+' tracked changes on this match'+(isSharing() ? ', for everyone on it' : '')+'? Events and Veo\'s own markers stay. Undo last puts them back.')) return;
+  say('setup', 'Deleted '+removeAllMarks()+'. Undo last puts them back.');
 }
 
 /* Back to Veo's suggestions: confirmed first, as it can't be undone. */
@@ -355,14 +365,7 @@ function traceRow(x: Item): Partial<LogRow> {
 function TraceList(){
   useStore();
   useVideo();
-  const deleteAll = () => {
-    const n = state.marks.length;
-    if(!n){ say('track', 'Nothing tracked to delete.'); return; }
-    if(!confirm('Delete all '+n+' tracked changes on this match'+(isSharing() ? ', for everyone on it' : '')+'? Veo\'s own markers stay. Undo last puts them back.')) return;
-    say('track', 'Deleted '+removeAllMarks()+'. Undo last puts them back.');
-  };
-  return <MatchList list="track" todo={traceTodo} decorate={traceRow} timed="track" className="lt-track-log" title="Tracked so far" empty="Nothing tracked yet."
-    actions={<button className="lt-delall" onClick={deleteAll} title="Delete everything tracked on this match (Veo's own markers stay). Undo puts it back.">Delete all</button>}
+  return <MatchList list="track" todo={traceTodo} decorate={traceRow} className="lt-track-log" title="Tracked so far" empty="Nothing tracked yet."
     above={<Nudge/>}/>;
 }
 
@@ -405,7 +408,7 @@ function tagRow(x: Item): Partial<LogRow> {
 
 function TagList(){
   useStore();
-  return <MatchList list="tag" todo={tagTodo} decorate={tagRow} timed="tag" className="lt-track-log" empty="Nothing tagged against the video yet."
+  return <MatchList list="tag" todo={tagTodo} decorate={tagRow} className="lt-track-log" empty="Nothing tagged against the video yet."
     title={<>Tagged so far <Info tip="Tap a row to play from it. Dashed rows still want something, however they were tagged: a suggestion Live Tag worked out (✓ takes it), or a question such as whose penalty it was. Each says which pass will ask it. ⇆ moves a suggestion's time; once moved, it stays put when Track changes."/></>}
     above={<><Nudge/><p className="lt-vidmap-msg"><Msg k="nudge"/></p></>}/>;
 }

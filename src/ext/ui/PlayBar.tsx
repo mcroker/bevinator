@@ -103,7 +103,7 @@ export function NowBar({own}: {own?: boolean}){
   useStore();
   useVideo();
   // In a window of its own (Windows ▾), the panel shows a line in its place.
-  if(!own && windowOpen('control')) return <p className="lt-vc-out">Match bar and video control: in their own window</p>;
+  if(!own && windowOpen('control')) return <p className="lt-vc-out">Playback controls: in their own window</p>;
   const known = halvesKnown(getVideo()?.halfStarts ?? []);
   return <div className="card lt-nowbar">
     <div className="lt-nb-line">
@@ -150,12 +150,12 @@ export function PlayBar(){
   </div>;
 }
 
-/** The match bar in a window of its own (Windows ▾). */
+/** The match bar in a window of its own (Windows ▾ › Playback controls). */
 export function ControlWindow(){
   useStore();
   useVideo();
   return <div className="lt-body lt-vc-window">
-    <div className="lt-keys-head"><span>Match · {passName(state.view)}</span></div>
+    <div className="lt-keys-head"><span>Playback · {passName(state.view)}</span></div>
     <NowBar own/>
   </div>;
 }

@@ -15,16 +15,18 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   const kind: WinKind = isWinKind(msg.kind) ? msg.kind : 'panel';
   const url = chrome.runtime.getURL('panel.html')+'?tab='+tab+'&slug='+encodeURIComponent(msg.open)+'&kind='+kind;
   const size = WINDOWS[kind].size;
-  if(size !== 'strip'){ chrome.windows.create({url, type: 'popup', ...size}); return; }
+  // 'normal': from a full-screen Veo window (macOS), a new one would open
+  // full screen too.
+  if(size !== 'strip'){ chrome.windows.create({url, type: 'popup', state: 'normal', ...size}); return; }
   // Wide and short, along the bottom of the screen the tab is on. Chrome
   // refuses bounds it thinks are off screen (several monitors, a full-screen
   // window), so then open it without a position, as Detach does.
   chrome.windows.get(sender.tab?.windowId ?? chrome.windows.WINDOW_ID_CURRENT).then(w => {
     const width = Math.min(Math.max(900, w.width ?? 1400), 2400), height = 380;
-    return chrome.windows.create({url, type: 'popup', width, height, left: w.left ?? 0, top: Math.max(0, (w.top ?? 0) + (w.height ?? 900) - height)});
+    return chrome.windows.create({url, type: 'popup', state: 'normal', width, height, left: w.left ?? 0, top: Math.max(0, (w.top ?? 0) + (w.height ?? 900) - height)});
   }).catch(e => {
     console.warn('Live Tag: timeline window bounds refused, opening unplaced', e);
-    return chrome.windows.create({url, type: 'popup', width: 1200, height: 380});
+    return chrome.windows.create({url, type: 'popup', state: 'normal', width: 1200, height: 380});
   }).catch(e => console.error('Live Tag: could not open the timeline window', e));
 });
 

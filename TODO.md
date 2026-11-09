@@ -2,6 +2,8 @@
 
 ## Needs doing
 
+- [ ] **Windows open normal-sized, never full screen; Keys and Playback controls fit their content** (9 Nov 2026; `state: 'normal'` in `ext/background.ts`, `fit` in `windowDefs.ts`, `fitWindow` in `ext/ui/windows.tsx`). "Match bar & video" is now "Playback controls". Checked in the harness that both windows measure their content (playback 126 px); **not yet checked** in the extension: opening each window from a full-screen Veo tab on macOS, and the Keys / playback windows shrinking to fit (`chrome.windows.update`).
+
 - [ ] **Panel fixed to the screen's height; list beside / below / in a window; Add event pop-up; Windows ▾** (9 Nov 2026; CLAUDE.md Decisions › Panel layout and Code sharing › One window architecture). Checked in the harness (window ~1000 px high):
   - Confirm, Check, Details, Timing and Players fit with no scrolling, and Trace and Tag stack the pad over the list.
   - List ◧ opens the list beside the panel (800 px), and ◧ / ⬓ move Tag's list.

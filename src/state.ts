@@ -1,6 +1,6 @@
 import type { UndoEntry } from './undo';
 import type { WinKind } from './windowDefs';
-import type { CameraSetup, EventType, Half, MatchCard, Observations, PitchMap, Player, TagEvent, TagMode, TimedList, TrackMark, Workflow, ZoneKey } from './types';
+import type { CameraSetup, EventType, Half, MatchCard, Observations, PitchMap, Player, TagEvent, TagMode, TrackMark, Workflow, ZoneKey } from './types';
 import { MAP_COLOURS } from './maps/tools';
 import { EVENT_TYPES, def } from './catalogue';
 
@@ -133,7 +133,7 @@ function initialState(){ return {
   filtersOpen: false,   // the filters (what plays, what's listed), behind their button
   viewOpen: false,      // the view options (what's drawn over the video), a pop-over in the panel's top bar
   windowsMenu: false,   // Windows ▾ in the panel's top bar: every window beside the panel
-  listTime: {track: 3, tag: 0} as Record<TimedList, number>, // each list spaced by time: px per second, 0 stacked (ui/timeLayout.tsx); Track starts in Time. Review's is always stacked
+  listTime: {track: 3} as Partial<Record<ListId, number>>, // each list spaced by time: px per second, 0 or unset stacked (ui/timeLayout.tsx); Trace starts in Time
   activeMapId: null as string | null,
   mapTool: 'ruck',
   mapColour: MAP_COLOURS[0],
