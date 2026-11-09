@@ -1,4 +1,5 @@
 import { padSocket, type FromPad, type PadLink, type ToPad } from '../padLink';
+import { WINDOWS, isWinKind, type WinKind } from '../windowDefs';
 
 /* The extension's service worker. It signs in to Google (below), relays
    the StreamDock pad (at the end), and opens a window detached
@@ -11,12 +12,10 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   if(!msg || typeof msg.open !== 'string') return;
   const tab = typeof msg.tab === 'number' ? msg.tab : sender.tab?.id;
   if(tab === undefined) return;
-  const kind = ['timeline', 'keys', 'control', 'stats'].includes(msg.kind) ? msg.kind as string : null;
-  const url = chrome.runtime.getURL('panel.html')+'?tab='+tab+'&slug='+encodeURIComponent(msg.open)+(kind ? '&kind='+kind : '');
-  if(kind === 'keys'){ chrome.windows.create({url, type: 'popup', width: 380, height: 620}); return; }
-  if(kind === 'stats'){ chrome.windows.create({url, type: 'popup', width: 760, height: 900}); return; }
-  if(kind === 'control'){ chrome.windows.create({url, type: 'popup', width: 480, height: 190}); return; }
-  if(!kind){ chrome.windows.create({url, type: 'popup', width: 480, height: 1000}); return; }
+  const kind: WinKind = isWinKind(msg.kind) ? msg.kind : 'panel';
+  const url = chrome.runtime.getURL('panel.html')+'?tab='+tab+'&slug='+encodeURIComponent(msg.open)+'&kind='+kind;
+  const size = WINDOWS[kind].size;
+  if(size !== 'strip'){ chrome.windows.create({url, type: 'popup', ...size}); return; }
   // Wide and short, along the bottom of the screen the tab is on. Chrome
   // refuses bounds it thinks are off screen (several monitors, a full-screen
   // window), so then open it without a position, as Detach does.

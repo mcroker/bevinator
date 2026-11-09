@@ -11,8 +11,8 @@ import type { TrackMark } from '../types';
 export const SESSION_KEYS = [
   'currentHalf', 'pendingKickId', 'tagMode', 'measureId', 'confirmId', 'checkId', 'placeId', 'openRuckId', 'reviewId', 'clip', 'clipMore',
   'myEventIds', 'myMarkIds', 'myMapItemIds', 'playerQuery', 'external', 'view',
-  'armed', 'pausedForAsk', 'heldJump', 'scan', 'tracePick', 'nudge',
-  'play', 'progress', 'teamProgress', 'controlOut', 'overlay', 'tagNames', 'hideTypes', 'allTags', 'share', 'account', 'msg',
+  'scan', 'tracePick', 'nudge',
+  'play', 'progress', 'teamProgress', 'windowsOpen', 'listAt', 'addOpen', 'addResume', 'overlay', 'tagNames', 'hideTypes', 'allTags', 'share', 'account', 'msg',
 ] as const satisfies readonly (keyof State)[];
 
 type SessionKey = typeof SESSION_KEYS[number];

@@ -13,11 +13,11 @@ import { changed } from './store';
 import { state } from './state';
 import type { EventType, TagEvent } from './types';
 import { attrOf, def, isSuggested, isTimed, locateSteps, type Step } from './catalogue';
-import { currentSeconds, playVideo, seekVideo } from './clock';
+import { currentSeconds } from './clock';
 import { createEvent, log, removeEvent, saveEdit } from './tagging';
 import { patchEvent } from './sync/sync';
 import { contextAt, eventSeconds } from './track';
-import { shifted } from './clip';
+import { playClip } from './clip';
 
 export type { Step };
 /** What each kind of moment asks for, in order: the catalogue's `locate`. */
@@ -119,7 +119,7 @@ export function selectRuck(id: string | null, play = true){
   ruckStart = null;
   const e = state.events.find(x => x.id === id);
   const c = e && ruckClip(e);
-  if(play && c){ state.clip = e!.id; seekVideo(shifted(e!.id, c).start); playVideo(); }
+  if(play && c) playClip(e!.id, c);
 }
 
 const openRuck = () => state.events.find(x => x.id === state.measureId && def(x.type).timed);

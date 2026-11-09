@@ -1,29 +1,29 @@
-/* Live Tag detached from the Veo tab: the same panel, in its own window,
-   holding a copy of the match and the session. It talks to the tab that
-   opened it over a port (session/bus.ts portBus); the tab has the video,
-   and does what needs it (commands), and tells this window where the
-   video is (remote-time.ts). Closing the window, or Dock, puts the panel
-   back on Veo's page. With ?kind=timeline it is the timeline instead
-   (ui/Timeline.tsx), with ?kind=keys the keys pane (ui/Keys.tsx), with
-   ?kind=control the video control (ui/PlayBar.tsx), and with ?kind=stats
-   the stats (ui/StatsWindow.tsx); the panel then stays where it is. */
+/* Every window detached from the Veo tab (windowDefs.ts): the panel
+   itself (?kind=panel), or with another kind the timeline, the event
+   list, the maps, the stats, the keys or the match bar. Each holds a copy
+   of the match and the session, and talks to the tab that opened it over
+   a port named for its kind (session/bus.ts portBus); the tab has the
+   video, does what needs it (commands), and tells this window where the
+   video is (remote-time.ts). Closing the panel's window, or Dock, puts
+   the panel back on Veo's page; the others leave it where it is. */
 
 import { startApp } from '../app';
+import { subscribe } from '../store';
 import { portBus } from '../session/bus';
 import { remoteTime } from '../session/remote-time';
-import { mountPanel, mountStatsWindow } from './ui/Panel';
-import { mountTimeline } from './ui/Timeline';
-import { mountKeys } from './ui/Keys';
-import { mountControl } from './ui/PlayBar';
-import { passKey } from './passes';
+import { isWinKind, portName, WINDOWS, type WinKind } from '../windowDefs';
+import { setWindowHost } from '../windows';
+import { mountPanel } from './ui/Panel';
+import { mountWin } from './ui/windows';
+import { extWindowHost } from './windowHost';
+import { listPlace, passKey } from './passes';
 
 const params = new URLSearchParams(location.search);
 const tab = Number(params.get('tab'));
 const slug = params.get('slug') ?? '';
-// The same page serves the timeline window (kind=timeline), the keys (kind=keys), the video control (kind=control) and the stats (kind=stats).
-const kind = params.get('kind');
-const timeline = kind === 'timeline', keys = kind === 'keys', control = kind === 'control', stats = kind === 'stats';
-document.title = (timeline ? 'Live Tag timeline · ' : keys ? 'Live Tag keys' : control ? 'Live Tag video' : stats ? 'Live Tag stats · ' : 'Live Tag · ')+slug;
+const k = params.get('kind');
+const kind: WinKind = isWinKind(k) ? k : 'panel';
+document.title = WINDOWS[kind].title+' · '+slug;
 
 const host = document.getElementById('host')!;
 // The panel's own styles, full width.
@@ -35,23 +35,31 @@ function lost(text: string){
   document.querySelector('button')!.onclick = () => location.reload();
 }
 
-const port = chrome.tabs.connect(tab, {name: timeline ? 'livetag-timeline' : keys ? 'livetag-keys' : control ? 'livetag-control' : stats ? 'livetag-stats' : 'livetag'});
+const port = chrome.tabs.connect(tab, {name: portName(kind)});
 const bus = portBus(port, () => lost('Lost the Veo tab: it was closed, or moved to another page.'));
+
+/* The panel's window is as wide as the panel, and wider by the list's
+   column while the list is beside it. */
+const SIDE_W = 360;
+function followListWidth(){
+  let side = false;
+  subscribe(() => {
+    const now = listPlace() === 'side';
+    if(now === side) return;
+    side = now;
+    chrome.windows.getCurrent().then(w => {
+      if(w.id != null && w.width != null) chrome.windows.update(w.id, {width: w.width + (now ? SIDE_W : -SIDE_W)});
+    }).catch(() => {});
+  });
+}
 
 startApp({timeSource: remoteTime, storage: {load: async () => null, save: () => {}, clear: () => {}}, session: {bus, role: 'follower'}, followOnly: true})
   .then(synced => {
     if(!synced){ lost('No Live Tag on the Veo tab that opened this window.'); return; }
-    if(timeline) mountTimeline(host);
-    else if(keys) mountKeys(host);
-    else if(control) mountControl(host);
-    else if(stats) mountStatsWindow(host);
-    else mountPanel(host, {veo: true, detached: true}, {
-      hide: () => window.close(),
-      timeline: () => { chrome.runtime.sendMessage({open: slug, kind: 'timeline', tab}).catch(() => {}); },
-      keys: () => { chrome.runtime.sendMessage({open: slug, kind: 'keys', tab}).catch(() => {}); },
-      control: () => { chrome.runtime.sendMessage({open: slug, kind: 'control', tab}).catch(() => {}); },
-      stats: () => { chrome.runtime.sendMessage({open: slug, kind: 'stats', tab}).catch(() => {}); },
-    });
+    setWindowHost(extWindowHost(slug, tab), kind);
+    if(kind !== 'panel'){ mountWin(host, kind, slug); return; }
+    mountPanel(host, {veo: true, detached: true}, {hide: () => window.close()});
+    followListWidth();
   });
 
 /* The pass keys (Details' among them), with the focus anywhere in this window. */

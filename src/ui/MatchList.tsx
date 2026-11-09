@@ -6,7 +6,7 @@
    A discrete pass opens a tapped row in its box (`onOpen`); without one,
    a tap seeks. Trace's and Tag's take their time layout (`timed`). */
 
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { state } from '../state';
 import { changed } from '../store';
 import type { Half, TimedList, TrackMark } from '../types';
@@ -24,6 +24,12 @@ import {
 } from '../listFilter';
 
 export type Source = Item;
+
+/* The buttons that move the list (the extension's ListPane: beside /
+   below the panel, close, back from its window), in its head after the
+   pass's own. None on the web. */
+const ListToolsContext = createContext<ReactNode>(null);
+export const ListTools = ListToolsContext.Provider;
 const isMark = (x: Source): x is TrackMark => 'kind' in x;
 
 /** A rejected suggestion's row, in any list (shown only with the filter's
@@ -113,6 +119,7 @@ export function MatchList({list, half = 'all', todo, openId = null, onOpen, deco
   className?: string;
   title: ReactNode; empty: string;
 }){
+  const tools = useContext(ListToolsContext);
   const any = sources(half).length > 0;
   const rows = listItems(list, half, todo).map(x => {
     const r: LogRow = {...baseRow(x), open: openId != null && x.id === openId, todo: todo(x), onPick: onOpen && (() => onOpen(x)), ...decorate(x), ...rejectedRow(x)};
@@ -124,6 +131,7 @@ export function MatchList({list, half = 'all', todo, openId = null, onOpen, deco
       {canSeek() && <label><input type="checkbox" checked={follow} onChange={e => setFollow(e.target.checked)}/> Follow video</label>}
       {timed && <TimeLayoutSelect list={timed}/>}
       {actions}
+      {tools}
     </div>
     {above}
     <LogList className={className} rows={rows} following={follow} timed={timed} empty={any ? 'Nothing to show with this filter.' : empty}/>

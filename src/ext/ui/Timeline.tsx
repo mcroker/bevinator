@@ -20,8 +20,9 @@ import { useStore, useVideo } from '../../ui/hooks';
 import { Info } from '../../ui/common';
 import { setView } from '../passes';
 import { PlayBar } from './PlayBar';
-import { mountWindow } from './Panel';
 import tlCss from '../timeline.css?inline';
+
+export { tlCss };
 
 const LABEL_W = 150;
 const AXIS_H = 22, LANE_H = 12, PLAY_H = LANE_H * 4 + 4, VEO_H = 22, ROW_H = 24;
@@ -98,7 +99,7 @@ function bandsFor(duration: number, hs: [number, number] | null, game: {start: n
   return [{segs: game.map(x => { const seg = {origin: x.start - at, lo: x.start, hi: x.end}; at += x.end - x.start; return seg; })}];
 }
 
-function Timeline(){
+export function Timeline(){
   const version = useStore();
   useVideo();
   const v = getVideo();
@@ -412,7 +413,3 @@ function Timeline(){
   </div>;
 }
 
-/** The timeline in a shadow root on `host`, filling the window. */
-export function mountTimeline(host: HTMLElement){
-  mountWindow(host, <Timeline/>, tlCss);
-}

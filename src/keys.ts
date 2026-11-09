@@ -105,6 +105,8 @@ export interface Binding {
   group: string;
   /** Only while this holds (a question is up, a slider is open…). */
   when?: (e: KeyIn) => boolean;
+  /** Listed in the keys pane only while this holds (it works regardless). */
+  listed?: () => boolean;
   /** Also taken while Track's ⇆ slider has the focus. */
   onSlider?: boolean;
   /** Held down, it repeats. */
@@ -169,7 +171,7 @@ export const liveNow = (b: Binding) => !b.when || b.when(pressOf(b.keys[0] ?? ''
 export function liveRows(list: Binding[]): [string, [string, string][]][] {
   const out = new Map<string, [string, string][]>();
   for(const b of list){
-    if(!liveNow(b)) continue;
+    if(!liveNow(b) || (b.listed && !b.listed())) continue;
     const rows = b.rows ? b.rows() : [[bindingKeys(b), b.label] as [string, string]];
     if(!rows.length) continue;
     if(!out.has(b.group)) out.set(b.group, []);

@@ -1,4 +1,5 @@
 import type { UndoEntry } from './undo';
+import type { WinKind } from './windowDefs';
 import type { CameraSetup, EventType, Half, MatchCard, Observations, PitchMap, Player, TagEvent, TagMode, TimedList, TrackMark, Workflow, ZoneKey } from './types';
 import { MAP_COLOURS } from './maps/tools';
 import { EVENT_TYPES, def } from './catalogue';
@@ -87,10 +88,6 @@ function initialState(){ return {
   external: [] as TrackMark[],
   // The extension's pass on show. Its keys and the video's overlays follow it.
   view: 'tag' as View,
-  // What playback holds for (ext/passes.ts).
-  armed: [] as string[],                 // Veo's markers playback has run past since the last seek
-  pausedForAsk: false,
-  heldJump: null as number | null,
   // Scanning for the restart (Trace's ⏩ Restart): fast through the dead
   // spell, and the speed to go back to (ext/passes.ts scanRestart).
   scan: null as {rate: number} | null,
@@ -106,7 +103,15 @@ function initialState(){ return {
   progress: {} as Partial<Record<View, number>>,
   // Everyone's `progress` on a club match, by email (the match doc's `progress`). Read from Firestore, never saved here.
   teamProgress: {} as Record<string, Partial<Record<View, number>>>,
-  controlOut: false, // the video control is in a window of its own (set by the Veo tab)
+  // The windows open beside the main one, a count per kind (windowDefs.ts), kept by the host.
+  windowsOpen: {} as Partial<Record<WinKind, number>>,
+  // Where the event list sits, by the kind of pass on show: a discrete pass's
+  // opens beside the panel or not at all; a continuous one's below or beside.
+  listAt: {discrete: 'off', continuous: 'below'} as {discrete: 'off' | 'side'; continuous: 'below' | 'side'},
+  // The Add event pop-up (ext/ui/AddPad.tsx), and whether the video was playing when it opened.
+  // Session, so the host's StreamDock pad shows its buttons whichever window opened it.
+  addOpen: false,
+  addResume: false,
   overlay: true, // Track's zone band on the video, in every pass (Z)
   tagNames: true, // each event's name over the video as it's reached, in every pass
   hideTypes: [] as EventType[], // types whose names don't show over the video
@@ -127,6 +132,7 @@ function initialState(){ return {
   listFollow: true,     // against a video: every discrete pass's list keeps pace while it plays
   filtersOpen: false,   // the filters (what plays, what's listed), behind their button
   viewOpen: false,      // the view options (what's drawn over the video), a pop-over in the panel's top bar
+  windowsMenu: false,   // Windows ▾ in the panel's top bar: every window beside the panel
   listTime: {track: 3, tag: 0} as Record<TimedList, number>, // each list spaced by time: px per second, 0 stacked (ui/timeLayout.tsx); Track starts in Time. Review's is always stacked
   activeMapId: null as string | null,
   mapTool: 'ruck',

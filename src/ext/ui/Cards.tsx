@@ -30,17 +30,18 @@ import {
   closeNudge, openNudge, setView, suggestedLabel, tagAccept, toggleHideType, toggleOverlay, toggleTagNames,
   unconfirmed, VEO_WHY, confirmAcceptAll, confirmPending, veoChoice, veoConfirm, veoPending,
   isMark,
-  askedOn, passName, halfWhistles, halvesMissing, markWhistle, veoShift, itemNav, openItem, veoName,
+  askedOn, passName, halfWhistles, halvesMissing, markWhistle, veoShift, itemNav, openItem, veoName, toggleListSide,
 } from '../passes';
 import { PlaybackOptions } from './PlayBar';
 import { listOf } from '../../listFilter';
 import type { LogRow } from '../../ui/LogList';
 import { PassCard } from '../../ui/PassCard';
 import { DiscreteBox, ItemCard } from '../../ui/ItemCard';
-import { ListFilter, MatchList, type Source } from '../../ui/MatchList';
+import { ListFilter, ListTools, MatchList, type Source } from '../../ui/MatchList';
 import { DetailsActions, REVIEW_TIP, detailsDecorate, useFollow } from '../../ui/Review';
 import { MapsPanel } from '../../ui/Maps';
-import { TagPad } from './AddPad';
+import { AddEvent, TagPad } from './AddPad';
+import { closeWindow } from '../../windows';
 
 /* ---- the pass stepper ---- */
 
@@ -85,7 +86,7 @@ export function SetupCard(){
   const [squad, setSquad] = useState<string | null>(null);
   return <div className="card lt-details">
     <h3>Setup</h3>
-    <TagPad view="setup"/>
+    <AddEvent view="setup"/>
     <div className="meta-inputs lt-names"><NameInputs/></div>
     <ul className="lt-check">
       <Check ok={named} title="Team names" text={named ? state.team+' v '+state.opp : 'Fill in both above'}/>
@@ -151,9 +152,9 @@ const PLAYERS_TIP = `Each event of the kinds chosen in Setup plays from 2 s befo
 
 /* ---- the discrete passes: one card ----
    Confirm, Check, Details, Timing and Players are one card (DiscreteCard):
-   the video control (what plays and what's listed are in View ▾),
-   the open item's box, the tag pad (Tag's buttons, the pass's own types
-   big: `bigTags`), and the list. What differs is a row of DISCRETE_UI:
+   the open item's box and Add event (the tag pad in a pop-up: Tag's
+   buttons, the pass's own types big, `bigTags`); the list is the panel's,
+   beside it or in a window (`ListPane`). What differs is a row of DISCRETE_UI:
    what the list adds to its own rows, and the words. The box is one
    card for every row (ItemCard). What each pass does, and
    what's still to do on it, is its definition (passes.ts PASS_DEFS) and
@@ -191,12 +192,18 @@ function ConfirmActions(){
 const playerChips = (e: TagEvent) => (e.players ?? []).map(p =>
   <button key={p.num} className="lt-pchip" title="Remove" onClick={() => removePlayer(e.id, p.num)}>{playerTag(p.num)} ✕</button>);
 
-/* ---- Details: Review's own card (ui/Review.tsx), with its maps ---- */
+/* ---- Details: Review's own card (ui/Review.tsx); its maps are the Map window ---- */
 
-function DetailsAfter(){
-  useFollow();
-  // The maps sit under Details, which places what they show.
-  return <MapsPanel active><VideoMapBar/></MapsPanel>;
+/** Details follows the video while it's on show (Review's `useFollow`). */
+function Follow(){ useFollow(); return null; }
+
+/** The maps (a window of their own, Windows ▾): those drawn from the
+    events Details places, and your own, with placing on the video. */
+export function MapWindow(){
+  useStore();
+  return <div className="lt-body lt-win lt-map-window"><div className="app veo-mode">
+    <MapsPanel active><VideoMapBar/></MapsPanel>
+  </div></div>;
 }
 
 type DiscreteUi = {
@@ -210,8 +217,8 @@ type DiscreteUi = {
   /** In the list's head, and above it. */
   Actions?: () => ReactNode;
   Above?: () => ReactNode;
-  /** Under the card. */
-  After?: () => ReactNode;
+  /** Follows the video while on show (Details: Review's useFollow). */
+  follow?: boolean;
   msg?: MsgKey;
   listTitle: string; empty: string;
 };
@@ -222,7 +229,7 @@ const DISCRETE_UI: Record<DiscreteView, DiscreteUi> = {
   check: {className: 'lt-checkpass', tip: CHECK_TIP, what: 'what Trace gave', own: () => x => ({badge: needsWhy(x as TrackMark) ? 'why?' : ''}),
     listTitle: 'From Trace', empty: 'Nothing from Trace yet: its dead balls, and the turnovers and 22m entries worked out from its clicks, show here.'},
   review: {className: 'review', tip: REVIEW_TIP, what: 'nothing tagged yet', own: detailsDecorate,
-    Above: DetailsActions, After: DetailsAfter, listTitle: 'Every event', empty: 'Nothing tagged yet.'},
+    Above: DetailsActions, follow: true, listTitle: 'Every event', empty: 'Nothing tagged yet.'},
   rucks: {className: 'lt-rucks', tip: TIMING_TIP, what: 'ruck speed', msg: 'ruck',
     own: () => x => { const e = x as TagEvent; return {badge: e.dur != null ? e.dur.toFixed(1)+' s' : '', buttons: <button onClick={() => removeEvent(e.id)} title="Remove">✕</button>}; },
     listTitle: 'Tackles', empty: 'No tackles tagged against the video yet.'},
@@ -252,28 +259,40 @@ function HalvesHead(){
   </div>;
 }
 
-/** A discrete pass's card: the same for all five. */
+/** A discrete pass's card: the same for all five. The tag pad is the
+    Add event pop-up, and the list is the panel's (beside it, or in a
+    window: `PassList`), so the card is the open item's box. */
 export function DiscreteCard({view}: {view: DiscreteView}){
   useStore();
   useVideo();
   const u = DISCRETE_UI[view], d = PASS_DEFS[view], x = d.discrete!;
   const n = itemNav(view);
   const left = n.list.filter(x.todo).length;
-  const own = u.own?.(), shared = sharedRow(view);
-  const decorate = (it: Source): Partial<LogRow> => x.own(it) ? own?.(it) ?? {} : shared(it);
   return <>
     <PassCard className={u.className} title={<>{d.name} — <span>{left ? left+' to do' : n.list.length ? 'all done' : u.what}</span></>} tip={u.tip}
       head={u.Head && <u.Head/>}
       box={<DiscreteBox view={view} className={'lt-'+view+'-box'} empty={u.empty}>{it =>
         <ItemCard view={view} x={it}/>}</DiscreteBox>}
       list={<>
-        <TagPad view={view}/>
+        <AddEvent view={view}/>
         {u.msg && <p className="lt-vidmap-msg"><Msg k={u.msg}/></p>}
-        {u.Above && <u.Above/>}
-        <MatchList list={x.list} half={view === 'review' ? state.currentHalf : 'all'} todo={x.todo} openId={n.open?.id ?? null}
-          onOpen={it => openItem(view, it)} decorate={decorate} title={u.listTitle} empty={u.empty} actions={u.Actions && <u.Actions/>}/>
       </>}/>
-    {u.After && <u.After/>}
+    {u.follow && <Follow/>}
+  </>;
+}
+
+/** A discrete pass's list: every row through its filter, its own decorated. */
+function DiscreteList({view}: {view: DiscreteView}){
+  useStore();
+  useVideo();
+  const u = DISCRETE_UI[view], x = PASS_DEFS[view].discrete!;
+  const n = itemNav(view);
+  const own = u.own?.(), shared = sharedRow(view);
+  const decorate = (it: Source): Partial<LogRow> => x.own(it) ? own?.(it) ?? {} : shared(it);
+  return <>
+    {u.Above && <u.Above/>}
+    <MatchList list={x.list} half={view === 'review' ? state.currentHalf : 'all'} todo={x.todo} openId={n.open?.id ?? null}
+      onOpen={it => openItem(view, it)} decorate={decorate} title={u.listTitle} empty={u.empty} actions={u.Actions && <u.Actions/>}/>
   </>;
 }
 
@@ -333,7 +352,7 @@ function traceRow(x: Item): Partial<LogRow> {
   };
 }
 
-export function TrackCard(){
+function TraceList(){
   useStore();
   useVideo();
   const deleteAll = () => {
@@ -342,13 +361,17 @@ export function TrackCard(){
     if(!confirm('Delete all '+n+' tracked changes on this match'+(isSharing() ? ', for everyone on it' : '')+'? Veo\'s own markers stay. Undo last puts them back.')) return;
     say('track', 'Deleted '+removeAllMarks()+'. Undo last puts them back.');
   };
+  return <MatchList list="track" todo={traceTodo} decorate={traceRow} timed="track" className="lt-track-log" title="Tracked so far" empty="Nothing tracked yet."
+    actions={<button className="lt-delall" onClick={deleteAll} title="Delete everything tracked on this match (Veo's own markers stay). Undo puts it back.">Delete all</button>}
+    above={<Nudge/>}/>;
+}
+
+/** Trace's card: its tag pad (the list is the panel's: `PassList`). */
+export function TrackCard(){
   return <div className="card lt-track">
     <h3>Trace — ball position, live / dead, clock <Info tip={TRACK_TIP}/></h3>
     <TagPad view="track"/>
     <p className="lt-vidmap-msg"><Msg k="track"/></p>
-    <MatchList list="track" todo={traceTodo} decorate={traceRow} timed="track" className="lt-track-log" title="Tracked so far" empty="Nothing tracked yet."
-      actions={<button className="lt-delall" onClick={deleteAll} title="Delete everything tracked on this match (Veo's own markers stay). Undo puts it back.">Delete all</button>}
-      above={<Nudge/>}/>
   </div>;
 }
 
@@ -380,13 +403,37 @@ function tagRow(x: Item): Partial<LogRow> {
   };
 }
 
-export function TagLogCard(){
+function TagList(){
   useStore();
-  return <div className="card lt-taglog">
-    <MatchList list="tag" todo={tagTodo} decorate={tagRow} timed="tag" className="lt-track-log" empty="Nothing tagged against the video yet."
-      title={<>Tagged so far <Info tip="Tap a row to play from it. Dashed rows still want something, however they were tagged: a suggestion Live Tag worked out (✓ takes it), or a question such as whose penalty it was. Each says which pass will ask it. ⇆ moves a suggestion's time; once moved, it stays put when Track changes."/></>}
-      above={<><Nudge/><p className="lt-vidmap-msg"><Msg k="nudge"/></p></>}/>
-  </div>;
+  return <MatchList list="tag" todo={tagTodo} decorate={tagRow} timed="tag" className="lt-track-log" empty="Nothing tagged against the video yet."
+    title={<>Tagged so far <Info tip="Tap a row to play from it. Dashed rows still want something, however they were tagged: a suggestion Live Tag worked out (✓ takes it), or a question such as whose penalty it was. Each says which pass will ask it. ⇆ moves a suggestion's time; once moved, it stays put when Track changes."/></>}
+    above={<><Nudge/><p className="lt-vidmap-msg"><Msg k="nudge"/></p></>}/>;
+}
+
+/* ---- the event list: below the pass, beside the panel, or in a window ---- */
+
+/* The continuous passes' own lists; every discrete pass's is DiscreteList. */
+const CONTINUOUS_LISTS: Partial<Record<View, () => ReactNode>> = {track: () => <TraceList/>, tag: () => <TagList/>};
+
+/** The pass's event list, wherever it's shown. */
+export function PassList({view}: {view: View}){
+  const d = PASS_DEFS[view];
+  if(d.discrete) return <DiscreteList view={view as DiscreteView}/>;
+  return CONTINUOUS_LISTS[view]?.() ?? <p className="empty">No event list on this pass.</p>;
+}
+
+/** The list in its place, with the buttons that move it in its head
+    (`ListTools`): ◧ Beside / ⬓ Below on Trace and Tag, ✕ on a discrete
+    pass, Dock ‹ in its own window. Every pop-out window is in Windows ▾. */
+export function ListPane({view, where}: {view: View; where: 'below' | 'side' | 'window'}){
+  useStore();
+  const continuous = PASS_DEFS[view].kind === 'continuous';
+  const tools = where === 'window'
+    ? <button className="lt-list-btn" onClick={() => closeWindow('list')} title="Close this window: the list goes back to the panel">Dock ‹</button>
+    : continuous
+      ? <button className="lt-list-btn" onClick={() => toggleListSide(view)} title={where === 'side' ? 'Put the list back under the tag pad' : 'Move the list beside the panel'}>{where === 'side' ? '⬓ Below' : '◧ Beside'}</button>
+      : <button className="lt-list-btn" onClick={() => toggleListSide(view)} title="Close the list">✕</button>;
+  return <ListTools value={tools}><div className={'card lt-listcard lt-list-'+where}><PassList view={view}/></div></ListTools>;
 }
 
 /* ---- the view options: what's drawn over the video ---- */

@@ -16,13 +16,12 @@ import { state } from './state';
 import { changed } from './store';
 import type { EventType, TagEvent, TrackMark } from './types';
 import { CATALOGUE, attrOpts, cleanValue, def, liveAttrs, needsReview, openQuestions, playOnFor, isRejected } from './catalogue';
-import { canSeek, playVideo, seekVideo } from './clock';
 import { offenceTime } from './track';
 import { acceptAll, acceptSuggestion, suggestFromTrack, suggestionWhy } from './engines';
 import { isClickStep, pendingStep, syncGoalPoints } from './measure';
-import { shifted, type Span } from './clip';
+import { playClip, type Span } from './clip';
 import { chooseField, detailFields, stageTodo, type FieldRow, type FieldSpec } from './fields';
-import { itemTime, listItems, plainClip, setTodoOnly, sourceById, type Item } from './listFilter';
+import { itemTime, listItems, plainClip, sourceById, type Item } from './listFilter';
 import { removeEvent, saveEdit } from './tagging';
 import { flash } from './flash';
 import { DIGITS, bind, runKey, type Binding } from './keys';
@@ -59,12 +58,9 @@ export const openEvent = (): TagEvent | null => state.events.find(e => e.id === 
 /* Play a row's clip: from just before it to just after, then paused
    (the play follower) to wait for the answer, whatever the video control
    is playing. */
-function playClip(e: Item){
+function playOwn(e: Item){
   const c = reviewClipOf(e);
-  if(!c || !canSeek()) return;
-  state.clip = e.id;
-  seekVideo(shifted(e.id, c).start);
-  playVideo();
+  if(c) playClip(e.id, c);
 }
 
 /* Open a row (an event, or a mark the filter shows). From a tap or a step
@@ -74,7 +70,7 @@ function open(e: Item | null | undefined, play: boolean){
   state.clip = null;
   state.reviewId = e?.id ?? null;
   if(e) state.reviewNowId = e.id;
-  if(e && play) playClip(e);
+  if(e && play) playOwn(e);
   changed();
 }
 
@@ -90,17 +86,6 @@ function neighbour(dir: 1 | -1, toReview = false): Item | null {
 
 /* ---- following the video ---- */
 
-/* Pass 3 playing its queue (the video control's Queue): only events still
-   wanting something; each plays as its clip, and answering it plays the
-   next. */
-
-/** Queue chosen: list only those to review, and play the first. */
-export function startReviewQueue(){
-  setTodoOnly('review', true);
-  const first = openEvent() && toDetail(openEvent()!) ? openEvent() : neighbour(1, true);
-  open(first, true);
-}
-
 /** The clip playing, by its own event, so the card following the video
     on to the next can't run it on. The Veo tab's play follower (ext/
     play.ts) stands aside while it plays, ends it at its end (pausing,
@@ -108,20 +93,16 @@ export function startReviewQueue(){
 export const reviewClipOf = (e: Item): Span | null => isMark(e) ? plainClip(e)
   : e.videoTime != null ? {start: Math.max(0, offenceTime(e)! - LEAD), end: e.videoTime + tailFor(e)} : null;
 
-/** Each window showing Review, as the video moves. The event it has
-    reached (allowing for the lead-in we seek to) is noted; while it plays,
-    and with Follow video on, it opens in the card. Paused, nothing moves,
-    so an event can be edited in peace. */
-export function followVideo(seconds: number, playing: boolean){
+/** Each window showing Review, as the video moves: the event it has
+    reached (allowing for the lead-in we seek to), marked ▶ in the list.
+    Opening it in the card as the video plays is every discrete pass's
+    (ext/passes.ts followItem), not Review's own. */
+export function followVideo(seconds: number){
   let now: Item | null = null;
   for(const e of reviewItems()) if((isMark(e) || e.videoTime != null) && itemTime(e) <= seconds + LEAD + 0.2) now = e;
   const id = now?.id ?? null;
   if(id === state.reviewNowId) return;
   state.reviewNowId = id;
-  // A clip playing keeps its own event open, though it runs into the next.
-  if(playing && state.listFollow && now && !state.clip && now.id !== state.reviewId){
-    state.reviewId = now.id;
-  }
   changed();
 }
 
@@ -269,7 +250,7 @@ export function reviewAcceptAll(){
 export function reviewPlayClip(){
   const e = state.reviewId ? sourceById(state.reviewId) : undefined;
   if(!e) return;
-  playClip(e);
+  playOwn(e);
   changed();
 }
 

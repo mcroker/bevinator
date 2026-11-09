@@ -18,6 +18,17 @@ export function shifted(id: string, s: Span): Span {
   return {start, end: Math.max(start + 1, s.end + m.end)};
 }
 
+/** The one way an item's clip plays, on every discrete pass and in both
+    builds: it's the clip on show (`state.clip`), played from its start as
+    moved (or `from`, inside it); the play follower (ext/play.ts) pauses at
+    its end for the answer. What differs per pass is only the span. */
+export function playClip(id: string, span: Span, from?: number){
+  if(!canSeek()) return;
+  state.clip = id;
+  seekVideo(from ?? shifted(id, span).start);
+  playVideo();
+}
+
 /** How far one end has been moved, for the card ("−3 s"). */
 export const clipShift = (id: string, which: 'start' | 'end') => state.clipMore?.id === id ? state.clipMore[which] : 0;
 
@@ -30,7 +41,7 @@ export function moveClip(id: string, base: Span, which: 'start' | 'end', by: num
   state.clipMore = {...m, [which]: m[which] + by};
   const c = shifted(id, base);
   const t = currentVideoSeconds();
-  if(which === 'start'){ state.clip = id; seekVideo(c.start); playVideo(); }
+  if(which === 'start') playClip(id, base);
   else if(by > 0 && t !== undefined && t >= c.start && t < c.end){ state.clip = id; playVideo(); }
   changed();
 }
@@ -46,8 +57,6 @@ export function playKick(id: string, base: Span, kick: number){
     const m = state.clipMore?.id === id ? state.clipMore : {id, start: 0, end: 0};
     state.clipMore = {...m, end: m.end + kick + KICK_AFTER - c.end};
   }
-  state.clip = id;
-  seekVideo(Math.max(shifted(id, base).start, kick - 3));
-  playVideo();
+  playClip(id, base, Math.max(shifted(id, base).start, kick - 3));
   changed();
 }

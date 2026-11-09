@@ -8,8 +8,7 @@ import { state, type PlayFilter, type View } from '../state';
 import { changed } from '../store';
 import { playFilter } from '../play-filter';
 import { gameSpans, liveSpans } from '../track';
-import { startReviewQueue } from '../review';
-import { PASS_DEFS, questionKey } from './passes';
+import { PASS_DEFS, followItem, nextToDo } from './passes';
 import { pushProgress } from '../sync/sync';
 import { createPlaylist, type Segment } from './playlist';
 
@@ -51,7 +50,8 @@ export function spanLength(segs: Segment[]): string {
 
 export function setPlayFilter(view: View, f: PlayFilter){
   state.play = {...state.play, [view]: f};
-  if(view === 'review' && f === 'queue') startReviewQueue();
+  // Queue chosen on a discrete pass: on to its first still to do, as ›› does.
+  if(PASS_DEFS[view].kind === 'discrete' && f === 'queue') nextToDo(view);
   changed();
 }
 
@@ -92,20 +92,16 @@ function createProgress(){
   };
 }
 
-/** The Veo tab's (or the harness's) playlist, run on each time update. A
-    question on screen when it would skip on: stop there instead, and make
-    the jump once it's answered (passes.ts afterAnswer). */
+/** The Veo tab's (or the harness's) playlist, run on each time update.
+    Two kinds of pass, two behaviours, the same for every pass of a kind:
+    - discrete (Confirm, Check, Details, Timing, Players): each item opened
+      plays its clip and pauses at its end for the answer; Play pressed
+      between items plays on, and the item the video reaches opens in the
+      box (`followItem`);
+    - continuous (Trace, Tag): plays on through its filter's spans.
+    Nothing here is one pass's own. */
 export function createPlayFollower(seek: (s: number) => void, pause: () => void){
-  let stopEach = false;
-  const playlist = createPlaylist(seek, pause, next => {
-    if(stopEach){ pause(); return true; }
-    if(!questionKey()) return false;
-    pause();
-    state.pausedForAsk = true;
-    state.heldJump = next;
-    changed();
-    return true;
-  });
+  const playlist = createPlaylist(seek, pause);
   const strict = createPlaylist(seek, pause, undefined, true);
   let sig = '', choice = '';
   const progress = createProgress();
@@ -113,18 +109,19 @@ export function createPlayFollower(seek: (s: number) => void, pause: () => void)
     progress(t, playing);
     const view = state.view, f = playFilter(view), def = PASS_DEFS[view];
     /* The open item's clip (opened by a step, a tap, ▶) plays whole,
-       whatever the filter. At its end it's over, and with the pass's
-       `stopAfterClip` playback pauses there for the answer; a seek out of
-       it ends it where it is. */
+       whatever the filter. At its end it's over, and on a discrete pass
+       playback pauses there for the answer; a seek out of it ends it
+       where it is. */
     const clip = def.clip?.now();
     if(clip){
       if(!playing) return;
       if(t >= clip.start - 1 && t < clip.end) return;
       def.clip!.end();
-      if(t >= clip.end && t <= clip.end + 5 && def.play?.stopAfterClip) pause();
+      if(t >= clip.end && t <= clip.end + 5 && def.kind === 'discrete') pause();
       changed();
       return;
     }
+    if(def.kind === 'discrete') followItem(view, t, playing);
     const spans = f === 'all' ? null : filterSpans(view, f, duration);
     // Game time is strict: playback is moved out of the gaps even when it starts there.
     const s = view+'|'+f+'|'+(spans ?? []).map(x => x.start.toFixed(1)+'-'+x.end.toFixed(1)).join(',');
@@ -132,8 +129,8 @@ export function createPlayFollower(seek: (s: number) => void, pause: () => void)
     if(view+'|'+f !== choice){ choice = view+'|'+f; playlist.fresh(); }
     if(s !== sig){
       sig = s;
-      // A pass answering one thing at a time stops at each window's end for the answer.
-      stopEach = f === 'queue' && !!def.play?.stopAfterClip;
+      // Only the open item's clip stops for the answer (above): Play
+      // pressed between items plays on, through Queue's windows too.
       playlist.set(f === 'game' ? null : spans);
       strict.set(f === 'game' ? spans : null);
     }

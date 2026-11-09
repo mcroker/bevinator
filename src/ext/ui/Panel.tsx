@@ -13,13 +13,14 @@ import { modeClasses } from '../../ui/WebApp';
 import { HalfToggle, ResumeNote, Tabs, UndoBar } from '../../ui/Top';
 import { AttackPanel, DefencePanel, ScoringPanel, SetPiecePanel } from '../../ui/TagPanels';
 import { ReportPanel } from '../../ui/Report';
-import { StatsWindow } from '../../ui/StatsWindow';
 import { openReview } from '../../review';
 import { getVideo, halvesKnown } from '../../session/video';
-import { setView, toggleKeys } from '../passes';
+import { PASS_DEFS, listPlace, setView, toggleKeys, toggleListSide } from '../passes';
 import { KeysPane } from './Keys';
-import { ControlDetach, NowBar } from './PlayBar';
-import { DiscreteCard, PassBar, PTagCard, SetupCard, TagLogCard, TrackCard, VeoEvents, ViewOptions } from './Cards';
+import { NowBar } from './PlayBar';
+import { DiscreteCard, ListPane, PassBar, PTagCard, SetupCard, TrackCard, VeoEvents, ViewOptions } from './Cards';
+import { WINDOWS, WIN_KINDS } from '../../windowDefs';
+import { closeWindow, openWindow, windowOpen } from '../../windows';
 import appCss from '../../styles.css?inline';
 import extCss from '../ext.css?inline';
 
@@ -33,21 +34,13 @@ export const PANEL_CSS = appCss
   .replace(/@media\s*\(max-width/g, '@container (max-width')
   + extCss;
 
+/* Every other window (the timeline, the list, the maps, …) opens from
+   Windows ▾, the same way in every build (windows.ts). */
 export interface PanelControls {
   /** Docked: hide the panel (Veo full width). Detached: dock it again. */
   hide(): void;
-  /** Docked: move the panel to its own window. */
-  detach?(): void;
   /** Docked and hidden: the tab on the right edge brings it back. */
   show?(): void;
-  /** Open the timeline in a window of its own. */
-  timeline?(): void;
-  /** Open the keys pane in a window of its own. */
-  keys?(): void;
-  /** Open the video control in a window of its own. */
-  control?(): void;
-  /** Open the stats in a window of their own. */
-  stats?(): void;
 }
 
 /* The view options (what's drawn over the video, the tab's list filter,
@@ -66,16 +59,48 @@ function ViewMenu(){
   </span>;
 }
 
+/* Every window beside the panel, in one menu: lit while open (choosing
+   it again brings it to the front), ✕ to close it. */
+function WindowsMenu(){
+  const open = state.windowsMenu;
+  const set = (on: boolean) => { state.windowsMenu = on; changed(); };
+  return <span className="lt-viewmenu">
+    <button className={'lt-hide'+(open ? ' on' : '')} onClick={() => set(!open)} aria-expanded={open}
+      title="Open the timeline, the event list, the maps, the stats, the keys or the match bar in a window of its own">Windows ▾</button>
+    {open && <>
+      <div className="lt-pop-shade" onClick={() => set(false)}/>
+      <div className="lt-pop lt-winmenu">{WIN_KINDS.filter(k => WINDOWS[k].menu).map(k => {
+        const on = windowOpen(k);
+        return <div key={k} className={'lt-winrow'+(on ? ' on' : '')}>
+          <button className="lt-winopen" onClick={() => { set(false); openWindow(k); }} title={WINDOWS[k].tip+(on ? ' (open: bring it to the front)' : '')}>
+            {WINDOWS[k].name}<span>{on ? 'open ↗' : '⧉'}</span></button>
+          {on && <button className="lt-winclose" onClick={() => closeWindow(k)} title={'Close the '+WINDOWS[k].name.toLowerCase()+' window'}>✕</button>}
+        </div>;
+      })}</div>
+    </>}
+  </span>;
+}
+
+/* List ◧: the event list beside the panel, or not (a discrete pass's
+   starts hidden, a continuous one's under the pad). In a window, it
+   brings that to the front. */
+function ListButton(){
+  const place = listPlace();
+  if(PASS_DEFS[state.view].kind === 'special') return null;
+  return <button className={'lt-hide'+(place === 'side' || place === 'out' ? ' on' : '')} onClick={() => place === 'out' ? openWindow('list') : toggleListSide()}
+    title={place === 'out' ? 'The list is in its own window: bring it to the front' : place === 'side' ? 'Put the list away from beside the panel' : 'Show the event list beside the panel'}>List ◧</button>;
+}
+
 function Head({controls}: {controls: PanelControls}){
   const env = useEnv();
   return <div className="lt-head">
     <span>Live Tag<span className="ver">V{APP_VERSION.split('.')[0]}</span></span>
     <span className="lt-head-btns">
+      <ListButton/>
       <ViewMenu/>
+      <WindowsMenu/>
       <button className={'lt-hide'+(state.keysOpen ? ' on' : '')} onClick={toggleKeys} title="The keyboard shortcuts for this view (?)">Keys ⌨</button>
-      {controls.timeline && <button className="lt-hide" onClick={controls.timeline} title="Open a timeline of the match in its own window: Track's play and every tag against the video, following it. Put it on a second screen.">Timeline ⧉</button>}
-      {controls.stats && <button className="lt-hide" onClick={controls.stats} title="Open the stats in their own window: H1, H2 and the match side by side (possession, time in each zone and the rest), kept up to date as you tag. Put it on a second screen.">Stats ⧉</button>}
-      {controls.detach && <button className="lt-hide" onClick={controls.detach} title="Move Live Tag to its own window, with Veo full width here. It stays in step with this tab, which keeps the video.">Detach ⧉</button>}
+      {!env.detached && <button className="lt-hide" onClick={() => openWindow('panel')} title="Move Live Tag to its own window, with Veo full width here. It stays in step with this tab, which keeps the video.">Detach ⧉</button>}
       <button className="lt-hide" onClick={controls.hide} title={env.detached ? 'Put Live Tag back beside the video' : 'Hide Live Tag and show Veo full width'}>{env.detached ? 'Dock ‹' : 'Hide ›'}</button>
     </span>
   </div>;
@@ -83,7 +108,7 @@ function Head({controls}: {controls: PanelControls}){
 
 /* What each pass shows, under the match bar: its
    cards, in order. What it does is its definition (passes.ts PASS_DEFS). */
-const PASS_CARDS: Record<View, (edit: (id: string) => void, controls: PanelControls) => ReactNode> = {
+const PASS_CARDS: Record<View, (edit: (id: string) => void) => ReactNode> = {
   setup: () => <SetupCard/>,
   confirm: () => <DiscreteCard view="confirm"/>,
   track: () => <TrackCard/>,
@@ -96,12 +121,11 @@ const PASS_CARDS: Record<View, (edit: (id: string) => void, controls: PanelContr
     <AttackPanel active={state.tab === 'attack'}/>
     <SetPiecePanel active={state.tab === 'setpiece'}/>
     <ScoringPanel active={state.tab === 'scoring'}/>
-    <TagLogCard/>
   </>,
   review: () => <DiscreteCard view="review"/>,
   rucks: () => <DiscreteCard view="rucks"/>,
   players: () => <DiscreteCard view="players"/>,
-  stats: (edit, controls) => <ReportPanel active onEdit={edit} popOut={controls.stats}/>,
+  stats: edit => <ReportPanel active onEdit={edit} popOut={() => openWindow('stats')}/>,
 };
 
 function Panel({controls}: {controls: PanelControls}){
@@ -111,7 +135,11 @@ function Panel({controls}: {controls: PanelControls}){
   const cls = 'app veo-mode'+modeClasses()+' '+v+'-view'+(state.allTags ? ' all-tags' : '')
     +(halvesKnown(getVideo()?.halfStarts ?? []) ? '' : ' no-halves')+(getVideo()?.cam ? ' has-camera' : '');
   const edit = (id: string) => { openReview(id); setView('review'); };
-  return <><div className="lt-body"><div className="lt-scroll">
+  const place = listPlace(v);
+  // The panel is the screen's height: the header and the match bar at the
+  // top, Undo last at the bottom, the pass between; only the event list
+  // scrolls (Setup's and Report's pages scroll in their place).
+  return <><div className={'lt-body lt-panel'+(place === 'side' ? ' lt-side' : '')}><div className="lt-main">
     <Head controls={controls}/>
     <div className={cls}>
       <PassBar/>
@@ -119,12 +147,17 @@ function Panel({controls}: {controls: PanelControls}){
       <ResumeNote/>
       <NowBar/>
       <div className="viewnote">Match view — showing H1 and H2 combined. Tagging is disabled here because every event has to belong to a half; switch back to H1 or H2 to carry on tagging.</div>
-      {PASS_CARDS[v](edit, controls)}
+      <div className={'lt-pass lt-pass-'+PASS_DEFS[v].kind}>
+        {PASS_CARDS[v](edit)}
+        {place === 'below' && <ListPane view={v} where="below"/>}
+        {place === 'out' && PASS_DEFS[v].kind === 'continuous' && <p className="lt-vc-out">Event list: in its own window</p>}
+      </div>
       <VeoEvents/>
     </div>
     <UndoBar/>
+    {state.keysOpen && <KeysPane/>}
   </div>
-  {state.keysOpen && <KeysPane detach={controls.keys}/>}
+  {place === 'side' && <div className={'lt-sidelist app veo-mode'+modeClasses()+' '+v+'-view'}><ListPane view={v} where="side"/></div>}
   </div>
   {controls.show && <button className="lt-tab" onClick={controls.show} title="Show Live Tag">Live Tag</button>}
   </>;
@@ -142,21 +175,18 @@ function shadow(host: HTMLElement, css: string){
   return {root, box};
 }
 
-/** One of the windows opened from the panel (the timeline, keys, video
-    control, stats): `node` full width, in the panel's styles plus `css`. */
+/** A window beside the panel (ui/windows.tsx mountWin): `node` full
+    width, in the panel's styles plus `css`. */
 export function mountWindow(host: HTMLElement, node: ReactNode, css = ''){
   host.style.setProperty('--livetag-w', '100vw');
   createRoot(shadow(host, PANEL_CSS + css).box).render(node);
 }
 
-export function mountStatsWindow(host: HTMLElement){
-  mountWindow(host, <StatsWindow/>);
-}
 
 /** The panel in a shadow root on `host`, styled as the docked panel. */
 export function mountPanel(host: HTMLElement, env: Env, controls: PanelControls): {root: ShadowRoot; react: Root} {
   const {root, box} = shadow(host, PANEL_CSS);
   const react = createRoot(box);
-  react.render(<EnvContext.Provider value={env}><ControlDetach value={controls.control ?? null}><Panel controls={controls}/></ControlDetach></EnvContext.Provider>);
+  react.render(<EnvContext.Provider value={env}><Panel controls={controls}/></EnvContext.Provider>);
   return {root, react};
 }
