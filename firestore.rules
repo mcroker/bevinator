@@ -67,10 +67,10 @@ service cloud.firestore {
         // workflow.ts: a preset or Custom, and Custom's settings (lists of keys).
         && (!('workflow' in data()) || data().workflow in ['simple', 'default', 'full', 'custom'])
         && (!('custom' in data()) || (data().custom is map && data().custom.size() <= 4))
-        // The sport (src/sports): written only when it isn't rugby. Set once (a
-        // recording opened before its sport was known has none), never changed after.
-        && (!('sport' in data()) || shortString(data().sport, 20))
-        && (request.method == 'create' || !('sport' in resource.data) || resource.data.sport == data().get('sport', ''));
+        // The sport (src/sports): written when it isn't the default, or by
+        // Setup's Set sport, which the app allows only while nothing is
+        // tagged (these rules can't count the events), so it may change.
+        && (!('sport' in data()) || shortString(data().sport, 20));
       // Matches are never deleted from the app.
 
       match /events/{eventId} {

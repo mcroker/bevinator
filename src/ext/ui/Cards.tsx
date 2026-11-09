@@ -3,6 +3,8 @@
    ext/passes.ts and the app's own modules, so they work the same docked
    on Veo's page and in a detached window. */
 
+import { sportLocked } from '../../sportChoice';
+import { SPORT_KEYS, SPORTS } from '../../sports';
 import { useState, type ReactNode } from 'react';
 import { state, type MsgKey, type View } from '../../state';
 import type { TagEvent, TrackMark } from '../../types';
@@ -94,6 +96,7 @@ export function SetupCard(){
     <AddEvent view="setup"/>
     <div className="meta-inputs lt-names"><NameInputs/></div>
     <ul className="lt-check">
+      <SportPick/>
       <Check ok={named} title="Team names" text={named ? state.team+' v '+state.opp : 'Fill in both above'}/>
       <Check ok={halves} title="Halves" text={halves ? 'From the Half start markers' : 'Veo hasn\'t marked both half starts: mark them at the head of Confirm'}/>
       <Check ok={!!state.date} title="Date" text={state.date ? fmtDate(state.date)+(state.time ? ', kick-off '+state.time : '') : 'Not set'}>
@@ -511,3 +514,17 @@ export function VeoEvents(){
   </details>;
 }
 
+
+/* Setup's sport: the recording's, from Veo's match data where it says,
+   set here while nothing is tagged. Setting another reloads the page into
+   it (sportChoice.ts, on the host). With one sport in the build, it's
+   only shown. */
+function SportPick(){
+  useStore();
+  const locked = sportLocked(), many = SPORT_KEYS.length > 1;
+  return <li className="lt-chk-mode"><span className="ck">·</span><span className="ct">Sport</span>
+    {many ? <select className="lt-sport" value={state.sport} disabled={locked} onChange={e => command('setSport', e.target.value)}
+      title={locked ? 'Set while nothing is tagged: what has been is the sport\'s' : 'The recording\'s sport. Setting another reloads the page into it, for everyone on the match.'}>
+      {SPORT_KEYS.map(k => <option key={k} value={k}>{SPORTS[k].name}</option>)}
+    </select> : <span>{SPORTS[state.sport]?.name ?? state.sport}</span>}</li>;
+}

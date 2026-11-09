@@ -13,7 +13,9 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   const tab = typeof msg.tab === 'number' ? msg.tab : sender.tab?.id;
   if(tab === undefined) return;
   const kind: WinKind = isWinKind(msg.kind) ? msg.kind : 'panel';
-  const url = chrome.runtime.getURL('panel.html')+'?tab='+tab+'&slug='+encodeURIComponent(msg.open)+'&kind='+kind;
+  // Its sport: the window boots on it before it loads the app (panel.tsx).
+  const sport = typeof msg.sport === 'string' && /^[a-z]{1,20}$/.test(msg.sport) ? '&sport='+msg.sport : '';
+  const url = chrome.runtime.getURL('panel.html')+'?tab='+tab+'&slug='+encodeURIComponent(msg.open)+'&kind='+kind+sport;
   const size = WINDOWS[kind].size;
   // 'normal': from a full-screen Veo window (macOS), a new one would open
   // full screen too.

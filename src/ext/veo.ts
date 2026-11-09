@@ -8,6 +8,8 @@
 import skinCss from './veo-skin.css?inline';
 import { htmlVideoPlayer, type Cue, type CueKind, type SourceInfo, type VideoSource } from './source';
 import { sport } from '../sports';
+import { matchSlug } from './veoSport';
+export { matchSlug };
 import { veoCameraModel, type CameraData, type Mat3, type Vec3 } from './veoCamera';
 
 export interface VeoMarker { label: string; seconds: number; }
@@ -28,10 +30,6 @@ const kindOf = (label: string) => {
 };
 export const delayFor = (label: string) => kindOf(label)?.delay ?? 0;
 
-export function matchSlug(path = location.pathname): string | null {
-  const m = path.match(/^\/matches\/([^/]+)/);
-  return m ? m[1] : null;
-}
 
 /** Looked up fresh every time; React may swap the element. */
 export function findVideo(): HTMLVideoElement | null {

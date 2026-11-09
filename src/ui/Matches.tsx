@@ -3,6 +3,7 @@
    is shared from its first tap. Firestore is the host window's: the
    buttons in any window run there (app.ts). */
 
+import { matchHash } from '../webSport';
 import { useEffect, useState } from 'react';
 import { state } from '../state';
 import { useStore } from './hooks';
@@ -81,7 +82,7 @@ export function MatchBar(){
   useStore();
   const sh = state.share;
   const [label, cls] = SHARE_LABELS[sh.status];
-  const link = () => location.origin + location.pathname + '#m=' + sh.code;
+  const link = () => location.origin + location.pathname + matchHash(sh.code);
   const copy = () => navigator.clipboard.writeText(link()).then(() => flashShareMsg('Link copied')).catch(() => flashShareMsg(link()));
   return <div className="sharebar on" id="shareBar">
     <button className="ghost" onClick={() => command('leaveMatch')}>‹ Matches</button>

@@ -4,6 +4,7 @@
    tagging at once never overwrite each other. A window applies what it
    receives through the sanitiser, as it would a file. */
 
+import { isPageSport } from '../sports';
 import { state } from '../state';
 import type { CameraSetup, Capture, MapItem, MatchCard, Observations, Player, Snapshot, TagEvent, TrackMark, Workflow } from '../types';
 import {
@@ -29,6 +30,8 @@ export interface MatchFields {
   summary?: string;
   date?: string;
   time?: string;
+  /** Setup's Set sport: every window reloads into it (isPageSport). */
+  sport?: string;
   /** This person's progress moved (state.progress): the host writes it as their entry on the match doc. */
   progress?: true;
 }
@@ -125,6 +128,8 @@ export function applyOp(op: Op): boolean {
 
 export function applyMatchFields(f: MatchFields){
   if(!f || typeof f !== 'object') return;
+  // Another sport: this window reloads into it, so nothing else is read here.
+  if('sport' in f && !isPageSport(f.sport)) return;
   if('team' in f) state.team = cleanName(f.team);
   if('opp' in f) state.opp = cleanName(f.opp);
   if('squad' in f) state.squad = cleanSquad(f.squad);

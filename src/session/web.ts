@@ -59,7 +59,8 @@ function takeOver(){
 /** Open another window on this match: the app, or with `kind` 'stats'
     the Stats window (main.tsx), at its size in the window table. */
 export function openWindow(kind?: 'stats'){
-  const url = location.href.replace(/[?#].*$/, '') + (kind ? '?kind='+kind : '');
+  // The address's hash too: it names the match's sport, which the window boots on.
+  const url = location.href.replace(/[?#].*$/, '') + (kind ? '?kind='+kind : '') + location.hash;
   const size = kind ? WINDOWS[kind].size : null, s = size && size !== 'strip' ? size : {width: 520, height: 900};
   window.open(url, '_blank', 'popup,width='+s.width+',height='+s.height);
 }

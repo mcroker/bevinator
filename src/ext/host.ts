@@ -7,6 +7,8 @@
    A capability the source lacks is simply never there: no cues, no camera
    (no placing on the video), no match info (Setup asks). */
 
+import { setSport } from '../sportChoice';
+import type { SportKey } from '../sports';
 import { startApp } from '../app';
 import { state } from '../state';
 import { changed, subscribe } from '../store';
@@ -43,6 +45,8 @@ export interface HostDeps {
   /** Right after the session starts, before the panel mounts: the build's
       windows, sign-in, the club. */
   afterStart?(): void;
+  /** Setup's Set sport: keep the sport where this build's boot reads it (content.ts, harness.tsx), before the page reloads. */
+  keepSport?(key: SportKey): void | Promise<void>;
 }
 
 /** Mounts the app on a recording. Returns its cleanup, or null if the
@@ -118,6 +122,7 @@ export async function mountRecording(source: VideoSource, key: string, deps: Hos
   onCommand('toggleLines', () => videoPlace?.toggleLines());
   onCommand('calibrate', () => videoPlace?.calibrate());
   onCommand('toggleAttack', () => videoPlace?.toggleAttack());
+  onCommand('setSport', (key: unknown) => { void setSport(key, k => deps.keepSport?.(k)); });
 
   /* The video's clicks, buttons and overlay follow the pass on
      show, wherever it was chosen. */

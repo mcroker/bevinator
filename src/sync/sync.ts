@@ -150,10 +150,37 @@ let itemsSnap: QuerySnapshot<DocumentData> | null = null;
 let marksSnap: QuerySnapshot<DocumentData> | null = null;
 let lastObs: Observations = {};
 
+/* A match doc with no sport is the default sport's (every match from
+   before there was a choice), unless it's a recording opened before its
+   sport was known, with nothing tagged. On a page of another sport it's
+   held until every part of the match is in: then, with nothing tagged
+   but open suggestions, it's claimed for this page's sport; else the page
+   reloads into the default. */
+let heldDoc: DocumentData | null = null;
+function claimSport(){
+  if(!heldDoc || !matchLoaded()) return;
+  const d = heldDoc;
+  heldDoc = null;
+  const tagged = !!marksSnap?.size || !!eventsSnap?.docs.some(x => { const e = x.data(); return !e.auto?.from || e.verdict; });
+  if(tagged){ isPageSport(undefined); return; }
+  write(updateDoc(matchRef(), {sport: pageSport()}));
+  applyMatch({...d, sport: pageSport()});
+  changed();
+}
+
+/** Setup's Set sport (nothing tagged yet): the match's sport, to the other
+    windows and on the match doc, awaited, as the page reloads into it
+    straight after (the extension's Firestore cache is in memory). */
+export async function saveSport(key: SportKey){
+  state.sport = key;
+  publish({k: 'match', f: {sport: key}});
+  if(matchId) await updateDoc(matchRef(), {sport: key}).catch(() => {});
+}
+
 function listen(){
   const id = matchId;
   const opts = {includeMetadataChanges: true};
-  const guard = <T>(fn: (s: T) => void) => (s: T) => { if(matchId === id) fn(s); };
+  const guard = <T>(fn: (s: T) => void) => (s: T) => { if(matchId === id){ fn(s); claimSport(); } };
   unsubs.push(
     onSnapshot(matchRef(), opts, guard(s => {
       track('match', s.metadata);
@@ -190,6 +217,8 @@ function snapChanged(name: string, s: QuerySnapshot<DocumentData>){
 }
 
 function applyMatch(d: DocumentData){
+  // No sport on a page of another than the default: held until the whole match is in (claimSport).
+  if(!d.sport && pageSport() !== DEFAULT_SPORT){ heldDoc = d; return; }
   // Of another sport (set on another device), the page reloads into it.
   if(!isPageSport(d.sport)) return;
   if(Array.isArray(d.squad)) state.squad = cleanSquad(d.squad);
@@ -464,6 +493,7 @@ export function forwardOp(op: LocalOp){
       if('veoTimes' in f) write(updateDoc(matchRef(), {veoTimes: state.veoTimes}));
       if('date' in f) write(updateDoc(matchRef(), {date: state.date}));
       if('time' in f) write(updateDoc(matchRef(), {time: state.time}));
+      if('sport' in f) write(updateDoc(matchRef(), {sport: state.sport}));
       if('workflow' in f) write(updateDoc(matchRef(), {workflow: state.workflow, custom: state.custom ?? deleteField()}));
       if(f.progress) writeProgress();
       if('summary' in f){
@@ -647,7 +677,7 @@ function onListenError(e: Error){ setStatus('error', (e as {code?: string}).code
 
 /* In the session's state, so every window of it shows the share bar. */
 function setStatus(s: Status, code?: string){
-  if(s === 'off' || s === 'connecting'){ meta.clear(); reachedServer = false; fromServer.clear(); }
+  if(s === 'off' || s === 'connecting'){ meta.clear(); reachedServer = false; fromServer.clear(); heldDoc = null; }
   status = s;
   const next = {code: matchId, status: s, error: code || ''};
   if(JSON.stringify(next) === JSON.stringify(state.share)) return;
