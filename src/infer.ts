@@ -1,8 +1,8 @@
 /* ---------------------------------------------------------------
    WHAT EVERY ENGINE SHARES — reading the evidence
    Small pure helpers over Trace's clicks and what's tagged, for any
-   sport's engines (src/engines, src/sports/<sport>/engine.ts). The sport's
-   own guessers are its own (rugby's: sports/rugby/guess.ts).
+   sport's engines (src/engines, and the sport's code's `engines`). The
+   sport's own guessers are its own.
 ---------------------------------------------------------------- */
 
 import { state } from './state';

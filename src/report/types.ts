@@ -1,7 +1,7 @@
 /* A report is a template: blocks in order, each shown in the outputs it's
    for. The blocks are every sport's (report/render.ts and the renderers
    draw them); the sport fills them with its metrics and lists its reports
-   (sports/rugby/reports.ts). No report works anything out: the numbers
+   (its code's `reports`). No report works anything out: the numbers
    are stats.ts's and players.ts's, their words report/metric.ts's. */
 
 import type { Half, HalfNum } from '../types';

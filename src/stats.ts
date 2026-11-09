@@ -1,7 +1,7 @@
 /* ---------------------------------------------------------------
    STATS
    The one place the match's numbers come from: the tagged events (the
-   sport's numbers, sports/rugby/stats.ts) and Track's play (flowStats).
+   sport's numbers, its code's `stats`) and Track's play (flowStats).
    Every view and report reads them from here and works nothing out for
    itself. Per-player numbers are players.ts's playerStats. Each is worked
    out once per change (perVersion).
@@ -95,6 +95,6 @@ function counter(evs: TagEvent[]): Counter {
   return {evs, count, countBy};
 }
 
-/** The sport's numbers for a half (sports/rugby/stats.ts), and Track's play. */
+/** The sport's numbers for a half (its code's `stats`), and Track's play. */
 export const computeStats = perVersion((half: Half): MatchStats =>
   ({...sportLogic().stats(counter(inHalf(half))), flow: flowStats(half)}));

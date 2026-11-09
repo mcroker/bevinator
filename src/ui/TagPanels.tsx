@@ -68,7 +68,7 @@ function OutcomePrompt({types}: {types: string[]}){
   </div>;
 }
 
-/* One tagging tab: the sport's cards for a section (sports/rugby/webPanels.ts). */
+/* One tagging tab: the sport's cards for a section (its `webPanels`). */
 export function TagPanel({section, active}: {section: Section; active: boolean}){
   useStore();
   const panel = sport().webPanels[section];

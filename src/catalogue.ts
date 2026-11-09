@@ -8,8 +8,7 @@
    out the numbers it needs by key. The extension's Tag grid is there too
    (`ptag`), with its keys named from KEY (keys.ts). Keep existing keys:
    match files store them.
-   The table is the sport's (sports/rugby/catalogue.ts for rugby, through
-   sport()); this file is what it means and the code that reads it.
+   The table is the sport's (its `catalogue`, through sport()); this file is what it means and the code that reads it.
 ---------------------------------------------------------------- */
 
 import type { Capture, TagEvent } from './types';
@@ -241,7 +240,11 @@ export { US_THEM };
    side without. The guess for a bare dead ball (infer.ts deadReasons) and
    the choices in Check are read from here, in this order (most likely
    first); a new reason is an entry here. Keys are stored on marks. */
-export type Restart = 'scrum' | 'lineout' | 'restartKick' | 'deadKick' | 'play';
+/** How play restarted after a dead ball (track.ts restartOf): the app's
+    own, a dead-ball kick of Trace's (`deadKick`) or play itself (`play`: a
+    click), or a kind the sport's restarts name (a RestartHow's `kind`:
+    rugby's scrum, lineout, restartKick). */
+export type Restart = 'deadKick' | 'play' | (string & {});
 export type Rel = 'had' | 'other';
 export interface DeadReason {
   name: string;
@@ -276,8 +279,7 @@ export interface DeadReason {
       in a 22 (infer.ts deadReasons), and how it would have happened. */
   inGoal?: Partial<Record<Restart, string>>;
 }
-/* A dead-ball reason, by its key: the sport's (sports/rugby/deadReasons.ts
-   for rugby). */
+/* A dead-ball reason, by its key: the sport's (its `deadReasons`). */
 export type Stoppage = string;
 export const DEAD_REASONS: Record<Stoppage, DeadReason> = sport().deadReasons;
 export const STOPPAGE_KEYS = Object.keys(DEAD_REASONS) as Stoppage[];

@@ -2,7 +2,7 @@
    WORDS
    The sport's words in the shared screens: help tips, pass titles, list
    headings and empty lists, button tips and messages that talk about the
-   game (rugby's: sports/rugby/words.ts). The screens are every sport's;
+   game (the sport's `words`). The screens are every sport's;
    what they say about the game is the sport's.
    In a word, {key:action} is that action's key (keyFor, so a letter is
    chosen only in KEY), and {name} a value the caller passes.

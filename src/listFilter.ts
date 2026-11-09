@@ -14,7 +14,7 @@
 import { state, type ListId, type View } from './state';
 import { changed } from './store';
 import type { Half, TagEvent, TrackMark } from './types';
-import { CATALOGUE, EVENT_TYPES, asks, def, isEventType, isRejected, isSuggested, playOnFor } from './catalogue';
+import { CATALOGUE, CENTRE_RESTART, EVENT_TYPES, asks, def, isEventType, isRejected, isSuggested, playOnFor } from './catalogue';
 import type { EngineId } from './engines/types';
 import { sportLogic } from './sports';
 import { engineOf, engines as allEngines, fallbackEngine } from './engines';
@@ -35,10 +35,11 @@ export const itemTime = (x: Item) => isMark(x) ? x.t : eventSeconds(x) ?? Infini
     and Veo's half markers (even a Veo half start Trace's own stands in
     for). Veo's other markers aren't rows: the events made from them are. */
 export function sources(half: Half): Item[] {
-  // A kick-off's restart (R) where a Kick-off event was tagged is the
-  // same moment twice: the event is the row.
+  // The restart from halfway (R: the sport's centre restart, rugby's
+  // kick-off) where an event that starts play was tagged is the same
+  // moment twice: the event is the row.
   const kickOffs = state.events.filter(e => def(e.type).startsPlay && e.videoTime != null).map(e => e.videoTime!);
-  const marks = listMarks(half).filter(m => !(m.how === 'kickOff' && kickOffs.some(t => Math.abs(t - m.t) <= 2))), seen = new Set(marks.map(m => m.id));
+  const marks = listMarks(half).filter(m => !(m.how === CENTRE_RESTART && kickOffs.some(t => Math.abs(t - m.t) <= 2))), seen = new Set(marks.map(m => m.id));
   const all: Item[] = [...state.events.filter(e => half === 'all' || e.half === half), ...marks,
     ...state.external.filter(m => m.kind === 'period' && !seen.has(m.id) && (half === 'all' || m.half === half))];
   return all.sort((a, b) => a.half - b.half || itemTime(a) - itemTime(b));

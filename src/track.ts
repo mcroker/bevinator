@@ -24,7 +24,7 @@ import { sport, type ZoneDef } from './sports';
    the whistle can come well after the offence when advantage is played. */
 export const STOPPAGES = DEAD_REASONS;
 
-/** The sport's zones along the pitch (sports/rugby/zones.ts), from the end we attack. */
+/** The sport's zones along the pitch (its `zones`), from the end we attack. */
 export const ZONES: ZoneDef[] = sport().zones;
 export const zoneName = (k?: string) => ZONES.find(z => z.key === k)?.name ?? '';
 export const zoneDef = (k?: string) => ZONES.find(z => z.key === k);

@@ -51,7 +51,7 @@ const fakePlayer: Player = {
 };
 
 /* Veo's page, as far as a source goes: the sport's sample markers
-   (sports/rugby/index.ts) through Veo's own reading of them (veoCue:
+   (its `dev.harnessMarkers`) through Veo's own reading of them (veoCue:
    kinds, ids and delays as Veo's). */
 const MARKERS = sport().dev?.harnessMarkers ?? [];
 const today = new Date();

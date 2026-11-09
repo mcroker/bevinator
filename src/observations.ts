@@ -3,7 +3,7 @@
    A rules engine, not a language model. It reads the tagged numbers
    against the reference points the reports already work to, and
    drafts bullets to edit rather than a blank page. The rules are the
-   sport's (sports/rugby/observations.ts); here, drafting and editing.
+   sport's (its code's `observations`); here, drafting and editing.
 ---------------------------------------------------------------- */
 
 import { state } from './state';
@@ -14,7 +14,7 @@ import { flash } from './flash';
 import { pushObservations, pushSummary } from './sync/sync';
 import { sportLogic } from './sports';
 
-/** Drafted from the numbers by the sport's rules (sports/rugby/observations.ts). */
+/** Drafted from the numbers by the sport's rules (its code's `observations`). */
 export function generateObservations(): Observations {
   return sportLogic().observations(computeStats('all'), computeStats(1), computeStats(2));
 }

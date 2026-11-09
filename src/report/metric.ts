@@ -6,7 +6,7 @@
    tiles, the Stats window, the text export and the deck all show these,
    so a stat reads the same in each. The numbers themselves are stats.ts's;
    here is only how they read. Every sport's metrics are report/common.ts's;
-   the sport adds its own (sports/rugby/metrics.ts).
+   the sport adds its own (its code's `metrics`).
 ---------------------------------------------------------------- */
 
 import type { BarTone } from '../sports/types';
