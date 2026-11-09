@@ -1,0 +1,72 @@
+{
+  "id0005": [
+    {
+      "value": "throwIn",
+      "why": "throw-in"
+    },
+    {
+      "value": "other",
+      "why": "throw-in"
+    }
+  ],
+  "id0008": [
+    {
+      "value": "corner",
+      "why": "corner"
+    }
+  ],
+  "id0011": [
+    {
+      "value": "goal",
+      "why": "a goal tagged at the whistle"
+    },
+    {
+      "value": "injury",
+      "why": "play went on"
+    },
+    {
+      "value": "other",
+      "why": "play went on"
+    }
+  ],
+  "id0015": [
+    {
+      "value": "foul",
+      "why": "a foul tagged at the whistle"
+    },
+    {
+      "value": "offside",
+      "why": "free kick"
+    },
+    {
+      "value": "other",
+      "why": "free kick"
+    }
+  ],
+  "id0020": [
+    {
+      "value": "goalKick",
+      "why": "goal kick"
+    }
+  ],
+  "id0023": [
+    {
+      "value": "foul",
+      "why": "a foul tagged at the whistle"
+    }
+  ],
+  "auto-goal-2-3512": [
+    {
+      "value": "goal",
+      "why": "a goal tagged at the whistle"
+    },
+    {
+      "value": "injury",
+      "why": "play went on"
+    },
+    {
+      "value": "other",
+      "why": "play went on"
+    }
+  ]
+}

@@ -26,7 +26,8 @@ import tlCss from '../timeline.css?inline';
 export { tlCss };
 
 const LABEL_W = 150;
-const AXIS_H = 22, LANE_H = 12, PLAY_H = LANE_H * 4 + 4, VEO_H = 22, ROW_H = 24;
+// A lane per zone of the sport's.
+const AXIS_H = 22, LANE_H = 12, PLAY_H = LANE_H * ZONES.length + 4, VEO_H = 22, ROW_H = 24;
 const TOP_H = AXIS_H + PLAY_H + VEO_H;
 const SHORT: Record<Tone, string> = {positive: 'pos', negative: 'neg', neutral: 'neu'};
 const POSS = {us: '#2F80ED', opp: '#E8452C', loose: '#F5D000'};

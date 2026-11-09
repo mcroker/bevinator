@@ -1,0 +1,25 @@
+/* Football's keys (keys.ts KEY): Tag's letters, typed as shown (f a foul,
+   F a free kick). None is the app's (z v d w r u n). */
+
+export const KEYS = {
+  pass: 'p',
+  shot: 's',
+  cross: 'c',
+  dribble: 'b',
+  tackle: 't',
+  interception: 'i',
+  clearance: 'l',
+  save: 'y',
+  advantage: 'a',
+  followUp: 'q',
+  foul: 'f',
+  offside: 'o',
+  card: 'k',
+  kickOff: 'K',
+  throwIn: 'T',
+  corner: 'C',
+  goalKick: 'G',
+  freeKick: 'F',
+  penalty: 'P',
+  goal: 'g',
+};

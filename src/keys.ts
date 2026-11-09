@@ -17,7 +17,7 @@ import { sport } from './sports';
 /** A KeyboardEvent.key value; ⇧ in front of a named key (⇧ArrowLeft) wants
     Shift held. A letter's case is its Shift: p and P are different keys.
     A letter whose other case isn't in KEY takes either case (D is d). */
-const APP_KEYS = {
+export const APP_KEYS = {
   // The video, on every pass.
   playPause: ' ',
   back5: 'ArrowLeft',

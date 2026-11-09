@@ -1,0 +1,117 @@
+MATCH REPORT
+Team vs Opposition
+================================
+
+-- HALF 1 --
+
+(4 events still to review: percentages count reviewed events only)
+
+MATCH FLOW (from Trace)
+  Possession: 86% (our share of ball-in-play time: 32:46 to 05:25)
+  Territory (final third): 14% (Final third 14% · Middle third 73% · Our third 12%)
+  Our Ball by Zone: Final third 100% · Middle third 97% · Our third 0% (our share of the ball in each zone)
+  Ball in Play: 38:22 (96% of 40:00 tracked)
+  Final-third Entries (tracked): 1 / 1 (ours / theirs, from the ball's position)
+
+SCORING
+  Team Points: 1 (1 goal)
+  Opposition Points: 0 (0 goals)
+  Shots: 2 – 0 (ours – theirs)
+  Shots on Target: 50% (1 of 2 (theirs 0))
+
+ATTACK
+    Crosses: 1 (0 found a team-mate)
+    Dribbles: 0 (0 beat a player)
+  Corners: 1 – 0 (ours – theirs)
+
+DEFENCE
+  Interceptions: 1
+  PPDA: 0.0 (0 passes / 3 defensive actions)
+    Clearances & Saves: 0 / 0 (clearances / saves)
+
+DISCIPLINE
+  Fouls Committed: 1 (0 won)
+  Cards: 1Y 0R (theirs 0Y 0R)
+    Offsides: 0 – 0 (ours – theirs)
+  Penalty Kicks: 0 – 0 (0 of ours scored)
+
+-- HALF 2 --
+
+MATCH FLOW (from Trace)
+  Possession: 21% (our share of ball-in-play time: 08:05 to 31:10)
+  Territory (final third): 4% (Final third 4% · Middle third 77% · Our third 18%)
+  Our Ball by Zone: Final third 100% · Middle third 0% · Our third 91% (our share of the ball in each zone)
+  Ball in Play: 39:33 (99% of 40:00 tracked)
+  Final-third Entries (tracked): 1 / 1 (ours / theirs, from the ball's position)
+
+SCORING
+  Team Points: 1 (1 goal)
+  Opposition Points: 0 (0 goals)
+  Shots: 0 – 0 (ours – theirs)
+
+ATTACK
+    Crosses: 0 (0 found a team-mate)
+    Dribbles: 0 (0 beat a player)
+  Corners: 0 – 0 (ours – theirs)
+
+DEFENCE
+  Interceptions: 0
+    Clearances & Saves: 0 / 0 (clearances / saves)
+
+DISCIPLINE
+  Fouls Committed: 0 (1 won)
+  Cards: 0Y 0R (theirs 0Y 0R)
+    Offsides: 0 – 0 (ours – theirs)
+  Penalty Kicks: 1 – 0 (1 of ours scored)
+
+-- FULL MATCH --
+
+(4 events still to review: percentages count reviewed events only)
+
+MATCH FLOW (from Trace)
+  Possession: 53% (our share of ball-in-play time: 40:51 to 36:35)
+  Territory (final third): 9% (Final third 9% · Middle third 75% · Our third 15%)
+  Our Ball by Zone: Final third 100% · Middle third 47% · Our third 55% (our share of the ball in each zone)
+  Ball in Play: 77:55 (97% of 80:00 tracked)
+  Final-third Entries (tracked): 2 / 2 (ours / theirs, from the ball's position)
+
+SCORING
+  Team Points: 2 (2 goals)
+  Opposition Points: 0 (0 goals)
+  Shots: 2 – 0 (ours – theirs)
+  Shots on Target: 50% (1 of 2 (theirs 0))
+
+ATTACK
+    Crosses: 1 (0 found a team-mate)
+    Dribbles: 0 (0 beat a player)
+  Corners: 1 – 0 (ours – theirs)
+
+DEFENCE
+  Interceptions: 1
+  PPDA: 0.0 (0 passes / 3 defensive actions)
+    Clearances & Saves: 0 / 0 (clearances / saves)
+
+DISCIPLINE
+  Fouls Committed: 1 (1 won)
+  Cards: 1Y 0R (theirs 0Y 0R)
+    Offsides: 0 – 0 (ours – theirs)
+  Penalty Kicks: 1 – 0 (1 of ours scored)
+
+-- EVENT LOG --
+[02:22] H1 — Throw-in · us
+[04:22] H1 — Corner · us
+[14:02] H1 — Free kick · us
+[05:02] H2 — Goal kick · them
+[13:22] H2 — Penalty kick · Scored · us
+[13:32] H2 — Goal · us
+[04:00] H1 — Shot · Off target · us
+[07:00] H1 — Shot · On target · us
+[07:18] H1 — Goal · us
+[09:00] H1 — Tackle · to review · us
+[13:50] H1 — Foul · us
+[13:10] H2 — Foul · them
+[00:40] H1 — Pass · to review · us
+[00:50] H1 — Pass · to review · us
+[01:10] H1 — Cross · to review · us
+[10:40] H1 — Interception · us
+[11:00] H1 — Card · Yellow · us

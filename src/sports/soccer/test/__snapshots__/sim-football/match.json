@@ -1,0 +1,492 @@
+{
+  "events": [
+    {
+      "id": "auto-cn-1-322",
+      "type": "corner",
+      "half": 1,
+      "time": "04:22",
+      "videoTime": 322.00000000000006,
+      "by": "veo",
+      "attrs": {
+        "side": "us"
+      },
+      "verdict": "accepted"
+    },
+    {
+      "id": "auto-fk-1-902",
+      "type": "freeKick",
+      "half": 1,
+      "time": "14:02",
+      "videoTime": 901.9999999999999,
+      "by": "veo",
+      "attrs": {
+        "side": "us"
+      },
+      "verdict": "accepted"
+    },
+    {
+      "id": "auto-gk-2-3002",
+      "type": "goalKick",
+      "half": 2,
+      "time": "05:02",
+      "videoTime": 3002,
+      "by": "veo",
+      "attrs": {
+        "side": "opp"
+      },
+      "verdict": "accepted"
+    },
+    {
+      "id": "auto-goal-2-3512",
+      "type": "goal",
+      "half": 2,
+      "time": "13:32",
+      "videoTime": 3512,
+      "by": "veo",
+      "attrs": {
+        "side": "us"
+      },
+      "verdict": "accepted"
+    },
+    {
+      "id": "auto-pk-2-3502",
+      "type": "penalty",
+      "half": 2,
+      "time": "13:22",
+      "videoTime": 3502,
+      "by": "veo",
+      "attrs": {
+        "side": "us"
+      },
+      "outcome": "scored",
+      "verdict": "accepted"
+    },
+    {
+      "id": "auto-ti-1-202",
+      "type": "throwIn",
+      "half": 1,
+      "time": "02:22",
+      "videoTime": 201.99999999999997,
+      "by": "veo",
+      "attrs": {
+        "side": "us"
+      },
+      "verdict": "accepted"
+    },
+    {
+      "id": "id0007",
+      "type": "shot",
+      "half": 1,
+      "time": "04:00",
+      "attrs": {
+        "side": "us"
+      },
+      "videoTime": 300,
+      "outcome": "offTarget",
+      "pos": {
+        "x": 300,
+        "y": 200
+      }
+    },
+    {
+      "id": "id0010",
+      "type": "shot",
+      "half": 1,
+      "time": "07:00",
+      "attrs": {
+        "side": "us"
+      },
+      "videoTime": 480,
+      "outcome": "onTarget",
+      "pos": {
+        "x": 350,
+        "y": 150
+      }
+    },
+    {
+      "id": "id0011",
+      "type": "goal",
+      "half": 1,
+      "time": "07:18",
+      "attrs": {
+        "side": "us"
+      },
+      "videoTime": 498
+    },
+    {
+      "id": "id0013",
+      "type": "tackle",
+      "half": 1,
+      "time": "09:00",
+      "attrs": {
+        "side": "us"
+      },
+      "videoTime": 600
+    },
+    {
+      "id": "id0016",
+      "type": "foul",
+      "half": 1,
+      "time": "13:50",
+      "attrs": {
+        "side": "us"
+      },
+      "videoTime": 890
+    },
+    {
+      "id": "id0024",
+      "type": "foul",
+      "half": 2,
+      "time": "13:10",
+      "attrs": {
+        "side": "opp"
+      },
+      "videoTime": 3490
+    },
+    {
+      "id": "id0026",
+      "type": "pass",
+      "half": 1,
+      "time": "00:40",
+      "attrs": {
+        "side": "us"
+      },
+      "videoTime": 100
+    },
+    {
+      "id": "id0027",
+      "type": "pass",
+      "half": 1,
+      "time": "00:50",
+      "attrs": {
+        "side": "us"
+      },
+      "videoTime": 110
+    },
+    {
+      "id": "id0028",
+      "type": "cross",
+      "half": 1,
+      "time": "01:10",
+      "attrs": {
+        "side": "us"
+      },
+      "videoTime": 130
+    },
+    {
+      "id": "id0029",
+      "type": "interception",
+      "half": 1,
+      "time": "10:40",
+      "attrs": {
+        "side": "us"
+      },
+      "videoTime": 700
+    },
+    {
+      "id": "id0030",
+      "type": "card",
+      "half": 1,
+      "time": "11:00",
+      "videoTime": 720,
+      "needs": [
+        "side"
+      ],
+      "attrs": {
+        "side": "us"
+      },
+      "outcome": "yellow"
+    }
+  ],
+  "marks": [
+    {
+      "id": "id0003",
+      "kind": "zone",
+      "value": "midThird",
+      "poss": "us",
+      "x": 350,
+      "y": 600,
+      "half": 1,
+      "time": "00:02",
+      "t": 62
+    },
+    {
+      "id": "id0004",
+      "kind": "zone",
+      "value": "attThird",
+      "poss": "us",
+      "x": 350,
+      "y": 250,
+      "half": 1,
+      "time": "01:30",
+      "t": 150
+    },
+    {
+      "id": "id0005",
+      "kind": "ball",
+      "value": "dead",
+      "half": 1,
+      "time": "02:15",
+      "t": 195,
+      "reason": "throwIn",
+      "to": "opp"
+    },
+    {
+      "id": "id0006",
+      "kind": "zone",
+      "value": "attThird",
+      "poss": "us",
+      "x": 350,
+      "y": 250,
+      "half": 1,
+      "time": "02:25",
+      "t": 205
+    },
+    {
+      "id": "id0008",
+      "kind": "ball",
+      "value": "dead",
+      "half": 1,
+      "time": "04:10",
+      "t": 310,
+      "reason": "corner"
+    },
+    {
+      "id": "id0009",
+      "kind": "zone",
+      "value": "attThird",
+      "poss": "us",
+      "x": 350,
+      "y": 250,
+      "half": 1,
+      "time": "04:25",
+      "t": 325
+    },
+    {
+      "id": "id0012",
+      "kind": "zone",
+      "value": "midThird",
+      "poss": "opp",
+      "x": 350,
+      "y": 600,
+      "half": 1,
+      "time": "08:25",
+      "t": 565
+    },
+    {
+      "id": "id0014",
+      "kind": "zone",
+      "value": "defThird",
+      "poss": "opp",
+      "x": 350,
+      "y": 950,
+      "half": 1,
+      "time": "09:10",
+      "t": 610
+    },
+    {
+      "id": "id0015",
+      "kind": "ball",
+      "value": "dead",
+      "half": 1,
+      "time": "13:50",
+      "t": 890,
+      "reason": "foul"
+    },
+    {
+      "id": "id0017",
+      "kind": "zone",
+      "value": "midThird",
+      "poss": "us",
+      "x": 350,
+      "y": 600,
+      "half": 1,
+      "time": "14:05",
+      "t": 905
+    },
+    {
+      "id": "id0018",
+      "kind": "zone",
+      "value": "midThird",
+      "poss": "opp",
+      "x": 350,
+      "y": 600,
+      "half": 2,
+      "time": "00:05",
+      "t": 2705
+    },
+    {
+      "id": "id0019",
+      "kind": "zone",
+      "value": "defThird",
+      "poss": "opp",
+      "x": 350,
+      "y": 950,
+      "half": 2,
+      "time": "04:10",
+      "t": 2950
+    },
+    {
+      "id": "id0020",
+      "kind": "ball",
+      "value": "dead",
+      "half": 2,
+      "time": "04:50",
+      "t": 2990,
+      "reason": "goalKick"
+    },
+    {
+      "id": "id0021",
+      "kind": "zone",
+      "value": "defThird",
+      "poss": "us",
+      "x": 350,
+      "y": 950,
+      "half": 2,
+      "time": "05:05",
+      "t": 3005
+    },
+    {
+      "id": "id0022",
+      "kind": "zone",
+      "value": "attThird",
+      "poss": "us",
+      "x": 350,
+      "y": 250,
+      "half": 2,
+      "time": "11:40",
+      "t": 3400
+    },
+    {
+      "id": "id0023",
+      "kind": "ball",
+      "value": "dead",
+      "half": 2,
+      "time": "13:10",
+      "t": 3490,
+      "reason": "foul"
+    },
+    {
+      "id": "id0025",
+      "kind": "zone",
+      "value": "midThird",
+      "poss": "opp",
+      "x": 350,
+      "y": 600,
+      "half": 2,
+      "time": "13:35",
+      "t": 3515
+    }
+  ],
+  "external": [
+    {
+      "id": "veo-ti-2000",
+      "kind": "ball",
+      "value": "live",
+      "how": "throwIn",
+      "half": 1,
+      "t": 201.99999999999997,
+      "time": "02:22",
+      "cue": "throwIn"
+    },
+    {
+      "id": "veo-cn-3200",
+      "kind": "ball",
+      "value": "live",
+      "how": "corner",
+      "half": 1,
+      "t": 322.00000000000006,
+      "time": "04:22",
+      "cue": "corner"
+    },
+    {
+      "id": "veo-goal-5000",
+      "kind": "ball",
+      "value": "dead",
+      "label": "Goal",
+      "half": 1,
+      "t": 502,
+      "time": "07:22",
+      "cue": "goal"
+    },
+    {
+      "id": "veo-fk-9000",
+      "kind": "ball",
+      "value": "live",
+      "how": "freeKick",
+      "half": 1,
+      "t": 901.9999999999999,
+      "time": "14:02",
+      "cue": "freeKick"
+    },
+    {
+      "id": "veo-gk-30000",
+      "kind": "ball",
+      "value": "live",
+      "how": "goalKick",
+      "half": 2,
+      "t": 3002,
+      "time": "05:02",
+      "cue": "goalKick"
+    },
+    {
+      "id": "veo-pk-35000",
+      "kind": "ball",
+      "value": "live",
+      "how": "penalty",
+      "half": 2,
+      "t": 3502,
+      "time": "13:22",
+      "cue": "penalty"
+    },
+    {
+      "id": "veo-goal-35100",
+      "kind": "ball",
+      "value": "dead",
+      "label": "Goal",
+      "half": 2,
+      "t": 3512,
+      "time": "13:32",
+      "cue": "goal"
+    },
+    {
+      "id": "veo-pstart-600",
+      "kind": "period",
+      "value": "start",
+      "half": 1,
+      "t": 60,
+      "time": "00:00",
+      "cue": "halfStart"
+    },
+    {
+      "id": "veo-pend-24600",
+      "kind": "period",
+      "value": "end",
+      "half": 1,
+      "t": 2460,
+      "time": "40:00",
+      "cue": "halfEnd"
+    },
+    {
+      "id": "veo-pstart-27000",
+      "kind": "period",
+      "value": "start",
+      "half": 2,
+      "t": 2700,
+      "time": "00:00",
+      "cue": "halfStart"
+    },
+    {
+      "id": "veo-pend-51000",
+      "kind": "period",
+      "value": "end",
+      "half": 2,
+      "t": 5100,
+      "time": "40:00",
+      "cue": "halfEnd"
+    }
+  ],
+  "dismissed": [],
+  "accepted": [],
+  "veoTimes": {}
+}

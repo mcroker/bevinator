@@ -16,15 +16,16 @@
    onOtherSport). */
 
 import { rugby } from './rugby';
+import { soccer } from './soccer';
 import type { Sport, SportLogic, SportPlugin } from './types';
 
 export type { BarTone, CueDef, PlayerColumn, Sport, SportLogic, SportMaps, SportPitch, SportPlugin, ZoneDef } from './types';
 
 /** Every sport this build knows, by its key (state.sport). */
-export type SportKey = 'rugby';
+export type SportKey = 'rugby' | 'soccer';
 /* Typed by hand, not `typeof`: a plugin's type reads its code's, which
    reads state.ts's, which reads SportKey. */
-export const SPORTS: Record<SportKey, SportPlugin<any, any, any>> = {rugby};
+export const SPORTS: Record<SportKey, SportPlugin<any, any, any>> = {rugby, soccer};
 export const SPORT_KEYS = Object.keys(SPORTS) as SportKey[];
 /** A match that doesn't say its sport (every match from before there was a choice). */
 export const DEFAULT_SPORT: SportKey = 'rugby';

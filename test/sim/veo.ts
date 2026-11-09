@@ -12,6 +12,7 @@
    zone on Trace, press Tag's keys, answer Confirm and Check. There is no
    camera data, so nothing is placed by a click on the video. */
 
+import { ZONES } from '../../src/track';
 import { state } from '../../src/state';
 import { changed } from '../../src/store';
 import { startApp } from '../../src/app';
@@ -54,6 +55,8 @@ function veoPage(markers: VeoMarker[], duration: number): HTMLVideoElement {
 /** Where to click for each zone: the middle of it, mid-pitch (map units,
     our attack up). */
 const ZONE_Y: Record<ZoneKey, number> = {opp22: 160, oppHalf: 460, ourHalf: 740, our22: 1040};
+/* Rugby's spots as above (its snapshots record them); any other sport's zone, its middle. */
+const zoneY = (zone: ZoneKey) => ZONE_Y[zone] ?? (z => z ? (z.from + z.to) / 2 : 600)(ZONES.find(z => z.key === zone));
 
 export async function simVeo(markers: VeoMarker[], duration = 5400){
   const video = veoPage(markers, duration);
@@ -89,7 +92,7 @@ export async function simVeo(markers: VeoMarker[], duration = 5400){
     at(t: number){ video.pause(); video.currentTime = t; return did(this); },
     view(v: View){ setView(v); return did(this); },
     /** A click on the ball on Trace: ours, theirs (Shift) or nobody's (Ctrl). */
-    click(zone: ZoneKey, poss?: 'us' | 'opp'){ markZone({x: 350, y: ZONE_Y[zone]}, poss); return did(this); },
+    click(zone: ZoneKey, poss?: 'us' | 'opp'){ markZone({x: 350, y: zoneY(zone)}, poss); return did(this); },
     /** A key on the pass on show, as typed: 'P' is Shift+p, '⇧ArrowRight' Shift+→. */
     key(k: string){
       const shift = k.startsWith('⇧') || (k.length === 1 && k !== k.toLowerCase());

@@ -1,0 +1,447 @@
+[
+  {
+    "title": "Match Flow",
+    "rows": [
+      {
+        "1": {
+          "value": "86%",
+          "sub": "our share of ball-in-play time: 32:46 to 05:25",
+          "bar": [
+            {
+              "pct": 86,
+              "tone": "us",
+              "label": "Ours"
+            },
+            {
+              "pct": 14,
+              "tone": "opp",
+              "label": "Theirs"
+            }
+          ]
+        },
+        "2": {
+          "value": "21%",
+          "sub": "our share of ball-in-play time: 08:05 to 31:10",
+          "bar": [
+            {
+              "pct": 21,
+              "tone": "us",
+              "label": "Ours"
+            },
+            {
+              "pct": 79,
+              "tone": "opp",
+              "label": "Theirs"
+            }
+          ]
+        },
+        "key": "possession",
+        "label": "Possession",
+        "all": {
+          "value": "53%",
+          "sub": "our share of ball-in-play time: 40:51 to 36:35",
+          "bar": [
+            {
+              "pct": 53,
+              "tone": "us",
+              "label": "Ours"
+            },
+            {
+              "pct": 47,
+              "tone": "opp",
+              "label": "Theirs"
+            }
+          ]
+        }
+      },
+      {
+        "1": {
+          "value": "14%",
+          "sub": "Final third 14% · Middle third 73% · Our third 12%",
+          "bar": [
+            {
+              "pct": 14,
+              "tone": "us",
+              "label": "Final third"
+            },
+            {
+              "pct": 73,
+              "tone": "us-light",
+              "label": "Middle third"
+            },
+            {
+              "pct": 12,
+              "tone": "opp",
+              "label": "Our third"
+            }
+          ]
+        },
+        "2": {
+          "value": "4%",
+          "sub": "Final third 4% · Middle third 77% · Our third 18%",
+          "bar": [
+            {
+              "pct": 4,
+              "tone": "us",
+              "label": "Final third"
+            },
+            {
+              "pct": 77,
+              "tone": "us-light",
+              "label": "Middle third"
+            },
+            {
+              "pct": 18,
+              "tone": "opp",
+              "label": "Our third"
+            }
+          ]
+        },
+        "key": "territory",
+        "label": "Territory (final third)",
+        "all": {
+          "value": "9%",
+          "sub": "Final third 9% · Middle third 75% · Our third 15%",
+          "bar": [
+            {
+              "pct": 9,
+              "tone": "us",
+              "label": "Final third"
+            },
+            {
+              "pct": 75,
+              "tone": "us-light",
+              "label": "Middle third"
+            },
+            {
+              "pct": 15,
+              "tone": "opp",
+              "label": "Our third"
+            }
+          ]
+        }
+      },
+      {
+        "1": {
+          "value": "Final third 100% · Middle third 97% · Our third 0%",
+          "sub": "our share of the ball in each zone"
+        },
+        "2": {
+          "value": "Final third 100% · Middle third 0% · Our third 91%",
+          "sub": "our share of the ball in each zone"
+        },
+        "key": "zoneBall",
+        "label": "Our Ball by Zone",
+        "all": {
+          "value": "Final third 100% · Middle third 47% · Our third 55%",
+          "sub": "our share of the ball in each zone"
+        }
+      },
+      {
+        "1": {
+          "value": "38:22",
+          "sub": "96% of 40:00 tracked"
+        },
+        "2": {
+          "value": "39:33",
+          "sub": "99% of 40:00 tracked"
+        },
+        "key": "inPlay",
+        "label": "Ball in Play",
+        "all": {
+          "value": "77:55",
+          "sub": "97% of 80:00 tracked"
+        }
+      },
+      {
+        "1": {
+          "value": "1 / 1",
+          "sub": "ours / theirs, from the ball's position"
+        },
+        "2": {
+          "value": "1 / 1",
+          "sub": "ours / theirs, from the ball's position"
+        },
+        "key": "entriesTracked",
+        "label": "Final-third Entries (tracked)",
+        "all": {
+          "value": "2 / 2",
+          "sub": "ours / theirs, from the ball's position"
+        }
+      }
+    ]
+  },
+  {
+    "title": "Scoring",
+    "rows": [
+      {
+        "1": {
+          "value": 1,
+          "sub": "1 goal"
+        },
+        "2": {
+          "value": 1,
+          "sub": "1 goal"
+        },
+        "key": "points",
+        "label": "Team Points",
+        "all": {
+          "value": 2,
+          "sub": "2 goals"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "0 goals"
+        },
+        "2": {
+          "value": 0,
+          "sub": "0 goals"
+        },
+        "key": "oppPoints",
+        "label": "Opposition Points",
+        "all": {
+          "value": 0,
+          "sub": "0 goals"
+        }
+      },
+      {
+        "1": {
+          "value": "2 – 0",
+          "sub": "ours – theirs"
+        },
+        "2": {
+          "value": "0 – 0",
+          "sub": "ours – theirs"
+        },
+        "key": "shots",
+        "label": "Shots",
+        "all": {
+          "value": "2 – 0",
+          "sub": "ours – theirs"
+        }
+      },
+      {
+        "1": {
+          "value": "50%",
+          "sub": "1 of 2 (theirs 0)"
+        },
+        "2": {
+          "value": "—",
+          "sub": "no shots tagged"
+        },
+        "key": "onTarget",
+        "label": "Shots on Target",
+        "all": {
+          "value": "50%",
+          "sub": "1 of 2 (theirs 0)"
+        }
+      }
+    ]
+  },
+  {
+    "title": "Attack",
+    "rows": [
+      {
+        "1": {
+          "value": "—",
+          "sub": "passes still to review"
+        },
+        "2": {
+          "value": "—",
+          "sub": "no passes tagged"
+        },
+        "key": "passing",
+        "label": "Pass Completion",
+        "all": {
+          "value": "—",
+          "sub": "passes still to review"
+        }
+      },
+      {
+        "1": {
+          "value": 1,
+          "sub": "0 found a team-mate"
+        },
+        "2": {
+          "value": 0,
+          "sub": "0 found a team-mate"
+        },
+        "key": "crosses",
+        "label": "Crosses",
+        "all": {
+          "value": 1,
+          "sub": "0 found a team-mate"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "0 beat a player"
+        },
+        "2": {
+          "value": 0,
+          "sub": "0 beat a player"
+        },
+        "key": "dribbles",
+        "label": "Dribbles",
+        "all": {
+          "value": 0,
+          "sub": "0 beat a player"
+        }
+      },
+      {
+        "1": {
+          "value": "1 – 0",
+          "sub": "ours – theirs"
+        },
+        "2": {
+          "value": "0 – 0",
+          "sub": "ours – theirs"
+        },
+        "key": "corners",
+        "label": "Corners",
+        "all": {
+          "value": "1 – 0",
+          "sub": "ours – theirs"
+        }
+      }
+    ]
+  },
+  {
+    "title": "Defence",
+    "rows": [
+      {
+        "1": {
+          "value": "—",
+          "sub": "tackles still to review"
+        },
+        "2": {
+          "value": "—",
+          "sub": "no tackles tagged"
+        },
+        "key": "tackles",
+        "label": "Tackles Won",
+        "all": {
+          "value": "—",
+          "sub": "tackles still to review"
+        }
+      },
+      {
+        "1": {
+          "value": 1
+        },
+        "2": {
+          "value": 0
+        },
+        "key": "interceptions",
+        "label": "Interceptions",
+        "all": {
+          "value": 1
+        }
+      },
+      {
+        "1": {
+          "value": "0.0",
+          "sub": "0 passes / 3 defensive actions"
+        },
+        "2": {
+          "value": "—",
+          "sub": "no defensive actions"
+        },
+        "key": "ppda",
+        "label": "PPDA",
+        "all": {
+          "value": "0.0",
+          "sub": "0 passes / 3 defensive actions"
+        }
+      },
+      {
+        "1": {
+          "value": "0 / 0",
+          "sub": "clearances / saves"
+        },
+        "2": {
+          "value": "0 / 0",
+          "sub": "clearances / saves"
+        },
+        "key": "clearances",
+        "label": "Clearances & Saves",
+        "all": {
+          "value": "0 / 0",
+          "sub": "clearances / saves"
+        }
+      }
+    ]
+  },
+  {
+    "title": "Discipline",
+    "rows": [
+      {
+        "1": {
+          "value": 1,
+          "sub": "0 won"
+        },
+        "2": {
+          "value": 0,
+          "sub": "1 won"
+        },
+        "key": "fouls",
+        "label": "Fouls Committed",
+        "all": {
+          "value": 1,
+          "sub": "1 won"
+        }
+      },
+      {
+        "1": {
+          "value": "1Y 0R",
+          "sub": "theirs 0Y 0R"
+        },
+        "2": {
+          "value": "0Y 0R",
+          "sub": "theirs 0Y 0R"
+        },
+        "key": "cards",
+        "label": "Cards",
+        "all": {
+          "value": "1Y 0R",
+          "sub": "theirs 0Y 0R"
+        }
+      },
+      {
+        "1": {
+          "value": "0 – 0",
+          "sub": "ours – theirs"
+        },
+        "2": {
+          "value": "0 – 0",
+          "sub": "ours – theirs"
+        },
+        "key": "offsides",
+        "label": "Offsides",
+        "all": {
+          "value": "0 – 0",
+          "sub": "ours – theirs"
+        }
+      },
+      {
+        "1": {
+          "value": "0 – 0",
+          "sub": "0 of ours scored"
+        },
+        "2": {
+          "value": "1 – 0",
+          "sub": "1 of ours scored"
+        },
+        "key": "penalties",
+        "label": "Penalty Kicks",
+        "all": {
+          "value": "1 – 0",
+          "sub": "1 of ours scored"
+        }
+      }
+    ]
+  }
+]

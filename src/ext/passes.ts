@@ -1131,8 +1131,12 @@ function tracePad(): PadKey[] {
 /** The locations, then Ball dead / Clock (the pad's bottom row: StreamDock
     shows our first row at the bottom, see CLAUDE.md); whose ball, a blank,
     then Advantage / Kick; the video's row goes on the top. */
+/* The locations fill the row's first four keys, a sport with fewer zones
+   leaving the rest blank (football's thirds), so Ball dead stays put. */
+const LOCATION_KEYS = 4;
 function traceKeys(zones: AddBtn[], poss: PadKey[], dead: boolean): PadKey[] {
-  return [...zones, dead ? add('clock') : add('dead'), ...poss, null, dead ? kickKey() : add('advantage')];
+  const row: PadKey[] = [...zones.slice(0, LOCATION_KEYS), ...Array(Math.max(0, LOCATION_KEYS - zones.length)).fill(null)];
+  return [...row, dead ? add('clock') : add('dead'), ...poss, null, dead ? kickKey() : add('advantage')];
 }
 /** One of Trace's own buttons, always pressable on the pad. */
 function add(id: string): AddBtn | null {
