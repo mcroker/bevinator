@@ -5,7 +5,7 @@
    in deflated page streams, so inflating them and reading the runs with
    their places is enough. Pure: no state. */
 
-import type { CardTeam, MatchCard } from '../../sport-sdk/data';
+import type { CardTeam, MatchCard } from '../../../sport-sdk/data';
 
 interface Run { x: number; y: number; s: string }
 

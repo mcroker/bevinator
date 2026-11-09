@@ -1,9 +1,9 @@
-/* The app on a sport that isn't rugby (../stubSport.ts): chosen before the
+/* The app on a sport that isn't rugby (../stubSport/): chosen before the
    app's modules load, as a build would, then a match through the rules
    and every output. What fails here is rugby still in the shared code. */
 
 import { beforeEach, expect, test, vi } from 'vitest';
-import { STUB } from '../stubSport';
+import { STUB } from '../stubSport/index';
 import { fakePptx } from '../fakePptx';
 
 // Fresh modules each test, with the stub chosen before any reads its data.

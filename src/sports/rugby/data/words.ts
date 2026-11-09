@@ -1,7 +1,7 @@
 /* Rugby's words in the shared screens (src/words.ts: what each is, and
    how {key:…} and {…} are filled in). */
 
-import type { WordKey } from '../../sport-sdk/data';
+import type { WordKey } from '../../../sport-sdk/data';
 
 export const WORDS: Record<WordKey, string> = {
   // Setup

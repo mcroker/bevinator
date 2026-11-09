@@ -1,9 +1,9 @@
-/* Rugby's metrics: each of its numbers (sports/rugby/stats.ts) as every
+/* Rugby's metrics: each of its numbers (sports/rugby/logic/stats.ts) as every
    report shows it, defined once (report/metric.ts says what a metric is).
    The score and Track's play are every sport's (report/common.ts). */
 
-import { optionName, or, pc, plural, signed, NONE, type Metric as M } from '../../sport-sdk';
-import { KICK_OUTCOMES } from './kicks';
+import { optionName, or, pc, plural, signed, NONE, type Metric as M } from '../../../sport-sdk';
+import { KICK_OUTCOMES } from '../data/kicks';
 import type { RugbyStats } from './stats';
 
 type Metric = M<RugbyStats>;
@@ -19,6 +19,9 @@ const noKicks = (s: RugbyStats) => s.kicksTagged ? 'kicks still to review' : 'no
 export const scoreDetail = (s: RugbyStats, side: 'us' | 'opp') => side === 'us'
   ? s.ourTry+'T '+s.ourConv+'C '+s.ourPen+'P'
   : s.oppTry+'T '+s.oppConv+'C '+s.oppPen+'P';
+
+/** Each side's line under its name in the Stats window: its tries. */
+export const sideLine = (s: RugbyStats, side: 'us' | 'opp') => { const n = side === 'us' ? s.ourTry : s.oppTry; return n+(n === 1 ? ' try' : ' tries'); };
 
 export const METRICS: Metric[] = [
   // Scoring

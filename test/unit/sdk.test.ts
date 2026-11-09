@@ -61,3 +61,40 @@ describe.each(sportDirs.map(d => [relative(SRC, d), d]))('%s', (_, dir) => {
     expect(wrong).toEqual([]);
   });
 });
+
+/* The template (CLAUDE.md, "A sport plugin's layout"): index.ts and
+   logic.ts at the top, assembling the plugin and its code; data/ what
+   loads with the app, logic/ what loads after it; test/ its tests. The
+   stub (test/stubSport/) keeps the same layout, being the one to copy. */
+const STUB = resolve(__dirname, '../stubSport');
+describe.each([...sportDirs, STUB].map(d => [relative(resolve(SRC, '..'), d), d]))('%s keeps the layout', (_, dir) => {
+  const under = (p: string, sub: string) => !relative(join(dir, sub), p).startsWith('..');
+  const ts = (f: string) => /\.tsx?$/.test(f);
+
+  test('index.ts and logic.ts at the top, data/, logic/ and test/ beside them', () => {
+    const top = readdirSync(dir).filter(f => f !== '__snapshots__');
+    expect(top.filter(f => !statSync(join(dir, f)).isDirectory()).sort()).toEqual(['index.ts', 'logic.ts']);
+    expect(top.filter(f => statSync(join(dir, f)).isDirectory()).filter(d => !['data', 'logic', 'test'].includes(d))).toEqual([]);
+  });
+
+  test('index.ts and logic.ts only assemble: one object, no definitions', () => {
+    for(const f of ['index.ts', 'logic.ts']){
+      const defs = readFileSync(join(dir, f), 'utf8').match(/^(export\s+)?(const|let|var|function|async\s+function|class)\s/gm) ?? [];
+      expect(defs.length, f).toBe(1);
+    }
+  });
+
+  test("data/ loads with the app: by value it imports only data/ and the SDK's data half", () => {
+    const wrong = files(join(dir, 'data')).filter(ts).flatMap(f => importsOf(f)
+      .filter(i => !i.typeOnly && !under(i.to, 'data') && i.to !== SDK_DATA)
+      .map(i => relative(dir, f)+' → '+relative(dir, i.to)));
+    // The stub borrows rugby's words in its index.ts, not in data/.
+    expect(wrong).toEqual([]);
+  });
+
+  test('index.ts reaches logic/ only through the dynamic import of ./logic', () => {
+    const wrong = importsOf(join(dir, 'index.ts')).filter(i => !i.typeOnly && !i.dynamic && under(i.to, 'logic'));
+    expect(wrong).toEqual([]);
+    expect(importsOf(join(dir, 'index.ts')).filter(i => i.dynamic).map(i => relative(dir, i.to))).toEqual(['logic.ts']);
+  });
+});

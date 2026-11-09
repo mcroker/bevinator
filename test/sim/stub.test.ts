@@ -1,9 +1,9 @@
-/* A match of the stub sport (../stubSport.ts) played through every pass
+/* A match of the stub sport (../stubSport/) played through every pass
    against the simulated Veo, as matches.test.ts plays rugby's: what of
    rugby the shared code still needs shows up here. */
 
 import { beforeEach, expect, test, vi } from 'vitest';
-import { STUB } from '../stubSport';
+import { STUB } from '../stubSport/index';
 
 beforeEach(async () => {
   vi.resetModules();

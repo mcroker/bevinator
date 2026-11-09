@@ -1,7 +1,7 @@
 /* What Veo's markers mean in rugby (sports/types.ts CueDef): each a
    suggested event, Confirm's to take. Ids are stored: keep them. */
 
-import type { CueDef } from '../../sport-sdk/data';
+import type { CueDef } from '../../../sport-sdk/data';
 import type { RugbyType } from './catalogue';
 
 export const CUES: Record<string, CueDef<RugbyType>> = {

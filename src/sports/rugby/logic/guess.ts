@@ -8,9 +8,9 @@
    changes the match.
 ---------------------------------------------------------------- */
 
-import { matchEvents, attrOf, def, isSuggested, putInKey, winnerOutcome, isRejected, contextAt, eventSeconds, marksIn, offenderAtAdvantage, restartOf, whistleEvent, whistleOf, isDeadMark, type HalfNum, type Stoppage, type TagEvent, type TrackMark, type Restart, type DeadReason, type Why, type Guess } from '../../sport-sdk';
-import { DEAD_REASONS } from './deadReasons';
-import { ZONES } from './zones';
+import { matchEvents, attrOf, isSetPiece, def, isSuggested, putInKey, winnerOutcome, isRejected, contextAt, eventSeconds, marksIn, offenderAtAdvantage, restartOf, whistleEvent, whistleOf, isDeadMark, type HalfNum, type Stoppage, type TagEvent, type TrackMark, type Restart, type DeadReason, type Why, type Guess } from '../../../sport-sdk';
+import { DEAD_REASONS } from '../data/reasons';
+import { ZONES } from '../data/zones';
 
 // Read by the app's key (a mark's reason is any sport's).
 const REASONS: Record<Stoppage, DeadReason> = DEAD_REASONS;
@@ -193,3 +193,14 @@ export function penaltyOptionGuess(e: TagEvent): Guess | null {
   return Object.keys(attrs).length ? {attrs} : null;
 }
 
+
+/** Blanks guessed on an event suggested from one of Veo's markers, as it's
+    made (SportLogic.cueGuess): a set piece's put-in and winner, from the
+    throw or feed as already chosen on it. */
+export function cueGuess(e: TagEvent): Guess | null {
+  if(!isSetPiece(e.type)) return null;
+  const g = setPieceGuess(e), out: Guess = {};
+  if(g.winner) out.outcome = winnerOutcome(e.type, g.winner);
+  if(g.team) out.attrs = {[putInKey(e.type)!]: g.team};
+  return out;
+}

@@ -34,3 +34,6 @@ extension-key.pem
 # The StreamDock plugin's build (npm run build:pad)
 streamdock/com.twrfc.livetag.sdPlugin/plugin/
 streamdock/Live Tag.streamDockProfile
+
+# Claude Code worktrees
+.claude/worktrees/

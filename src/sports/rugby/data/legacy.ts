@@ -2,7 +2,7 @@
    (sanitize.ts cleanEvent, through sport().legacyEvent). The type names
    that changed are LEGACY in catalogue.ts. */
 
-import type { LegacyEvent } from '../../sport-sdk/data';
+import type { LegacyEvent } from '../../../sport-sdk/data';
 import { KICK_OUTCOMES } from './kicks';
 
 export const legacyEvent: LegacyEvent = {

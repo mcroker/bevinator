@@ -3,9 +3,13 @@
    points the reports already work to, and drafts bullets to edit rather
    than a blank page. */
 
-import type { Observations } from '../../sport-sdk';
-import { KICK_OUTCOMES } from './kicks';
+import type { Observations } from '../../../sport-sdk';
+import { KICK_OUTCOMES } from '../data/kicks';
 import type { RugbyStats as Stats } from './stats';
+
+/** The observations' sections, headed (Report), and how the deck's slide groups them into its three columns. */
+export const OBSERVATION_SECTIONS: [string, string][] = [['defence', 'Defence'], ['attack', 'Attack'], ['setpiece', 'Set Piece'], ['kicking', 'Kicking from Hand']];
+export const OBSERVATION_COLUMNS: string[][] = [['defence'], ['attack'], ['setpiece', 'kicking']];
 
 function n1(v: number){ return (Math.round(v*10)/10).toFixed(1); }
 function plural(n: number, one: string, many: string){ return n === 1 ? one : many; }

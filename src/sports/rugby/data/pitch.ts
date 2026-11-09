@@ -3,7 +3,7 @@
    we attack): try lines at 100 and 1100, the 22s at 320 and 880, halfway
    at 600. */
 
-import type { SportPitch } from '../../sport-sdk/data';
+import type { SportPitch } from '../../../sport-sdk/data';
 
 function markings(): string {
   /* Markings copied from the pitch graphic used in the reports:

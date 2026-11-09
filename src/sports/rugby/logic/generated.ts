@@ -2,9 +2,9 @@
    (from → to), goal kicks (made / missed), penalties, ours and conceded
    (by the option taken) and restarts (where they landed). */
 
-import { attrOf, eventSide, type MapItem, type PitchMap, type TagEvent } from '../../sport-sdk';
+import { attrOf, eventSide, type MapItem, type PitchMap, type TagEvent } from '../../../sport-sdk';
 
-import { GEN_TOOLS } from './maps';
+import { GEN_TOOLS } from '../data/maps';
 
 const tool = (key: string) => GEN_TOOLS.find(t => t.key === key)!;
 const marker = (e: TagEvent, key: string, p: {x: number; y: number}): MapItem =>
