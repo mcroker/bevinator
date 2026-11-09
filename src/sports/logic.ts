@@ -10,6 +10,7 @@ import { rugbyHalfText } from './rugby/report';
 import { DEFINITIONS, comparisonColumns, scoreDetail, statColumns } from './rugby/deck';
 import { RUGBY } from './rugby/engine';
 import { deadReasons } from './rugby/guess';
+import { rugbyGeneratedMaps } from './rugby/generated';
 
 const rugbyLogic = {
   stats: rugbyStats,
@@ -23,6 +24,8 @@ const rugbyLogic = {
   engines: [RUGBY],
   /** Why a dead ball went dead: every reason the evidence allows, likeliest first (Check). */
   deadReasons,
+  /** The maps drawn from the events (maps/generated.ts). */
+  generatedMaps: rugbyGeneratedMaps,
 };
 
 export const sportLogic = () => rugbyLogic;

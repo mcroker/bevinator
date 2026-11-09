@@ -104,6 +104,8 @@ One definition, one component, used everywhere it applies. Before adding somethi
     - the catalogue (`rugby/catalogue.ts`: types, `LEGACY`, sections, `MEASURED`)
     - the dead-ball reasons (`rugby/deadReasons.ts`)
     - the zones (`rugby/zones.ts`: their stretch of the pitch, which is the band over the video, plus colour, `territory` and `entry`)
+    - the pitch (`rugby/pitch.ts`: its markings as SVG for the maps and the deck, the lines for "Show lines" over the video, and the calibration's landmark either side of halfway, rugby's 22 at 28 m: the wizard's steps and messages name it, and its points keep the stored keys `left22` / `right22`), in the 700 × 1200 map frame every sport shares
+    - the maps drawn by hand (`rugby/maps.ts`: the markers, whose keys maps store, and the maps a match starts with)
 
     `catalogue.ts` and `track.ts` read these (`CATALOGUE`, `DEAD_REASONS`, `ZONES`, `zoneAt`, …) and say what the fields mean.
   - **Code, `sportLogic()`** (`sports/logic.ts`):
@@ -112,6 +114,7 @@ One definition, one component, used everywhere it applies. Before adding somethi
     - the observations (`rugby/observations.ts`)
     - the text export's sections (`rugby/report.ts`)
     - the deck's content (`rugby/deck.ts`)
+    - the maps drawn from the events (`generatedMaps`, `rugby/generated.ts`: kicks, goal kicks, penalties ours and conceded, restarts; `maps/generated.ts` filters them)
     - its suggestion engines (`engines`: rugby's `rugby/engine.ts`; Veo's stays in `src/engines/veo.ts`, beside every sport's) and why a dead ball went dead (`deadReasons`, Check), over its guessers (`rugby/guess.ts`)
 
     Still rugby's outside `sports/`: Veo's engine names rugby's types (lineout, scrum, try, conversion) and uses rugby's `setPieceGuess`; `EngineId` and `ENGINE_NAMES` (`engines/types.ts`) list `rugby`.
@@ -192,7 +195,7 @@ One definition, one component, used everywhere it applies. Before adding somethi
       - lineouts and scrums: where (usually done in Confirm)
       - conversions, either side's: where they were kicked from (usually done in Confirm; ours made / missed go on the Goal kicks map)
 
-      It feeds five generated, read-only maps (`maps/generated.ts`, ids `gen-…`, deck choice in `genInDeck`). The maps are the Map window (Windows ▾ › Map: `MapWindow` in `Cards.tsx`, with placing on the video), not under Details. No map shows set pieces yet.
+      It feeds five generated, read-only maps (the sport's, `sports/rugby/generated.ts`, through `maps/generated.ts`; ids `gen-…`, deck choice in `genInDeck`). The maps are the Map window (Windows ▾ › Map: `MapWindow` in `Cards.tsx`, with placing on the video), not under Details. No map shows set pieces yet.
     - **Timing** (pass 5, `rucks`): a ruck may follow any tackle, so it plays each tackle made (`ruckList`) and times the ruck on the tackle itself (`dur`): U at the ball out, Shift+U first if the ruck formed later, N for no ruck (the tackle's `ruck: 'none'` detail). A ruck can be tagged in Tag again (Shift+R); a `ruck` event, tagged or from an older build, is timed on itself and counted. Our ruck speed is their tackles on us.
     - **Pass 6** names players (`players.ts`): the squad in Setup (shared on the match doc), shirt numbers typed per event, and per-player stats.
     - **Simplified workflow** (`workflow: 'reduced'`) is Tag and Details only.

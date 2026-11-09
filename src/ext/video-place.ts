@@ -8,6 +8,7 @@
 import { addMapItem, type PitchPoint } from '../maps/interaction';
 import { activeMap } from '../maps/pitch';
 import { PITCH_H, PITCH_W } from '../maps/tools';
+import { sport } from '../sports';
 import {
   calibrationFromPoints, contentRect, defaultCalibration, groundToPitch, groundToVideo,
   lookAlong, pitchToGround, videoToGround, type CalPoint, type CalPoints, type Calibration, type Ground,
@@ -30,11 +31,14 @@ type Mode = 'off' | 'place' | 'cal' | 'track';
    frame: x = 0 the near touchline, y = 0 the camera-left dead-ball line)
    seeks the video to a moment the camera looked at it (`viewsFor`). */
 interface CalStep { key: CalPoint | 'attack'; name: string; short: string; tip: string; target?: PitchPoint[]; optional?: boolean }
+/* The sport's landmark either side of halfway (rugby's 22s; sports/<sport>/pitch.ts).
+   Its points keep the keys left22 / right22 whatever the sport, as saves hold them. */
+const LM = sport().pitch.landmark;
 const STEPS: CalStep[] = [
-  {key: 'halfNear', name: 'Halfway, near side', short: '½ near', tip: 'Click on the halfway line on the near side of the pitch.', target: [{x: 80, y: 600}]},
-  {key: 'halfFar', name: 'Halfway, far side', short: '½ far', tip: 'Click on the halfway line on the far side of the pitch.', target: [{x: 620, y: 600}]},
-  {key: 'left22', name: 'Left 22', short: '22 ←', tip: 'Click anywhere on the 22 on the camera\'s left.', target: [{x: 350, y: 320}]},
-  {key: 'right22', name: 'Right 22', short: '22 →', tip: 'Click anywhere on the 22 on the camera\'s right. One 22 will do; both are more accurate.', target: [{x: 350, y: 880}], optional: true},
+  {key: 'halfNear', name: 'Halfway, near side', short: '½ near', tip: 'Click on the halfway line on the near side of the pitch.', target: [{x: 80, y: PITCH_H / 2}]},
+  {key: 'halfFar', name: 'Halfway, far side', short: '½ far', tip: 'Click on the halfway line on the far side of the pitch.', target: [{x: 620, y: PITCH_H / 2}]},
+  {key: 'left22', name: 'Left '+LM.name, short: LM.name+' ←', tip: 'Click anywhere on the '+LM.name+' on the camera\'s left.', target: [{x: 350, y: LM.y[0]}]},
+  {key: 'right22', name: 'Right '+LM.name, short: LM.name+' →', tip: 'Click anywhere on the '+LM.name+' on the camera\'s right. One '+LM.name+' will do; both are more accurate.', target: [{x: 350, y: LM.y[1]}], optional: true},
   {key: 'touch', name: 'Near touchline', short: 'Touch', tip: 'Click on the near touchline, where the camera has panned to one side. Optional: it places across the pitch exactly.', target: [{x: 0, y: 250}, {x: 0, y: 950}], optional: true},
   {key: 'attack', name: 'Direction of play', short: 'Attack', tip: 'Which way do we attack in the first half? The second half swaps.'},
 ];
@@ -63,10 +67,11 @@ export interface VideoPlace {
   destroy(): void;
 }
 
-/* The map's markings, in portrait units (as drawn in pitch.ts). */
-const ACROSS_Y = [0, 100, 150, 320, 500, 600, 700, 880, 1050, 1100, 1200];
-const ALONG_X = [0, 50, 150, 550, 650, 700];
-const lineColour = (y: number) => y === 600 ? '#FF4FD8' : (y === 320 || y === 880) ? '#FFD400' : '#FFFFFF';
+/* The map's markings, in portrait units (the sport's, as drawn in its pitch.ts):
+   halfway pink, the calibration's landmark lines yellow, the rest white. */
+const ACROSS_Y = sport().pitch.lines.across;
+const ALONG_X = sport().pitch.lines.along;
+const lineColour = (y: number) => y === PITCH_H / 2 ? '#FF4FD8' : LM.y.includes(y) ? '#FFD400' : '#FFFFFF';
 
 /* Maps are drawn with our attack going up, so a spot on the video is turned
    round when we attack towards the camera's right. Projection works in the
