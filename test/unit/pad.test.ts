@@ -1,5 +1,6 @@
-/* The StreamDock pad: what each pass puts on its fifteen keys (padKeys in
-   ext/passes.ts) and the host's side of the link (ext/pad.ts startPad),
+/* The pad: what each pass puts on its fifteen keys (padKeys in
+   ext/passes.ts), the input devices they go on (ext/devices.ts) and the
+   host's side of the link (ext/pad.ts startPad),
    over a fake PadLink that records what's drawn and presses keys.
    Our key list is row by row and the pad shows it bottom to top, so in
    the user's numbering (1–5 top, 6–10 middle, 11–15 bottom) key 11 is our
@@ -12,6 +13,7 @@ import { setTimeSource } from '../../src/clock';
 import { playerTime } from '../../src/ext/cues';
 import { closeAdd, openAdd, padKeys, setView, type PadKey } from '../../src/ext/passes';
 import { startPad } from '../../src/ext/pad';
+import { DEVICES, gridDevice } from '../../src/ext/devices';
 import type { FromPad, PadLink, ToPad } from '../../src/padLink';
 import type { TrackMark } from '../../src/types';
 import { setVideo, type VideoState } from '../../src/session/video';
@@ -238,6 +240,47 @@ describe('startPad', () => {
     expect(state.marks.filter(m => m.kind === 'period')).toEqual([]);
     from({t: 'pad', columns: 5, rows: 3});
     from({t: 'press', slot: KEY(4)});        // Esc, blank with nothing open
+    expect(state.events).toEqual([]);
+    stop();
+  });
+});
+
+describe('input devices', () => {
+  test('a grid: our keys from its top-left, cut to its size', () => {
+    const wide = gridDevice(8, 4);
+    expect([0, 4, 5, 14].map(i => wide.slotOf(i))).toEqual([0, 4, 8, 20]);
+    expect([0, 5, 8, 20, 24].map(s => wide.keyAt(s))).toEqual([0, null, 5, 14, null]);
+    const short = gridDevice(5, 2);
+    expect(short.slotOf(9)).toBe(9);
+    expect(short.slotOf(10)).toBeNull();     // the video's row: no third row
+    expect(short.keyAt(10)).toBeNull();
+  });
+
+  test('a device that shows nothing gets nothing sent, and its presses still run', async () => {
+    DEVICES.pedal = () => ({slotOf: i => i === 5 ? 0 : null, keyAt: s => s === 0 ? 5 : null});
+    try {
+      setView('tag');
+      p.seek(100);
+      const {link, sent, from} = fakeLink();
+      const stop = startPad(link);
+      from({t: 'pad', kind: 'pedal', columns: 1, rows: 1});
+      await settle();
+      expect(sent).toEqual([]);
+      from({t: 'press', slot: 0});           // our key 5: Tackle
+      expect(state.events.map(e => e.type)).toEqual(['tackle']);
+      stop();
+    } finally { delete DEVICES.pedal; }
+  });
+
+  test('a kind this build doesn\'t know: nothing drawn, presses ignored', async () => {
+    setView('tag');
+    p.seek(100);
+    const {link, sent, from} = fakeLink();
+    const stop = startPad(link);
+    from({t: 'pad', kind: 'mystery', columns: 5, rows: 3});
+    await settle();
+    from({t: 'press', slot: KEY(6)});
+    expect(sent).toEqual([]);
     expect(state.events).toEqual([]);
     stop();
   });

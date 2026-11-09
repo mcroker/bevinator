@@ -10,9 +10,10 @@ export const PAD_PORT = 38731;
 /** To the pad: images for some keys (by slot, row by row), or a ping that
     keeps the extension's service worker awake. */
 export type ToPad = {t: 'keys'; keys: Record<number, string>} | {t: 'ping'};
-/** From the pad: its shape (on connecting: draw every key), a key pressed,
-    or (from the socket's end, not the plugin) the pad gone. */
-export type FromPad = {t: 'pad'; columns: number; rows: number} | {t: 'press'; slot: number} | {t: 'down'};
+/** From the pad: what it is and its shape (on connecting: draw every key;
+    `kind` picks the device in ext/devices.ts, StreamDock when not given),
+    a key pressed, or (from the socket's end, not the plugin) the pad gone. */
+export type FromPad = {t: 'pad'; kind?: string; columns: number; rows: number} | {t: 'press'; slot: number} | {t: 'down'};
 
 export interface PadLink {
   send(m: ToPad): void;
