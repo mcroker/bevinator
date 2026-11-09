@@ -10,7 +10,7 @@ import { changed } from '../store';
 import { say } from '../flash';
 import type { EventType, HalfNum, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
 import { fmtClock, pauseVideo, playVideo, seekVideo, timeLabelAt, videoHalf, videoSeconds } from '../clock';
-import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected } from '../catalogue';
+import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected, isOpenPlay } from '../catalogue';
 import { deadReasons, stoppageGuess } from '../infer';
 import { cameraCentredAfter, rejectSuggestion, suggestionReason } from '../engines';
 import { removeEvent, setHalf, setWorkflow, tagPlay } from '../tagging';
@@ -562,14 +562,15 @@ export function afterAnswer(){
 
 /* The buttons are the catalogue's `ptag` (catalogue.ts): each type says
    its label, key, row, and how possession gives its side. */
-export interface PTag extends PTagDef { id: string; type: EventType }
+export interface PTag extends PTagDef { id: string; type: EventType; row: 'main' | 'minor' }
 const ALL_PTAGS: PTag[] = EVENT_TYPES
-  .flatMap(t => (def(t).ptag ?? []).map(b => ({...b, type: t, id: t+(b.outcome ? ':'+b.outcome : '')})))
+  .flatMap(t => (def(t).ptag ?? []).map(b => ({...b, type: t, id: t+(b.outcome ? ':'+b.outcome : ''), row: isOpenPlay(t) ? 'main' as const : 'minor' as const})))
   .sort((a, b) => a.at - b.at);
 // A misspelt `theirs` would quietly tag ours: say so while developing.
 if(import.meta.env?.DEV) for(const b of ALL_PTAGS) if(b.theirs && !isEventType(b.theirs)) console.error('Live Tag: '+b.id+' theirs '+b.theirs+' is no type');
-/* Set pieces and scores mostly come from Veo's markers and Track, so their
-   buttons are the small row at the bottom (`row: 'minor'`). */
+/* Tag is for open play: what makes the ball dead, restarts it or turns it
+   over mostly comes from Veo's markers, Trace and Check, so those buttons
+   are the small row at the bottom (`isOpenPlay` in the catalogue). */
 
 type Team = 'us' | 'opp';
 /** Who has the ball now, from Track. */
@@ -908,11 +909,10 @@ function padVideo(view: View): PadKey[] {
     play && {...play, on: playing}, keyBtn(view, 'on5', {label: '+5 s'}), keyBtn(view, 'nextItem', {label: 'Next ›'})];
 }
 
-/** Tag's: the catalogue's buttons with a `pad` place. */
+/** Tag's: its big buttons (open play), in their order. */
 function tagPad(): PadKey[] {
-  const out: PadKey[] = Array(PAD_OWN).fill(null);
-  for(const b of ALL_PTAGS) if(b.pad != null) out[b.pad] = ptagBtn(b);
-  return out;
+  const out: PadKey[] = ALL_PTAGS.filter(b => b.row === 'main').slice(0, PAD_OWN).map(ptagBtn);
+  return [...out, ...Array(PAD_OWN - out.length).fill(null)];
 }
 
 /* ---- a discrete pass's pad: the open item's choices ----
