@@ -3,8 +3,8 @@
    points the reports already work to, and drafts bullets to edit rather
    than a blank page. */
 
-import { KICK_OUTCOMES } from '../../constants';
-import type { Observations } from '../../types';
+import type { Observations } from '../../sport-sdk';
+import { KICK_OUTCOMES } from './kicks';
 import type { RugbyStats as Stats } from './stats';
 
 function n1(v: number){ return (Math.round(v*10)/10).toFixed(1); }

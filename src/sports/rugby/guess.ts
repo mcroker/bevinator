@@ -8,12 +8,11 @@
    changes the match.
 ---------------------------------------------------------------- */
 
-import { state } from '../../state';
-import type { HalfNum, Stoppage, TagEvent, TrackMark } from '../../types';
-import { DEAD_REASONS, STOPPAGE_KEYS, attrOf, def, isSuggested, putInKey, winnerOutcome, type Restart, isRejected } from '../../catalogue';
-import { ZONES, contextAt, eventSeconds, marksIn, offenderAtAdvantage, restartOf, whistleEvent, whistleOf } from '../../track';
-import { isDeadMark, type Why } from '../../infer';
-import type { Guess } from '../../engines/types';
+import { matchEvents, attrOf, def, isSuggested, putInKey, winnerOutcome, isRejected, contextAt, eventSeconds, marksIn, offenderAtAdvantage, restartOf, whistleEvent, whistleOf, isDeadMark, type HalfNum, type Stoppage, type TagEvent, type TrackMark, type Restart, type Why, type Guess } from '../../sport-sdk';
+import { DEAD_REASONS } from './deadReasons';
+import { ZONES } from './zones';
+
+const STOPPAGE_KEYS = Object.keys(DEAD_REASONS) as Stoppage[];
 
 const AFTER = 15;   // seconds: the next click has to come within this
 const NEAR = 3;     // seconds: an event this close to a whistle is that whistle
@@ -67,7 +66,7 @@ export function deadReasons(dead: TrackMark): Why<Stoppage>[] {
   const r = restartOf(dead);
   const end = r?.t ?? Infinity;
   // An event that stops play (a try), tagged or suggested from Veo: its reason.
-  for(const e of state.events){
+  for(const e of matchEvents()){
     const t = eventSeconds(e), k = def(e.type).stops && STOPPAGE_KEYS.find(r => DEAD_REASONS[r].event === e.type);
     if(k && !isRejected(e) && e.half === dead.half && t !== null && t >= dead.t - NEAR && t <= end && !out.some(x => x.value === k))
       out.push({value: k, why: (e.by === 'veo' ? 'Veo\'s ' : 'a ')+def(e.type).name.toLowerCase()+(isSuggested(e) ? ' (suggested)' : '')});
@@ -79,7 +78,7 @@ export function deadReasons(dead: TrackMark): Why<Stoppage>[] {
     // Over a goal line: a scrum or drop-out after play stopped in a 22 (or
     // a scrum placed in one) puts the in-goal reasons first. A drop-out
     // tagged From the goal line says so anywhere; one from the 22 rules them out.
-    const drop = state.events.find(e => e.type === 'dropOut' && e.half === dead.half && Math.abs((eventSeconds(e) ?? -1e9) - r.t) <= NEAR)?.attrs?.kind;
+    const drop = matchEvents().find(e => e.type === 'dropOut' && e.half === dead.half && Math.abs((eventSeconds(e) ?? -1e9) - r.t) <= NEAR)?.attrs?.kind;
     const in22 = [contextAt(dead.t - 0.01, dead.half).zone, contextAt(r.t + 0.01, dead.half).zone].some(z => z === 'opp22' || z === 'our22');
     if(drop === 'goalLine' || (in22 && drop !== '22'))
       for(const k of STOPPAGE_KEYS){
@@ -108,7 +107,7 @@ function restartingTeam(dead: TrackMark, setPiece?: 'scrum' | 'lineout'): Why<'u
   // Advantage: play went on after a knock-on, then came back for the
   // scrum. The side with the ball at the whistle may be the other one.
   if(setPiece === 'scrum'){
-    const ko = state.events.filter(e => e.type === 'handlingError' && e.half === dead.half
+    const ko = matchEvents().filter(e => e.type === 'handlingError' && e.half === dead.half
       && (eventSeconds(e) ?? 1e9) <= dead.t + NEAR && dead.t - (eventSeconds(e) ?? -1e9) <= ADVANTAGE).pop();
     if(ko) return {value: other(attrOf(ko, 'side') as 'us' | 'opp'), why: 'the other side knocked on before the whistle'};
   }
@@ -176,7 +175,7 @@ export function penaltyOptionGuess(e: TagEvent): Guess | null {
   const restart = restartAfter(dead);
   const end = restart?.t ?? Infinity;
   // A kick at goal before the restart (a conversion, its type's `deadKick`: Veo marks a penalty shot as one).
-  const shot = state.events.some(k => def(k.type).deadKick && !isRejected(k) && k.half === e.half && k.videoTime != null && k.videoTime > dead.t && k.videoTime <= end);
+  const shot = matchEvents().some(k => def(k.type).deadKick && !isRejected(k) && k.half === e.half && k.videoTime != null && k.videoTime > dead.t && k.videoTime <= end);
   const option = shot ? 'shot'
     : restart?.how === 'throw' ? 'kick'
     : restart?.how === 'feed' ? 'scrum'

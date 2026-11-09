@@ -3,7 +3,7 @@
    this order: most likely first, as Check offers them. Keys are stored on
    marks: keep them. */
 
-import type { DeadReason, RestartHow } from '../../catalogue';
+import type { DeadReason, RestartHow } from '../../sport-sdk/data';
 
 const PK_OPTIONS: [string, string][] = [['shot', 'Shot'], ['kick', 'Kick to touch'], ['scrum', 'Scrum']];
 /* A penalty or free kick kicked goes to touch: the ball stays dead until

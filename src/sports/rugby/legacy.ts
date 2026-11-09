@@ -2,8 +2,8 @@
    (sanitize.ts cleanEvent, through sport().legacyEvent). The type names
    that changed are LEGACY in catalogue.ts. */
 
-import { KICK_OUTCOMES } from '../../constants';
-import type { LegacyEvent } from '../types';
+import type { LegacyEvent } from '../../sport-sdk/data';
+import { KICK_OUTCOMES } from './kicks';
 
 export const legacyEvent: LegacyEvent = {
   // A pre-v14 kick's detail is its outcome, and no detail meant no advantage.

@@ -1,7 +1,7 @@
 /* Rugby union, as a sport plugin (sports/types.ts SportPlugin): its data
    here, its code in logic.ts, loaded on activation. */
 
-import type { SportLogic, SportPlugin } from '../types';
+import type { SportLogic, SportPlugin } from '../../sport-sdk/data';
 import type { RugbyStats } from './stats';
 import { DEFS, LEGACY, MEASURED, SECTION_NAMES, type RugbyType } from './catalogue';
 import { DEAD_REASONS, RESTART_HOWS, type RugbyStoppage } from './deadReasons';

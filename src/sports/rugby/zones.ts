@@ -2,7 +2,7 @@
    our attack up: the try lines at 100 and 1100, the 22s at 320 and 880,
    halfway at 600). Keys are stored on marks: keep them. */
 
-import type { ZoneDef } from '../types';
+import type { ZoneDef } from '../../sport-sdk/data';
 
 export const ZONES: ZoneDef[] = [
   {key: 'opp22', name: 'Opp 22', from: 100, to: 320, tone: 'us', territory: true, entry: 'us'},

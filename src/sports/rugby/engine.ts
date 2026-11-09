@@ -7,12 +7,7 @@
    and no new stoppage first.
 ---------------------------------------------------------------- */
 
-import { state } from '../../state';
-import type { HalfNum, TagEvent } from '../../types';
-import { attrOf, def, isSetPiece, isSuggested, winnerOutcome, isRejected } from '../../catalogue';
-import { eventSeconds, isExternal, marksIn, setPieceWinner, trackedEntries } from '../../track';
-import { isDeadMark, made, real, taggedNear } from '../../infer';
-import { ENGINE_NAMES, type Engine, type Made } from '../../engines/types';
+import { matchEvents, attrOf, def, isSetPiece, isSuggested, winnerOutcome, isRejected, eventSeconds, isExternal, marksIn, setPieceWinner, trackedEntries, isDeadMark, made, real, taggedNear, ENGINE_NAMES, type HalfNum, type TagEvent, type Engine, type Made } from '../../sport-sdk';
 import { kickGuess, penaltyOptionGuess, setPieceFill } from './guess';
 
 /** Possession changing hands in open play: no stoppage, scrum, lineout
@@ -43,7 +38,7 @@ function turnoverEvents(out: Made[]){
       if(poss && m.poss !== poss && m.tv !== 'no' && !isExternal(m)
         && !taggedNear(['kick', 'kickOff'], half, since - 1, m.t + 1) && !taggedNear(['turnover'], half, m.t - 5, m.t + 5)
         // A turnover suggested by an earlier build, under a random id.
-        && !state.events.some(e => e.type === 'turnover' && e.auto?.from === m.id && !e.id.startsWith('auto-to-'))){
+        && !matchEvents().some(e => e.type === 'turnover' && e.auto?.from === m.id && !e.id.startsWith('auto-to-'))){
         out.push(made('auto-to-'+m.id, 'turnover', m, {outcome: winnerOutcome('turnover', m.poss), from: m.id}));
       }
       poss = m.poss; since = m.t;
@@ -70,14 +65,14 @@ function entryEvents(out: Made[]){
    events for an answer later. Timed at the conversion itself when it's
    there (tagged, or Veo's), else a little after. */
 function goalKickEvents(out: TagEvent[]){
-  const linked = new Set(state.events.filter(e => e.type === 'goalKick' && e.link).map(e => e.link));
-  for(const e of state.events){
+  const linked = new Set(matchEvents().filter(e => e.type === 'goalKick' && e.link).map(e => e.link));
+  for(const e of matchEvents()){
     const kind = e.type === 'try' && attrOf(e, 'side') === 'us' ? 'conversion'
       : e.type === 'penalty' && attrOf(e, 'side') === 'opp' && ['shot', 'shotMissed'].includes(e.attrs?.option ?? e.auto?.attrs?.option ?? '') ? 'penalty' : '';
     const t = eventSeconds(e);
     if(!kind || linked.has(e.id) || t === null || isSuggested(e)) continue;
-    const conv = state.events.find(k => def(k.type).deadKick && !isSuggested(k) && k.half === e.half && k.videoTime != null && k.videoTime > t && k.videoTime - t < 240)
-      ?? state.events.find(k => def(k.type).deadKick && !isRejected(k) && k.half === e.half && k.videoTime != null && k.videoTime > t && k.videoTime - t < 240);
+    const conv = matchEvents().find(k => def(k.type).deadKick && !isSuggested(k) && k.half === e.half && k.videoTime != null && k.videoTime > t && k.videoTime - t < 240)
+      ?? matchEvents().find(k => def(k.type).deadKick && !isRejected(k) && k.half === e.half && k.videoTime != null && k.videoTime > t && k.videoTime - t < 240);
     const at = conv?.videoTime ?? t + (kind === 'conversion' ? 60 : 30);
     // A shot known to have missed comes already answered.
     const missed = (e.attrs?.option ?? e.auto?.attrs?.option) === 'shotMissed';

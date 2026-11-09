@@ -12,7 +12,7 @@ import { RUGBY } from './engine';
 import { deadReasons } from './guess';
 import { PLAYER_COLUMNS } from './players';
 import { rugbyGeneratedMaps } from './generated';
-import type { SportLogic } from '../types';
+import type { SportLogic } from '../../sport-sdk';
 
 export const rugbyLogic: SportLogic<RugbyStats> = {
   stats: rugbyStats,

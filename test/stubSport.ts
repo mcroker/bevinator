@@ -3,16 +3,14 @@
    any sport's plugin (stubSport.test.ts), and finds what of rugby is still
    in the shared code.
 
-   Like a real plugin it imports nothing from the app at runtime but the
-   leaf module every sport shares (sports/common.ts); the rest is types.
-   It borrows rugby's words, as they're only words (a real plugin has its own). */
+   Like a real plugin it imports from the app only through the SDK's data
+   half (src/sport-sdk/data.ts), and needs nothing at runtime but US_THEM.
+   It borrows rugby's words, as they're only words (a real plugin has its
+   own), and EventType until the app's is widened. */
 
-import { US_THEM } from '../src/sports/common';
+import { US_THEM, type Capture, type MatchStats, type Metric, type ReportDef, type SportLogic, type SportPlugin } from '../src/sport-sdk/data';
+import type { EventType } from '../src/types';
 import { WORDS } from '../src/sports/rugby/words';
-import type { SportLogic, SportPlugin } from '../src/sports/types';
-import type { Capture, EventType, MatchStats } from '../src/types';
-import type { ReportDef } from '../src/report/types';
-import type { Metric } from '../src/report/metric';
 
 type StubType = 'pass' | 'score';
 type StubStoppage = 'other';

@@ -4,10 +4,6 @@ import type { EventType, Stoppage } from './catalogue';
 export type HalfNum = 1 | 2;
 export type Half = HalfNum | 'all';
 
-export type KickOutcomeKey =
-  | 'entry22' | 'territorialGain' | 'turnoverWon' | 'points'
-  | 'penaltyFor' | 'oppError' | 'ballRetained';
-
 export type { EventType } from './catalogue';
 
 /* One tag. The type says what happened (Phase 1); the outcome and details

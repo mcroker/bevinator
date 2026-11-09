@@ -2,10 +2,7 @@
    (from → to), goal kicks (made / missed), penalties, ours and conceded
    (by the option taken) and restarts (where they landed). */
 
-import type { MapItem, PitchMap, TagEvent } from '../../types';
-import { attrOf, eventSide } from '../../catalogue';
-import { registerToolNames } from '../../maps/tools';
-import type { GenTool } from '../../maps/generated';
+import { attrOf, eventSide, registerToolNames, type MapItem, type PitchMap, type TagEvent, type GenTool } from '../../sport-sdk';
 
 /* Their key names and looks; tools.ts looks names up here too. */
 export const GEN_TOOLS: GenTool[] = [

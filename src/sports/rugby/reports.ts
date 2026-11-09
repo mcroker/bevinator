@@ -1,8 +1,8 @@
 /* Rugby's reports: templates of blocks over its metrics (metrics.ts) and
    every sport's (report/common.ts). report/types.ts says what a block is. */
 
-import type { ReportDef, SectionDef } from '../../report/types';
-import { KICK_OUTCOMES } from '../../constants';
+import type { ReportDef, SectionDef } from '../../sport-sdk';
+import { KICK_OUTCOMES } from './kicks';
 
 const KICK_ROWS = KICK_OUTCOMES.map(o => 'kick-'+o.key);
 

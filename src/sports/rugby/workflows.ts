@@ -9,8 +9,7 @@
      penalty, free kick, handling error or lineout without its offence,
      kind or zone. */
 
-import type { Capture } from '../../types';
-import type { Def } from '../../catalogue';
+import type { Capture, Def } from '../../sport-sdk/data';
 import { DEFS, type RugbyType } from './catalogue';
 
 const TYPES = Object.keys(DEFS) as RugbyType[];

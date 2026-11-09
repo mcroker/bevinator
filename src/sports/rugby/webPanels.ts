@@ -2,8 +2,7 @@
    per section, its cards, each naming its event types. Class names are
    styles.css's. */
 
-import type { WebPanel } from '../types';
-import type { Section } from '../../catalogue';
+import type { WebPanel, Section } from '../../sport-sdk/data';
 
 export const WEB_PANELS: Partial<Record<Section, WebPanel>> = {
   defence: {cards: [

@@ -4,9 +4,9 @@
    this is rugby's data for it, reached through sport() (sports/index.ts).
    Keep existing keys: match files store them. */
 
-import type { AttrDef, Def, OutcomeDef, Section, Tone, When, WinnerDef } from '../../catalogue';
-import { US_THEM } from '../common';
-import { KICK_OUTCOMES } from '../../constants';
+import type { AttrDef, Def, OutcomeDef, Section, Tone, When, WinnerDef } from '../../sport-sdk/data';
+import { US_THEM } from '../../sport-sdk/data';
+import { KICK_OUTCOMES } from './kicks';
 
 const WON_LOST: OutcomeDef[] = [{key:'won', name:'Won', tone:'positive'}, {key:'lost', name:'Lost', tone:'negative'}];
 /* A set piece's outcome is who came away with the ball, whoever put it

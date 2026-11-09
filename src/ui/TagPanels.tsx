@@ -3,14 +3,13 @@
    (tagging.ts tagButtons), each with how many are tagged in the half. */
 
 import { state } from '../state';
-import type { EventType, KickOutcomeKey } from '../types';
+import type { EventType } from '../types';
 import { useStore } from './hooks';
 import { Info } from './common';
 import { def, fits, isEventType, isSuggested, needsReview, roleKey, type Section } from '../catalogue';
 import { sport } from '../sports';
 import { logArg, startKick, resolveKick, dismissKick, tagButtons, type TagButton } from '../tagging';
 import { computeStats } from '../stats';
-import { KICK_OUTCOMES } from '../constants';
 
 type Team = 'us' | 'opp';
 
@@ -55,7 +54,8 @@ function KickOutcome(){
   return <div className="kick-outcome" style={{display: 'block'}}>
     <p>Optional — only tag this if the kick led to a positive attacking outcome:</p>
     <div className="outcome-grid">
-      {KICK_OUTCOMES.map(o => <button key={o.key} onClick={() => resolveKick(o.key as KickOutcomeKey)}>{o.name}</button>)}
+      {/* The kick's good results (its `multi` outcomes; No Advantage is the Dismiss below). */}
+      {def('kick').outcomes.filter(o => o.multi).map(o => <button key={o.key} onClick={() => resolveKick(o.key)}>{o.name}</button>)}
     </div>
     <div className="outcome-grid" style={{marginTop: 6}}>
       <button onClick={dismissKick} style={{borderColor: 'var(--negative)', color: 'var(--negative)'}}>No Advantage / Dismiss</button>

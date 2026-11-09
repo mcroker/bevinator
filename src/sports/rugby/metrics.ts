@@ -2,10 +2,8 @@
    report shows it, defined once (report/metric.ts says what a metric is).
    The score and Track's play are every sport's (report/common.ts). */
 
-import { KICK_OUTCOMES } from '../../constants';
-import { optionName } from '../../catalogue';
-import { or, pc, plural, signed, NONE } from '../../report/format';
-import type { Metric as M } from '../../report/metric';
+import { optionName, or, pc, plural, signed, NONE, type Metric as M } from '../../sport-sdk';
+import { KICK_OUTCOMES } from './kicks';
 import type { RugbyStats } from './stats';
 
 type Metric = M<RugbyStats>;

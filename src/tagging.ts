@@ -4,7 +4,7 @@
 
 import { state, type Tab } from './state';
 import { changed } from './store';
-import type { EventType, Half, HalfNum, KickOutcomeKey, TagEvent, TagMode } from './types';
+import type { EventType, Half, HalfNum, TagEvent, TagMode } from './types';
 import { canSeek, currentSeconds, currentTime, currentVideoSeconds, videoHalf } from './clock';
 import { CATALOGUE, attrOn, awardTypes, def, eventLabel, eventSide, isEventType, isOpenSuggestion, isSetPiece, isSuggested, roleKey, winnerOf, type PTagDef, type QuickDef } from './catalogue';
 import { ballLiveAt, contextAt, markLabel } from './track';
@@ -195,7 +195,7 @@ function setKickOutcome(id: string, outcome: string){
   else patchEvent(id, {type: 'kick', outcome, detail: null});
 }
 
-export function resolveKick(outcome: KickOutcomeKey){
+export function resolveKick(outcome: string){
   if(state.pendingKickId) setKickOutcome(state.pendingKickId, outcome);
   state.pendingKickId = null;
   changed();

@@ -4,10 +4,8 @@
    that have one; counts that don't (tackle attempts for PAPDA, kicks
    tagged) take every event. */
 
-import { KICK_OUTCOMES } from '../../constants';
-import { attrOf, def, fits, metresGained, metresLong, needsReview } from '../../catalogue';
-import type { FlowStats, KickOutcomeKey, TagEvent } from '../../types';
-import type { Counter } from '../../stats';
+import { attrOf, def, fits, metresGained, metresLong, needsReview, type FlowStats, type TagEvent, type Counter } from '../../sport-sdk';
+import { KICK_OUTCOMES, type KickOutcomeKey } from './kicks';
 
 const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : null;
 

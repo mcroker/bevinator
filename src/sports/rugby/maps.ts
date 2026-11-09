@@ -2,7 +2,7 @@
    match starts with (sports/types.ts SportMaps). The maps drawn from the
    events are rugby's code, in ./generated.ts. */
 
-import type { SportMaps } from '../types';
+import type { SportMaps } from '../../sport-sdk/data';
 
 export const MAPS: SportMaps = {
   // Their keys are stored in maps' items: add freely, never rename.
