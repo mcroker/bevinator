@@ -1,171 +1,151 @@
-MATCH TAGGING SUMMARY
+MATCH REPORT
 Team vs Opposition
 ================================
 
 -- HALF 1 --
 
+MATCH FLOW (from Trace)
+  Possession: 92% (our share of ball-in-play time: 05:25 to 00:30)
+  Territory (their half): 96% (Opp 22 85% · Opp half 11% · Our half 4% · Our 22 0%)
+  Our Ball by Zone: Opp 22 100% · Opp half 25% · Our half 100% (our share of the ball in each zone)
+  Ball in Play: 06:00 (66% of 09:03 tracked)
+  22m Entries (tracked): 1 / 0 (ours / theirs, from the ball's position)
+
 SCORING
-  Score: 7 — 0
-  Team: 1 tries, 1 conversions, 0 penalties
-  Opposition: 0 tries, 0 conversions, 0 penalties
-  Goal kicking: 1 of 1 (100%)
-  Our penalties taken as: 1 kick to touch
+  Tries: 1 – 0 (ours – theirs)
+  Team Points: 7 (1T 1C 0P)
+  Opposition Points: 0 (0T 0C 0P)
+  Goal Kicking: 100% (1 of 1 made)
+  Our Penalties Taken As: 1 kick to touch
 
 DEFENCE
-  Tackle success: 67% (2/3)
-  Opposition PAPDA: 0.0
-  Penalties conceded: 0
-  Turnovers won/lost: 0/0
-  Opposition carries: 0
-  Gainline conceded: n/a
-  Opposition line breaks: 0
-  Opposition 22m entries: 0
+  Tackle Success: 67% (2/3 made)
+  Opposition PAPDA: 0.0 (0 passes / 3 tackle attempts)
+  Penalties Conceded: 0 (1 won)
+  Turnovers Won/Lost: 0/0
+  Opposition Carries: 0 (no opposition carries logged)
+  Opposition Line Breaks: 0 (no opposition carries logged)
+  Opposition 22m Entries: 0 (no opposition entries)
 
 ATTACK
-  Gainline success: 100% (3 of 3 carries)
+  Gainline Success: 100% (3 of 3 carries)
   Carries: 3
-  Line break %: 33% (1 of 3 carries)
-  Handling errors: 0 (0 per 100 carries)
-  22m entries: 0
-  Points per 22m entry: n/a
-  Team PAPDA: n/a
+  Line Break %: 33% (1 of 3 carries)
+  Handling Errors: 0 (0 per 100 carries)
+  22m Entries: 0 (no entries yet)
 
 SET PIECE
-  Lineouts won/lost: 1/0 (100% retained)
-  Scrums won/lost: 0/0 (won against head: 0)
+  Lineouts Won/Lost: 1/0 (including steals)
+  Scrums Won/Lost: 0/0 (0 won against head)
 
-MATCH FLOW (tracked)
-  Ball in play: 06:00 (66% of 09:03)
-  Possession: 92%
-  Territory (time in their half): 96%
-    Opp 22: 85% (our ball 100%)
-    Opp half: 11% (our ball 25%)
-    Our half: 4% (our ball 100%)
-    Our 22: 0%
-  22m entries from position: 1 ours, 0 theirs
+KICKING
+  KPAO %: 100% (1 of 1 kicks from hand with positive outcome)
+  Kicks from Hand: 1 (open play only)
+    22m Entry: 0 (0% of kicks from hand)
+    Territorial Gain: 1 (100% of kicks from hand)
+    Turnover Won: 0 (0% of kicks from hand)
+    Points: 0 (0% of kicks from hand)
+    Penalty For: 0 (0% of kicks from hand)
+    Opposition Error: 0 (0% of kicks from hand)
+    Ball Retained: 0 (0% of kicks from hand)
+    No Advantage: 0 (0% of kicks from hand)
 
-DISTANCE & RUCK SPEED (measured)
-  Kick distance: 40 m on average, territory 40.0 m each, 40 m in all (1 kicks)
-  Kick target: 0 landed outside the 15s, 1 inside (0% wide)
-
-KICKING (from hand)
-  KPAO % (Kick with Positive Attacking Outcome): 100% (1 of 1 kicks)
-  Kicks from hand: 1
-  No advantage: 0 (0% of kicks from hand)
-  Outcomes
-    22m Entry: 0 (0%)
-    Territorial Gain: 1 (100%)
-    Turnover Won: 0 (0%)
-    Points: 0 (0%)
-    Penalty For: 0 (0%)
-    Opposition Error: 0 (0%)
-    Ball Retained: 0 (0%)
+DISTANCE & RUCK SPEED (from Details and Timing)
+  Kick Distance: 40 m (average length; +40.0 m territory each, 40 m in all (1 kicks))
+  Kick Target: 0% wide (0 landed outside the 15s, 1 inside)
 
 -- HALF 2 --
 
+MATCH FLOW (from Trace)
+  Ball in Play: 00:05 (100% of 00:05 tracked)
+  22m Entries (tracked): 0 / 0 (ours / theirs, from the ball's position)
+
 SCORING
-  Score: 0 — 0
-  Team: 0 tries, 0 conversions, 0 penalties
-  Opposition: 0 tries, 0 conversions, 0 penalties
+  Tries: 0 – 0 (ours – theirs)
+  Team Points: 0 (0T 0C 0P)
+  Opposition Points: 0 (0T 0C 0P)
 
 DEFENCE
-  Tackle success: 50% (1/2)
-  Opposition PAPDA: 0.0
-  Penalties conceded: 0
-  Turnovers won/lost: 0/0
-  Opposition carries: 0
-  Gainline conceded: n/a
-  Opposition line breaks: 0
-  Opposition 22m entries: 0
+  Tackle Success: 50% (1/2 made)
+  Opposition PAPDA: 0.0 (0 passes / 2 tackle attempts)
+  Penalties Conceded: 0
+  Turnovers Won/Lost: 0/0
+  Opposition Carries: 0 (no opposition carries logged)
+  Opposition Line Breaks: 0 (no opposition carries logged)
+  Opposition 22m Entries: 0 (no opposition entries)
 
 ATTACK
-  Gainline success: 0% (0 of 0 carries)
+  Gainline Success: 0% (no carries logged)
   Carries: 0
-  Line break %: n/a
-  Handling errors: 0
-  22m entries: 0
-  Points per 22m entry: n/a
-  Team PAPDA: n/a
+  Handling Errors: 0 (no carries logged)
+  22m Entries: 0 (no entries yet)
 
 SET PIECE
-  Lineouts won/lost: 0/0
-  Scrums won/lost: 0/0 (won against head: 0)
+  Lineouts Won/Lost: 0/0 (including steals)
+  Scrums Won/Lost: 0/0 (0 won against head)
 
-MATCH FLOW (tracked)
-  Ball in play: 00:05 (100% of 00:05)
-  22m entries from position: 0 ours, 0 theirs
-
-KICKING (from hand)
-  KPAO % (Kick with Positive Attacking Outcome): n/a
-  Kicks from hand: 0
-  No advantage: 0
-  Outcomes
-    22m Entry: 0
-    Territorial Gain: 0
-    Turnover Won: 0
-    Points: 0
-    Penalty For: 0
-    Opposition Error: 0
-    Ball Retained: 0
+KICKING
+  Kicks from Hand: 0 (open play only)
+    22m Entry: 0 (no kicks tagged yet)
+    Territorial Gain: 0 (no kicks tagged yet)
+    Turnover Won: 0 (no kicks tagged yet)
+    Points: 0 (no kicks tagged yet)
+    Penalty For: 0 (no kicks tagged yet)
+    Opposition Error: 0 (no kicks tagged yet)
+    Ball Retained: 0 (no kicks tagged yet)
+    No Advantage: 0 (no kicks tagged yet)
 
 -- FULL MATCH --
 
+MATCH FLOW (from Trace)
+  Possession: 92% (our share of ball-in-play time: 05:25 to 00:30)
+  Territory (their half): 96% (Opp 22 85% · Opp half 11% · Our half 4% · Our 22 0%)
+  Our Ball by Zone: Opp 22 100% · Opp half 25% · Our half 100% (our share of the ball in each zone)
+  Ball in Play: 06:05 (67% of 09:08 tracked)
+  22m Entries (tracked): 1 / 0 (ours / theirs, from the ball's position)
+
 SCORING
-  Score: 7 — 0
-  Team: 1 tries, 1 conversions, 0 penalties
-  Opposition: 0 tries, 0 conversions, 0 penalties
-  Goal kicking: 1 of 1 (100%)
-  Our penalties taken as: 1 kick to touch
+  Tries: 1 – 0 (ours – theirs)
+  Team Points: 7 (1T 1C 0P)
+  Opposition Points: 0 (0T 0C 0P)
+  Goal Kicking: 100% (1 of 1 made)
+  Our Penalties Taken As: 1 kick to touch
 
 DEFENCE
-  Tackle success: 60% (3/5)
-  Opposition PAPDA: 0.0
-  Penalties conceded: 0
-  Turnovers won/lost: 0/0
-  Opposition carries: 0
-  Gainline conceded: n/a
-  Opposition line breaks: 0
-  Opposition 22m entries: 0
+  Tackle Success: 60% (3/5 made)
+  Opposition PAPDA: 0.0 (0 passes / 5 tackle attempts)
+  Penalties Conceded: 0 (1 won)
+  Turnovers Won/Lost: 0/0
+  Opposition Carries: 0 (no opposition carries logged)
+  Opposition Line Breaks: 0 (no opposition carries logged)
+  Opposition 22m Entries: 0 (no opposition entries)
 
 ATTACK
-  Gainline success: 100% (3 of 3 carries)
+  Gainline Success: 100% (3 of 3 carries)
   Carries: 3
-  Line break %: 33% (1 of 3 carries)
-  Handling errors: 0 (0 per 100 carries)
-  22m entries: 0
-  Points per 22m entry: n/a
-  Team PAPDA: n/a
+  Line Break %: 33% (1 of 3 carries)
+  Handling Errors: 0 (0 per 100 carries)
+  22m Entries: 0 (no entries yet)
 
 SET PIECE
-  Lineouts won/lost: 1/0 (100% retained)
-  Scrums won/lost: 0/0 (won against head: 0)
+  Lineouts Won/Lost: 1/0 (including steals)
+  Scrums Won/Lost: 0/0 (0 won against head)
 
-MATCH FLOW (tracked)
-  Ball in play: 06:05 (67% of 09:08)
-  Possession: 92%
-  Territory (time in their half): 96%
-    Opp 22: 85% (our ball 100%)
-    Opp half: 11% (our ball 25%)
-    Our half: 4% (our ball 100%)
-    Our 22: 0%
-  22m entries from position: 1 ours, 0 theirs
+KICKING
+  KPAO %: 100% (1 of 1 kicks from hand with positive outcome)
+  Kicks from Hand: 1 (open play only)
+    22m Entry: 0 (0% of kicks from hand)
+    Territorial Gain: 1 (100% of kicks from hand)
+    Turnover Won: 0 (0% of kicks from hand)
+    Points: 0 (0% of kicks from hand)
+    Penalty For: 0 (0% of kicks from hand)
+    Opposition Error: 0 (0% of kicks from hand)
+    Ball Retained: 0 (0% of kicks from hand)
+    No Advantage: 0 (0% of kicks from hand)
 
-DISTANCE & RUCK SPEED (measured)
-  Kick distance: 40 m on average, territory 40.0 m each, 40 m in all (1 kicks)
-  Kick target: 0 landed outside the 15s, 1 inside (0% wide)
-
-KICKING (from hand)
-  KPAO % (Kick with Positive Attacking Outcome): 100% (1 of 1 kicks)
-  Kicks from hand: 1
-  No advantage: 0 (0% of kicks from hand)
-  Outcomes
-    22m Entry: 0 (0%)
-    Territorial Gain: 1 (100%)
-    Turnover Won: 0 (0%)
-    Points: 0 (0%)
-    Penalty For: 0 (0%)
-    Opposition Error: 0 (0%)
-    Ball Retained: 0 (0%)
+DISTANCE & RUCK SPEED (from Details and Timing)
+  Kick Distance: 40 m (average length; +40.0 m territory each, 40 m in all (1 kicks))
+  Kick Target: 0% wide (0 landed outside the 15s, 1 inside)
 
 -- PLAYERS (full match) --
   Player: tackles / missed / carries / kicks / line breaks / turnovers won / handling errors

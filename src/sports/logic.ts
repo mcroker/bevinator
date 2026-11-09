@@ -4,37 +4,32 @@
    cycle, and the data would be read before it was made. */
 
 import { rugbyStats } from './rugby/stats';
-import { STAT_SECTIONS } from './rugby/statRows';
+import { METRICS, scoreDetail as sideScore } from './rugby/metrics';
+import { REPORTS } from './rugby/reports';
 import { rugbyObservations } from './rugby/observations';
-import { rugbyHalfText } from './rugby/report';
-import { DEFINITIONS, comparisonColumns, scoreDetail, statColumns } from './rugby/deck';
 import { RUGBY } from './rugby/engine';
 import { deadReasons } from './rugby/guess';
 import { PLAYER_COLUMNS } from './rugby/players';
-import type { Observations, Stats, TagEvent } from '../types';
-
-/** A per-player number (players.ts playerStats): its field on a player's
-    line, its words in the text export, its table heading, and the events
-    of ours naming the player that count for it. */
-export interface PlayerColumn { key: string; name: string; head: string; counts: (e: TagEvent) => boolean }
 import { rugbyGeneratedMaps } from './rugby/generated';
+import type { RugbyStats } from './rugby/stats';
+import type { SportLogic } from './types';
 
-const rugbyLogic = {
+export type { PlayerColumn, SportLogic } from './types';
+
+const rugbyLogic: SportLogic<RugbyStats> = {
   stats: rugbyStats,
-  statSections: STAT_SECTIONS,
+  metrics: METRICS,
+  reports: REPORTS,
+  scoreDetail: sideScore,
   observations: rugbyObservations,
   /** The observations' sections, headed (Report), and how the deck's
       observations slide groups them into its three columns. */
-  observationSections: [['defence', 'Defence'], ['attack', 'Attack'], ['setpiece', 'Set Piece'], ['kicking', 'Kicking from Hand']] as [keyof Observations, string][],
-  observationColumns: [['defence'], ['attack'], ['setpiece', 'kicking']] as (keyof Observations)[][],
+  observationSections: [['defence', 'Defence'], ['attack', 'Attack'], ['setpiece', 'Set Piece'], ['kicking', 'Kicking from Hand']],
+  observationColumns: [['defence'], ['attack'], ['setpiece', 'kicking']],
   /** Each side's line under its name in the Stats window's head (its tries). */
-  sideLine: (s: Stats, side: 'us' | 'opp') => { const n = side === 'us' ? s.ourTry : s.oppTry; return n+(n === 1 ? ' try' : ' tries'); },
+  sideLine: (s, side) => { const n = side === 'us' ? s.ourTry : s.oppTry; return n+(n === 1 ? ' try' : ' tries'); },
   /** The per-player numbers, in order. */
   players: PLAYER_COLUMNS,
-  /** The text export's sections for one half. */
-  halfText: rugbyHalfText,
-  /** The deck's content: each period slide's columns, the H1 v H2 table, the glossary. */
-  deck: {scoreDetail, periodColumns: statColumns, comparisonColumns, glossary: DEFINITIONS},
   /** Its suggestion engines (beside Veo's, src/engines/veo.ts). */
   engines: [RUGBY],
   /** Why a dead ball went dead: every reason the evidence allows, likeliest first (Check). */
@@ -43,4 +38,6 @@ const rugbyLogic = {
   generatedMaps: rugbyGeneratedMaps,
 };
 
-export const sportLogic = () => rugbyLogic;
+/* Shared code sees the sport's numbers as MatchStats: computeStats hands
+   every hook the sport's own numbers, so each gets what it was written for. */
+export const sportLogic = (): SportLogic => rugbyLogic as unknown as SportLogic;

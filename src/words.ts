@@ -31,7 +31,10 @@ export type WordKey =
   | 'timing.none' | 'timing.noneTitle' | 'timing.accept'
   | 'timing.pick' | 'timing.formedSaid' | 'timing.timedSaid' | 'timing.noneSaid' | 'timing.startedSaid'
   // Maps
-  | 'maps.tip';
+  | 'maps.tip'
+  // Reports: every sport's metrics that name the game (report/common.ts)
+  | 'report.territory' | 'report.territoryAbout' | 'report.territoryDefine'
+  | 'report.entriesTracked' | 'report.entriesTrackedSub' | 'report.entriesTrackedDefine';
 
 /** The sport's word, with its keys and values filled in. */
 export function word(k: WordKey, vals: Record<string, string> = {}): string {

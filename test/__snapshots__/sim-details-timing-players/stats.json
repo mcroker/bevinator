@@ -1,5 +1,9 @@
 {
   "1": {
+    "score": {
+      "us": 7,
+      "opp": 0
+    },
     "tackleMade": 2,
     "tackleMissed": 1,
     "tackleTotal": 3,
@@ -163,6 +167,10 @@
     }
   },
   "2": {
+    "score": {
+      "us": 0,
+      "opp": 0
+    },
     "tackleMade": 1,
     "tackleMissed": 1,
     "tackleTotal": 2,
@@ -324,6 +332,10 @@
     }
   },
   "all": {
+    "score": {
+      "us": 7,
+      "opp": 0
+    },
     "tackleMade": 3,
     "tackleMissed": 2,
     "tackleTotal": 5,

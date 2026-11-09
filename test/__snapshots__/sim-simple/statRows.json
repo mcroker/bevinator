@@ -1,80 +1,5 @@
 [
   {
-    "title": "Match Flow",
-    "rows": [
-      {
-        "1": {
-          "value": "—",
-          "sub": "mark the ball live / dead and its position in Track",
-          "bar": null
-        },
-        "2": {
-          "value": "—",
-          "sub": "mark the ball live / dead and its position in Track",
-          "bar": null
-        },
-        "key": "possession",
-        "label": "Possession",
-        "all": {
-          "value": "—",
-          "sub": "mark the ball live / dead and its position in Track",
-          "bar": null
-        }
-      },
-      {
-        "1": {
-          "value": "—",
-          "sub": "mark the ball live / dead and its position in Track",
-          "bar": null
-        },
-        "2": {
-          "value": "—",
-          "sub": "mark the ball live / dead and its position in Track",
-          "bar": null
-        },
-        "key": "territory",
-        "label": "Territory (their half)",
-        "all": {
-          "value": "—",
-          "sub": "mark the ball live / dead and its position in Track",
-          "bar": null
-        }
-      },
-      {
-        "1": {
-          "value": "—",
-          "sub": "mark the ball live / dead and its position in Track"
-        },
-        "2": {
-          "value": "—",
-          "sub": "mark the ball live / dead and its position in Track"
-        },
-        "key": "inPlay",
-        "label": "Ball in Play",
-        "all": {
-          "value": "—",
-          "sub": "mark the ball live / dead and its position in Track"
-        }
-      },
-      {
-        "1": {
-          "value": "—",
-          "sub": "ours / theirs, from the ball's position"
-        },
-        "2": {
-          "value": "—",
-          "sub": "ours / theirs, from the ball's position"
-        },
-        "key": "entriesTracked",
-        "label": "22m Entries (tracked)",
-        "all": {
-          "value": "—",
-          "sub": "ours / theirs, from the ball's position"
-        }
-      }
-    ]
-  },
-  {
     "title": "Scoring",
     "rows": [
       {
@@ -421,19 +346,6 @@
       },
       {
         "1": {
-          "value": "—"
-        },
-        "2": {
-          "value": "—"
-        },
-        "key": "lineoutZones",
-        "label": "Our Lineouts by Zone (won/lost)",
-        "all": {
-          "value": "—"
-        }
-      },
-      {
-        "1": {
           "value": "0/0",
           "sub": "0 won against head"
         },
@@ -471,15 +383,18 @@
       },
       {
         "1": {
-          "value": 0
+          "value": 0,
+          "sub": "open play only"
         },
         "2": {
-          "value": 0
+          "value": 0,
+          "sub": "open play only"
         },
         "key": "kicks",
         "label": "Kicks from Hand",
         "all": {
-          "value": 0
+          "value": 0,
+          "sub": "open play only"
         }
       },
       {
@@ -593,6 +508,22 @@
           "value": 0,
           "sub": "no kicks tagged yet"
         }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "key": "kick-none",
+        "label": "No Advantage",
+        "all": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        }
       }
     ]
   },
@@ -613,54 +544,6 @@
         "all": {
           "value": "—",
           "sub": "place carries in Details"
-        }
-      },
-      {
-        "1": {
-          "value": "—",
-          "sub": "place kicks in Details"
-        },
-        "2": {
-          "value": "—",
-          "sub": "place kicks in Details"
-        },
-        "key": "kickDist",
-        "label": "Kick Distance",
-        "all": {
-          "value": "—",
-          "sub": "place kicks in Details"
-        }
-      },
-      {
-        "1": {
-          "value": "—",
-          "sub": "where placed kicks landed"
-        },
-        "2": {
-          "value": "—",
-          "sub": "where placed kicks landed"
-        },
-        "key": "kickTarget",
-        "label": "Kick Target",
-        "all": {
-          "value": "—",
-          "sub": "where placed kicks landed"
-        }
-      },
-      {
-        "1": {
-          "value": "—",
-          "sub": "time our rucks in Timing"
-        },
-        "2": {
-          "value": "—",
-          "sub": "time our rucks in Timing"
-        },
-        "key": "ruckSpeed",
-        "label": "Ruck Speed",
-        "all": {
-          "value": "—",
-          "sub": "time our rucks in Timing"
         }
       }
     ]

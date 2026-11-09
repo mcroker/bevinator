@@ -117,3 +117,10 @@ export const playerStats = perVersion((half: Half): PlayerLine[] => {
   return [...lines.values()].sort((a, b) => a.num - b.num);
 });
 
+
+/** The events naming a player, ours and taken, in the order tagged (the
+    event log's): what the player report lists. */
+export const playerEvents = (num: number): TagEvent[] =>
+  state.events.filter(e => !isSuggested(e) && ourEvent(e) && e.players?.some(p => p.num === num));
+/** Every player named on an event of ours, in shirt order. */
+export const namedPlayers = (): number[] => playerStats('all').map(l => l.num);

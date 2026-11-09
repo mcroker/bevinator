@@ -21,7 +21,7 @@
         },
         "2": {
           "value": "—",
-          "sub": "mark the ball live / dead and its position in Track",
+          "sub": "mark the ball live / dead and its position in Trace",
           "bar": null
         },
         "key": "possession",
@@ -46,36 +46,52 @@
       {
         "1": {
           "value": "—",
-          "sub": "mark the ball live / dead and its position in Track",
+          "sub": "mark the ball live / dead and its position in Trace",
           "bar": null
         },
         "2": {
           "value": "—",
-          "sub": "mark the ball live / dead and its position in Track",
+          "sub": "mark the ball live / dead and its position in Trace",
           "bar": null
         },
         "key": "territory",
         "label": "Territory (their half)",
         "all": {
           "value": "—",
-          "sub": "mark the ball live / dead and its position in Track",
+          "sub": "mark the ball live / dead and its position in Trace",
           "bar": null
         }
       },
       {
         "1": {
           "value": "—",
-          "sub": "mark the ball live / dead and its position in Track"
+          "sub": "our share of the ball in each zone"
         },
         "2": {
           "value": "—",
-          "sub": "mark the ball live / dead and its position in Track"
+          "sub": "our share of the ball in each zone"
+        },
+        "key": "zoneBall",
+        "label": "Our Ball by Zone",
+        "all": {
+          "value": "—",
+          "sub": "our share of the ball in each zone"
+        }
+      },
+      {
+        "1": {
+          "value": "—",
+          "sub": "mark the ball live / dead and its position in Trace"
+        },
+        "2": {
+          "value": "—",
+          "sub": "mark the ball live / dead and its position in Trace"
         },
         "key": "inPlay",
         "label": "Ball in Play",
         "all": {
           "value": "—",
-          "sub": "mark the ball live / dead and its position in Track"
+          "sub": "mark the ball live / dead and its position in Trace"
         }
       },
       {
@@ -443,19 +459,6 @@
       },
       {
         "1": {
-          "value": "—"
-        },
-        "2": {
-          "value": "—"
-        },
-        "key": "lineoutZones",
-        "label": "Our Lineouts by Zone (won/lost)",
-        "all": {
-          "value": "—"
-        }
-      },
-      {
-        "1": {
           "value": "2/0",
           "sub": "1 won against head · penalties 1 won, 0 conceded"
         },
@@ -493,15 +496,18 @@
       },
       {
         "1": {
-          "value": 2
+          "value": 2,
+          "sub": "open play only"
         },
         "2": {
-          "value": 0
+          "value": 0,
+          "sub": "open play only"
         },
         "key": "kicks",
         "label": "Kicks from Hand",
         "all": {
-          "value": 2
+          "value": 2,
+          "sub": "open play only"
         }
       },
       {
@@ -614,6 +620,22 @@
         "all": {
           "value": 0,
           "sub": "0% of kicks from hand"
+        }
+      },
+      {
+        "1": {
+          "value": 1,
+          "sub": "50% of kicks from hand"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "key": "kick-none",
+        "label": "No Advantage",
+        "all": {
+          "value": 1,
+          "sub": "50% of kicks from hand"
         }
       }
     ]

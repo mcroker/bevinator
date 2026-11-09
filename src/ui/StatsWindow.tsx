@@ -1,76 +1,73 @@
 /* The stats in a window of their own (?kind=stats: ext/panel.tsx in the
-   extension, main.tsx on the web), for a second screen: every row of
-   statRows.ts for the match, H1 and H2 side by side, kept up to date as
-   the match is tagged in the other windows. */
+   extension, main.tsx on the web), for a second screen: the match
+   report's blocks for the window (report/), every period side by side,
+   kept up to date as the match is tagged in the other windows. */
 
 import { state } from '../state';
 import { computeStats } from '../stats';
-import { STAT_SECTIONS, type BarPart, type StatRow } from '../statRows';
-import type { Half, Stats } from '../types';
+import { blocksFor, columnsShown, reportById } from '../report';
+import { PERIODS } from '../report/periods';
+import { plural } from '../report/format';
+import type { Metric } from '../report/metric';
+import type { MatchStats } from '../types';
 import { useStore } from './hooks';
 import { Info } from './common';
+import { Bar } from './ReportView';
 import { sportLogic } from '../sports/logic';
 
-const HALVES: [Half, string][] = [['all', 'Match'], [1, 'H1'], [2, 'H2']];
-
-/** A row's shares as one bar (statRows' `bar`), each part's % in it
-    where there's room (a part of at least `label` %). Shared with the
-    Report's tiles. */
-export function Bar({parts, label = 20}: {parts: BarPart[]; label?: number}){
-  return <span className="sw-bar" title={parts.map(p => p.label+' '+p.pct+'%').join(' · ')}>
-    {parts.filter(p => p.pct > 0).map(p => <span key={p.label} className={'sw-'+p.tone} style={{flexGrow: p.pct}}>{p.pct >= label ? p.pct+'%' : ''}</span>)}
-  </span>;
-}
-
-function Cell({row, s}: {row: StatRow; s: Stats}){
+function Cell({row, s}: {row: Metric; s: MatchStats}){
   return <td className={row.small ? 'small' : undefined} title={row.sub?.(s) || undefined}>
     <span className="sw-val">{row.value(s)}</span>
   </td>;
 }
 
-/* A row with a bar: its numbers as any row's, then each half's bar full
+/* A row with a bar: its numbers as any row's, then each period's bar full
    width under them, big enough to read across a room. */
-function Row({row, ss}: {row: StatRow; ss: Stats[]}){
+function Row({row, ss}: {row: Metric; ss: MatchStats[]}){
   const bars = ss.map(s => row.bar?.(s) ?? null);
   return <>
     <tr className={bars.some(Boolean) ? 'sw-has-bars' : undefined}><th>{row.label}</th>{ss.map((s, i) => <Cell key={i} row={row} s={s}/>)}</tr>
-    {bars.some(Boolean) && <tr className="sw-bars"><td colSpan={4}>
-      {HALVES.map(([h, name], i) => <div key={h} className="sw-bar-line">
-        <span className="sw-bar-half">{name}</span>
+    {bars.some(Boolean) && <tr className="sw-bars"><td colSpan={PERIODS.length + 1}>
+      {PERIODS.map((p, i) => <div key={p.key} className="sw-bar-line">
+        <span className="sw-bar-half">{p.short}</span>
         {bars[i] ? <Bar parts={bars[i]!} label={6}/> : <span className="sw-bar-none">—</span>}
       </div>)}
     </td></tr>}
   </>;
 }
 
+function Head({s}: {s: MatchStats}){
+  const team = state.team || 'Team', opp = state.opp || 'Opposition';
+  return <div className="sw-head">
+    <span className="sw-side">
+      <span className="sw-team">{team}</span>
+      <span className="sw-tries">{sportLogic().sideLine(s, 'us')}</span>
+    </span>
+    <span className="sw-score">{s.score.us} – {s.score.opp}</span>
+    <span className="sw-side opp">
+      <span className="sw-team">{opp}</span>
+      <span className="sw-tries">{sportLogic().sideLine(s, 'opp')}</span>
+    </span>
+    <Info tip="Every number for each half and the match, as the Report tab has them. Hover a number for how it was made. Percentages that need an outcome count reviewed events only."/>
+  </div>;
+}
+
 export function StatsWindow(){
   useStore();
-  const team = state.team || 'Team', opp = state.opp || 'Opposition';
-  document.title = 'Live Tag stats · '+team+' v '+opp;
-  const ss = HALVES.map(([h]) => computeStats(h));
-  const toReview = ss[0].toReview;
+  document.title = 'Live Tag stats · '+(state.team || 'Team')+' v '+(state.opp || 'Opposition');
+  const ss = PERIODS.map(p => computeStats(p.key));
+  const blocks = blocksFor(reportById('match'), 'window');
   return <div className="lt-body stats-window">
-    <div className="sw-head">
-      <span className="sw-side">
-        <span className="sw-team">{team}</span>
-        <span className="sw-tries">{sportLogic().sideLine(ss[0], 'us')}</span>
-      </span>
-      <span className="sw-score">{ss[0].ourPoints} – {ss[0].oppPoints}</span>
-      <span className="sw-side opp">
-        <span className="sw-team">{opp}</span>
-        <span className="sw-tries">{sportLogic().sideLine(ss[0], 'opp')}</span>
-      </span>
-      <Info tip="Every number for each half and the match, as the Report tab has them. Hover a number for how it was made. Percentages that need an outcome count reviewed events only."/>
-    </div>
-    {toReview > 0 && <p className="review-note">{toReview} event{toReview === 1 ? '' : 's'} still to review.</p>}
+    {blocks.some(b => b.kind === 'head') && <Head s={ss[0]}/>}
+    {ss[0].toReview > 0 && <p className="review-note">{plural(ss[0].toReview, 'event')} still to review.</p>}
     {/* A table per section, flowing into as many columns as the window is wide enough for. */}
     <div className="sw-sections">
-      {STAT_SECTIONS.map(sec => <table key={sec.title} className="sw-table">
+      {blocks.flatMap(b => b.kind === 'stats' && !b.period ? columnsShown(b.columns).flat() : []).map(sec => <table key={sec.title} className="sw-table">
         <thead><tr>
           <th>{sec.title}{sec.note && <span className="gh-note"> {sec.note}</span>}</th>
-          {HALVES.map(([h, name]) => <th key={h}>{name}</th>)}
+          {PERIODS.map(p => <th key={p.key}>{p.short}</th>)}
         </tr></thead>
-        <tbody>{sec.rows.map(r => <Row key={r.key} row={r} ss={ss}/>)}</tbody>
+        <tbody>{sec.metrics.map(r => <Row key={r.key} row={r} ss={ss}/>)}</tbody>
       </table>)}
     </div>
   </div>;

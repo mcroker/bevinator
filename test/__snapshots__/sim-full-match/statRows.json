@@ -138,6 +138,22 @@
       },
       {
         "1": {
+          "value": "Opp 22 92% · Opp half 65% · Our half 13% · Our 22 100%",
+          "sub": "our share of the ball in each zone"
+        },
+        "2": {
+          "value": "Opp 22 100% · Opp half 100% · Our half 100% · Our 22 0%",
+          "sub": "our share of the ball in each zone"
+        },
+        "key": "zoneBall",
+        "label": "Our Ball by Zone",
+        "all": {
+          "value": "Opp 22 99% · Opp half 77% · Our half 66% · Our 22 79%",
+          "sub": "our share of the ball in each zone"
+        }
+      },
+      {
+        "1": {
           "value": "32:00",
           "sub": "80% of 40:03 tracked"
         },
@@ -517,19 +533,6 @@
       },
       {
         "1": {
-          "value": "—"
-        },
-        "2": {
-          "value": "—"
-        },
-        "key": "lineoutZones",
-        "label": "Our Lineouts by Zone (won/lost)",
-        "all": {
-          "value": "—"
-        }
-      },
-      {
-        "1": {
           "value": "0/0",
           "sub": "0 won against head"
         },
@@ -567,21 +570,24 @@
       },
       {
         "1": {
-          "value": 1
+          "value": 1,
+          "sub": "0 with an outcome so far"
         },
         "2": {
-          "value": 0
+          "value": 0,
+          "sub": "open play only"
         },
         "key": "kicks",
         "label": "Kicks from Hand",
         "all": {
-          "value": 1
+          "value": 1,
+          "sub": "0 with an outcome so far"
         }
       },
       {
         "1": {
           "value": 0,
-          "sub": "no kicks tagged yet"
+          "sub": "kicks still to review"
         },
         "2": {
           "value": 0,
@@ -591,13 +597,13 @@
         "label": "22m Entry",
         "all": {
           "value": 0,
-          "sub": "no kicks tagged yet"
+          "sub": "kicks still to review"
         }
       },
       {
         "1": {
           "value": 0,
-          "sub": "no kicks tagged yet"
+          "sub": "kicks still to review"
         },
         "2": {
           "value": 0,
@@ -607,13 +613,13 @@
         "label": "Territorial Gain",
         "all": {
           "value": 0,
-          "sub": "no kicks tagged yet"
+          "sub": "kicks still to review"
         }
       },
       {
         "1": {
           "value": 0,
-          "sub": "no kicks tagged yet"
+          "sub": "kicks still to review"
         },
         "2": {
           "value": 0,
@@ -623,13 +629,13 @@
         "label": "Turnover Won",
         "all": {
           "value": 0,
-          "sub": "no kicks tagged yet"
+          "sub": "kicks still to review"
         }
       },
       {
         "1": {
           "value": 0,
-          "sub": "no kicks tagged yet"
+          "sub": "kicks still to review"
         },
         "2": {
           "value": 0,
@@ -639,13 +645,13 @@
         "label": "Points",
         "all": {
           "value": 0,
-          "sub": "no kicks tagged yet"
+          "sub": "kicks still to review"
         }
       },
       {
         "1": {
           "value": 0,
-          "sub": "no kicks tagged yet"
+          "sub": "kicks still to review"
         },
         "2": {
           "value": 0,
@@ -655,13 +661,13 @@
         "label": "Penalty For",
         "all": {
           "value": 0,
-          "sub": "no kicks tagged yet"
+          "sub": "kicks still to review"
         }
       },
       {
         "1": {
           "value": 0,
-          "sub": "no kicks tagged yet"
+          "sub": "kicks still to review"
         },
         "2": {
           "value": 0,
@@ -671,13 +677,13 @@
         "label": "Opposition Error",
         "all": {
           "value": 0,
-          "sub": "no kicks tagged yet"
+          "sub": "kicks still to review"
         }
       },
       {
         "1": {
           "value": 0,
-          "sub": "no kicks tagged yet"
+          "sub": "kicks still to review"
         },
         "2": {
           "value": 0,
@@ -687,7 +693,23 @@
         "label": "Ball Retained",
         "all": {
           "value": 0,
+          "sub": "kicks still to review"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "kicks still to review"
+        },
+        "2": {
+          "value": 0,
           "sub": "no kicks tagged yet"
+        },
+        "key": "kick-none",
+        "label": "No Advantage",
+        "all": {
+          "value": 0,
+          "sub": "kicks still to review"
         }
       }
     ]

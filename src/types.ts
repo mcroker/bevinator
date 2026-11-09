@@ -1,5 +1,4 @@
 import type { flowStats } from './stats';
-import type { rugbyStats } from './sports/rugby/stats';
 import type { EventType, Stoppage } from './catalogue';
 
 export type HalfNum = 1 | 2;
@@ -213,7 +212,13 @@ export interface MatchCard {
 }
 export interface CardTeam { name: string; pts: number | null; tries: number | null; players: (Player & {fr?: boolean})[] }
 
-/* A half's numbers (stats.ts computeStats): the sport's, and Track's play.
-   Spelled out rather than read from computeStats, which goes through the
-   sport's code (sports/logic.ts), whose deck and rows take a Stats. */
-export type Stats = ReturnType<typeof rugbyStats> & {flow: ReturnType<typeof flowStats>};
+/** Track's play over a half (stats.ts flowStats): ball in play,
+    possession, time per zone. The same for every sport. */
+export type FlowStats = ReturnType<typeof flowStats>;
+/** What every sport's numbers have, so code that is every sport's can
+    read them: the score, and how many events are still to review. */
+export interface SportNumbers { score: {us: number; opp: number}; toReview: number }
+/* A half's numbers (stats.ts computeStats) as shared code sees them: the
+   sport's own numbers are there too (rugby's: RugbyStats), read only by
+   the sport's metrics, observations and hooks. */
+export type MatchStats = SportNumbers & {flow: FlowStats};

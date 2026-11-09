@@ -73,7 +73,7 @@ export function TagPanel({section, active}: {section: Section; active: boolean})
   const prompts = (types: string[]) => types.some(t => isEventType(t) && def(t).quick?.some(q => q.action === 'startKick'));
   return <div className={'panel'+(panel.spread ? ' spread' : '')+(active ? ' active' : '')} id={'panel-'+section}>
     {panel.cards.map((c, i) => <TagCard key={i} cls={c.cls} tip={c.tip} types={c.types.join(' ')} side={c.side}
-      title={c.score ? <><span>{(c.score === 'us' ? state.team : state.opp) || (c.score === 'us' ? 'Your team' : 'Opposition')}</span> — <span>{c.score === 'us' ? s.ourPoints : s.oppPoints}</span> pts</>
+      title={c.score ? <><span>{(c.score === 'us' ? state.team : state.opp) || (c.score === 'us' ? 'Your team' : 'Opposition')}</span> — <span>{s.score[c.score]}</span> pts</>
         : c.tag ? <>{c.title} — <span className="tag">{c.tag}</span></> : c.title}>
       {prompts(c.types) && <KickOutcome/>}
     </TagCard>)}

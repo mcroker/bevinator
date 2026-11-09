@@ -1,0 +1,28 @@
+PLAYER REPORT
+Team vs Opposition
+================================
+
+-- #1 ANN --
+  Match: tackles 0, missed 1, carries 0, kicks 0, line breaks 0, turnovers won 0, handling errors 0
+  H1: tackles 0, missed 1, carries 0, kicks 0, line breaks 0, turnovers won 0, handling errors 0
+  Events
+    [00:40] H1 — Tackle · Missed · by us · #1
+
+-- #9 BEA --
+  Match: tackles 1, missed 0, carries 0, kicks 0, line breaks 0, turnovers won 0, handling errors 0
+  H1: tackles 1, missed 0, carries 0, kicks 0, line breaks 0, turnovers won 0, handling errors 0
+  Events
+    [00:30] H1 — Tackle · Made · by us · Yes · ruck 3.5 s · #9, #12
+
+-- #10 CAT --
+  Match: tackles 0, missed 0, carries 1, kicks 0, line breaks 0, turnovers won 0, handling errors 0
+  H1: tackles 0, missed 0, carries 1, kicks 0, line breaks 0, turnovers won 0, handling errors 0
+  Events
+    [00:10] H1 — Carry · Gainline · #10
+
+-- #12 DEE --
+  Match: tackles 1, missed 0, carries 0, kicks 0, line breaks 0, turnovers won 0, handling errors 0
+  H1: tackles 1, missed 0, carries 0, kicks 0, line breaks 0, turnovers won 0, handling errors 0
+  Events
+    [00:30] H1 — Tackle · Made · by us · Yes · ruck 3.5 s · #9, #12
+

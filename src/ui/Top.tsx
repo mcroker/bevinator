@@ -82,10 +82,10 @@ export function Scorebar(){
   useStore();
   const full = computeStats('all'), h1 = computeStats(1), h2 = computeStats(2);
   return <div className="scorebar">
-    <div className="side"><span className="sname">{state.team || 'Team'}</span><span className="sval">{full.ourPoints}</span></div>
+    <div className="side"><span className="sname">{state.team || 'Team'}</span><span className="sval">{full.score.us}</span></div>
     <span className="sdash">—</span>
-    <div className="side opp"><span className="sval">{full.oppPoints}</span><span className="sname">{state.opp || 'Opposition'}</span></div>
-    <span className="shalf">running total · H1 {h1.ourPoints}-{h1.oppPoints} · H2 {h2.ourPoints}-{h2.oppPoints}</span>
+    <div className="side opp"><span className="sval">{full.score.opp}</span><span className="sname">{state.opp || 'Opposition'}</span></div>
+    <span className="shalf">running total · H1 {h1.score.us}-{h1.score.opp} · H2 {h2.score.us}-{h2.score.opp}</span>
   </div>;
 }
 

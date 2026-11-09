@@ -21,7 +21,7 @@
         },
         "2": {
           "value": "—",
-          "sub": "mark the ball live / dead and its position in Track",
+          "sub": "mark the ball live / dead and its position in Trace",
           "bar": null
         },
         "key": "possession",
@@ -72,7 +72,7 @@
         },
         "2": {
           "value": "—",
-          "sub": "mark the ball live / dead and its position in Track",
+          "sub": "mark the ball live / dead and its position in Trace",
           "bar": null
         },
         "key": "territory",
@@ -102,6 +102,22 @@
               "label": "Our 22"
             }
           ]
+        }
+      },
+      {
+        "1": {
+          "value": "Opp 22 100% · Opp half 25% · Our half 100%",
+          "sub": "our share of the ball in each zone"
+        },
+        "2": {
+          "value": "—",
+          "sub": "our share of the ball in each zone"
+        },
+        "key": "zoneBall",
+        "label": "Our Ball by Zone",
+        "all": {
+          "value": "Opp 22 100% · Opp half 25% · Our half 100%",
+          "sub": "our share of the ball in each zone"
         }
       },
       {
@@ -535,15 +551,18 @@
       },
       {
         "1": {
-          "value": 1
+          "value": 1,
+          "sub": "open play only"
         },
         "2": {
-          "value": 0
+          "value": 0,
+          "sub": "open play only"
         },
         "key": "kicks",
         "label": "Kicks from Hand",
         "all": {
-          "value": 1
+          "value": 1,
+          "sub": "open play only"
         }
       },
       {
@@ -653,6 +672,22 @@
         },
         "key": "kick-ballRetained",
         "label": "Ball Retained",
+        "all": {
+          "value": 0,
+          "sub": "0% of kicks from hand"
+        }
+      },
+      {
+        "1": {
+          "value": 0,
+          "sub": "0% of kicks from hand"
+        },
+        "2": {
+          "value": 0,
+          "sub": "no kicks tagged yet"
+        },
+        "key": "kick-none",
+        "label": "No Advantage",
         "all": {
           "value": 0,
           "sub": "0% of kicks from hand"

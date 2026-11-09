@@ -5,10 +5,15 @@
 
 import type { DeadReason, Def, RestartHow, Section } from '../catalogue';
 import type { WordKey } from '../words';
-import type { Capture, Preset, ZoneKey } from '../types';
+import type { Capture, MatchStats, Observations, PitchMap, Preset, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
+import type { Counter } from '../stats';
+import type { Metric } from '../report/metric';
+import type { ReportDef } from '../report/types';
+import type { Engine } from '../engines/types';
+import type { Why } from '../infer';
 import type { MarkerTool } from '../maps/tools';
 
-/** How a share is coloured in a bar (statRows.ts): ours, theirs, lighter. */
+/** How a share is coloured in a bar (a metric's `bar`, report/metric.ts): ours, theirs, lighter. */
 export type BarTone = 'us' | 'us-light' | 'opp-light' | 'opp';
 
 /** A stretch of the pitch Trace's position is given in, in order from the
@@ -117,4 +122,40 @@ export interface Sport<T extends string = string, S extends string = string> {
   pitch: SportPitch;
   /** Pitch maps drawn by hand: markers, and the maps a match starts with. */
   maps: SportMaps;
+}
+
+/** A per-player number (players.ts playerStats): its field on a player's
+    line, its words in the text export, its table heading, and the events
+    of ours naming the player that count for it. */
+export interface PlayerColumn { key: string; name: string; head: string; counts: (e: TagEvent) => boolean }
+
+/* The sport's code (sports/logic.ts sportLogic()): its numbers, its
+   reports, its suggestion engines and why the ball went dead. `S` is the
+   sport's numbers (rugby's RugbyStats); shared code sees them as
+   MatchStats, what every sport has. */
+export interface SportLogic<S extends MatchStats = MatchStats> {
+  /** Its numbers for a half's events (stats.ts adds Track's play, `flow`). */
+  stats: (c: Counter) => Omit<S, 'flow'>;
+  /** Its metrics: each of its numbers as every report shows it. */
+  metrics: Metric<S>[];
+  /** Its reports, templates over the metrics (report/types.ts). */
+  reports: ReportDef[];
+  /** How a side's points came, under its points. */
+  scoreDetail: (s: S, side: 'us' | 'opp') => string;
+  /** Observations drafted from the match's and each half's numbers. */
+  observations: (all: S, h1: S, h2: S) => Observations;
+  /** The observations' sections, headed (Report), and how the deck's
+      observations slide groups them into its three columns. */
+  observationSections: [keyof Observations, string][];
+  observationColumns: (keyof Observations)[][];
+  /** Each side's line under its name in the Stats window's head. */
+  sideLine: (s: S, side: 'us' | 'opp') => string;
+  /** The per-player numbers, in order. */
+  players: PlayerColumn[];
+  /** Its suggestion engines (beside Veo's, src/engines/veo.ts). */
+  engines: Engine[];
+  /** Why a dead ball went dead: every reason the evidence allows, likeliest first (Check). */
+  deadReasons: (dead: TrackMark) => Why<Stoppage>[];
+  /** The maps drawn from the events (maps/generated.ts). */
+  generatedMaps: (evs: TagEvent[]) => PitchMap[];
 }

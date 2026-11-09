@@ -11,7 +11,7 @@ import { state } from './state';
 import { perVersion } from './store';
 import { attrOf, fits, isSuggested } from './catalogue';
 import { ballTracked, marksIn, stepContext, trackedEntries, ZONES, type Context } from './track';
-import type { EventType, Half, HalfNum, Stats, TagEvent, ZoneKey } from './types';
+import type { EventType, Half, HalfNum, MatchStats, TagEvent, ZoneKey } from './types';
 import { sportLogic } from './sports/logic';
 
 const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : null;
@@ -96,5 +96,5 @@ function counter(evs: TagEvent[]): Counter {
 }
 
 /** The sport's numbers for a half (sports/rugby/stats.ts), and Track's play. */
-export const computeStats = perVersion((half: Half): Stats =>
+export const computeStats = perVersion((half: Half): MatchStats =>
   ({...sportLogic().stats(counter(inHalf(half))), flow: flowStats(half)}));

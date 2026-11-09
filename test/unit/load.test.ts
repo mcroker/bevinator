@@ -18,6 +18,9 @@ const ENTRIES = [
   '../../src/sanitize',
   '../../src/deck/slides',
   '../../src/textExport',
+  '../../src/report',             // the reports: metrics, templates, the text
+  '../../src/report/text',
+  '../../src/deck',
 ];
 
 test.each(ENTRIES)('%s loads', async path => {

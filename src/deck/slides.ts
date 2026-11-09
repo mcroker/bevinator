@@ -1,5 +1,8 @@
 import type PptxGenJS from 'pptxgenjs';
-import type { Half, HalfNum, KeyEntry, Stats } from '../types';
+import type { Half, HalfNum, KeyEntry, MatchStats } from '../types';
+import type { ShownSection } from '../report';
+import type { Metric } from '../report/metric';
+import { period } from '../report/periods';
 import { computeStats } from '../stats';
 import { state } from '../state';
 import { PITCH_H, PITCH_W } from '../maps/tools';
@@ -7,25 +10,29 @@ import { BRAND, BODY, HEAD } from './theme';
 import { addNativeKey } from './key';
 import { sportLogic } from '../sports/logic';
 
-/* The slides' layout. What's on them (each period slide's columns, the
-   H1 v H2 table, the glossary) is the sport's (sports/rugby/deck.ts). */
+/* The slides' layout. What's on them is a report's blocks (report/deck.ts):
+   its sections of metrics in three columns, the observations, the maps. */
 
-type PeriodKey = HalfNum | 'all';
 type Tone = 'pos' | 'neg';
-export interface Section<R> { heading: string; rows: R[]; }
-export interface PeriodRow { label: string; value: string; sub?: string; tone?: Tone; dense?: boolean; tiny?: boolean; }
-export interface CompRow { label: string; sub?: string; v: (s: Stats) => string; tone?: Tone; dense?: boolean; tiny?: boolean; smallVal?: boolean; }
+interface Section<R> { heading: string; rows: R[]; }
+interface PeriodRow { label: string; value: string; sub?: string; tone?: Tone; dense?: boolean; tiny?: boolean; }
+interface CompRow { label: string; sub?: string; v: (s: MatchStats) => string; tone?: Tone; dense?: boolean; tiny?: boolean; }
 export interface RenderedMap { name: string; png: string; entries: KeyEntry[]; }
 
-function periodLabelFor(key: PeriodKey){
-  return key==='all' ? 'Full Match' : 'Half '+key;
-}
+/* A metric as a slide's row: a breakdown (minor) tiny, a dense section's
+   rows compact. */
+const periodRow = (m: Metric, s: MatchStats, dense?: boolean): PeriodRow =>
+  ({label: m.label, value: String(m.value(s)), sub: m.sub?.(s) || m.about, tone: m.tone, dense: dense && !m.minor, tiny: m.minor});
+const compRow = (m: Metric, dense?: boolean): CompRow =>
+  ({label: m.short ?? m.label, sub: m.about, v: s => String(m.value(s)), tone: m.tone, dense: dense || m.minor, tiny: m.minor});
 
+/** How both sides' points came, under the score. */
+const scoreDetail = (s: MatchStats) =>
+  sportLogic().scoreDetail(s, 'us')+'   ·   opposition '+sportLogic().scoreDetail(s, 'opp');
 
-export function addPeriodSlide(pptx: PptxGenJS, periodKey: PeriodKey, _team: string, _opp: string){
-  const key: Half = periodKey==='all' ? 'all' : (parseInt(String(periodKey)) as HalfNum);
-  const s = computeStats(key);
-  const label = periodLabelFor(periodKey);
+export function addPeriodSlide(pptx: PptxGenJS, periodKey: Half, sections: ShownSection[][]){
+  const s = computeStats(periodKey);
+  const label = period(periodKey).name;
   const slide = pptx.addSlide();
   slide.background = {color: BRAND.navy};
 
@@ -34,17 +41,18 @@ export function addPeriodSlide(pptx: PptxGenJS, periodKey: PeriodKey, _team: str
     x:0.35, y:0.34, w:4.4, h:0.5, fontFace:HEAD, fontSize:30, bold:true,
     color:BRAND.white, charSpacing:1, margin:0
   });
-  slide.addText(s.ourPoints+'  —  '+s.oppPoints, {
+  slide.addText(s.score.us+'  —  '+s.score.opp, {
     x:4.6, y:0.55, w:5.05, h:0.48, fontFace:HEAD, fontSize:30, bold:true,
     color:BRAND.white, align:'right', margin:0
   });
-  slide.addText(sportLogic().deck.scoreDetail(s), {
+  slide.addText(scoreDetail(s), {
     x:4.6, y:1.02, w:5.05, h:0.24, fontFace:BODY, fontSize:9, color:BRAND.muted,
     align:'right', margin:0
   });
 
   // three columns
-  const cols = sportLogic().deck.periodColumns(s);
+  const cols: Section<PeriodRow>[][] = sections.map(c => c.map(sec =>
+    ({heading: sec.title, rows: sec.metrics.map(m => periodRow(m, s, sec.dense))})));
   const colW = 2.966, gap = 0.2, startX = 0.35;
   const panelTop = 1.34, panelH = 3.76;
   const rowH = 0.40, headH = 0.34;
@@ -105,28 +113,30 @@ export function addPeriodSlide(pptx: PptxGenJS, periodKey: PeriodKey, _team: str
 /* --- H1 v H2 comparison: both halves on a single slide --- */
 
 
-export function addComparisonSlide(pptx: PptxGenJS, _team: string, _opp: string){
-  const a = computeStats(1);
-  const b = computeStats(2);
+export function addComparisonSlide(pptx: PptxGenJS, periods: [HalfNum, HalfNum], sections: ShownSection[][]){
+  const [pa, pb] = periods.map(period);
+  const a = computeStats(pa.key);
+  const b = computeStats(pb.key);
   const slide = pptx.addSlide();
   slide.background = {color: BRAND.navy};
 
-  slide.addText('HALF 1 v HALF 2', {
+  slide.addText(pa.name.toUpperCase()+' v '+pb.name.toUpperCase(), {
     x:0.35, y:0.56, w:4.1, h:0.46, fontFace:HEAD, fontSize:25, bold:true,
     color:BRAND.white, charSpacing:1, margin:0, fit:'shrink'
   });
   slide.addText(
-    'H1  '+a.ourPoints+' — '+a.oppPoints+'      H2  '+b.ourPoints+' — '+b.oppPoints, {
+    pa.short+'  '+a.score.us+' — '+a.score.opp+'      '+pb.short+'  '+b.score.us+' — '+b.score.opp, {
     x:4.6, y:0.52, w:5.05, h:0.48, fontFace:HEAD, fontSize:24, bold:true,
     color:BRAND.white, align:'right', margin:0
   });
   slide.addText(
-    'full match '+(a.ourPoints+b.ourPoints)+' — '+(a.oppPoints+b.oppPoints), {
+    'full match '+(a.score.us+b.score.us)+' — '+(a.score.opp+b.score.opp), {
     x:4.6, y:1.0, w:5.05, h:0.24, fontFace:BODY, fontSize:9, color:BRAND.muted,
     align:'right', margin:0
   });
 
-  const cols = sportLogic().deck.comparisonColumns();
+  const cols: Section<CompRow>[][] = sections.map(c => c.map(sec =>
+    ({heading: sec.title, rows: sec.metrics.map(m => compRow(m, sec.dense))})));
   const colW = 2.966, gap = 0.2, startX = 0.35;
   const panelTop = 1.34, panelH = 3.76;
   const rowH = 0.40, headH = 0.34, valW = 0.62;
@@ -148,11 +158,11 @@ export function addComparisonSlide(pptx: PptxGenJS, _team: string, _opp: string)
         valign:'middle', fit:'shrink'
       });
       if(si===0){
-        slide.addText('H1', {
+        slide.addText(pa.short, {
           x:xA, y, w:valW, h:headH-0.06, fontFace:HEAD, fontSize:9, bold:true,
           color:BRAND.muted, charSpacing:1, align:'right', margin:0, valign:'middle'
         });
-        slide.addText('H2', {
+        slide.addText(pb.short, {
           x:xB, y, w:valW, h:headH-0.06, fontFace:HEAD, fontSize:9, bold:true,
           color:BRAND.muted, charSpacing:1, align:'right', margin:0, valign:'middle'
         });
@@ -180,12 +190,12 @@ export function addComparisonSlide(pptx: PptxGenJS, _team: string, _opp: string)
         }
         slide.addText(r.v(a), {
           x:xA, y:r.dense ? y : y+0.03, w:valW, h:r.dense ? h : 0.33, fontFace:HEAD,
-          fontSize:r.tiny ? 11 : r.dense ? 13 : r.smallVal ? 11.5 : 15, bold:true,
+          fontSize:r.tiny ? 11 : r.dense ? 13 : 15, bold:true,
           color:tone, align:'right', margin:0, valign:'middle'
         });
         slide.addText(r.v(b), {
           x:xB, y:r.dense ? y : y+0.03, w:valW, h:r.dense ? h : 0.33, fontFace:HEAD,
-          fontSize:r.tiny ? 11 : r.dense ? 13 : r.smallVal ? 11.5 : 15, bold:true,
+          fontSize:r.tiny ? 11 : r.dense ? 13 : 15, bold:true,
           color:tone, align:'right', margin:0, valign:'middle'
         });
         y += h;
@@ -194,16 +204,16 @@ export function addComparisonSlide(pptx: PptxGenJS, _team: string, _opp: string)
     });
   });
 
-  slide.addText('half 1 v half 2', {
+  slide.addText(pa.name.toLowerCase()+' v '+pb.name.toLowerCase(), {
     x:5.3, y:5.19, w:4.35, h:0.26, fontFace:BODY, fontSize:8.5, color:BRAND.muted,
     align:'right', margin:0
   });
 }
 
-/* --- Glossary: every metric defined on one slide --- */
+/* --- Glossary: every metric defined on one slide, a column per column of sections --- */
 
 
-export function addGlossarySlide(pptx: PptxGenJS, team: string, opp: string){
+export function addGlossarySlide(pptx: PptxGenJS, team: string, opp: string, sections: ShownSection[][]){
   const slide = pptx.addSlide();
   slide.background = {color: BRAND.navy};
 
@@ -220,7 +230,9 @@ export function addGlossarySlide(pptx: PptxGenJS, team: string, opp: string){
   const panelTop = 1.28, panelH = 3.88;
   const entryH = 0.43, headH = 0.3;
 
-  sportLogic().deck.glossary.forEach((group, ci) => {
+  const glossary = sections.map(c => ({area: c.map(sec => sec.title).join(' & '),
+    items: c.flatMap(sec => sec.metrics).filter(m => m.define && !m.minor).map(m => ({term: m.label, text: m.define!}))}));
+  glossary.forEach((group, ci) => {
     const x = startX + ci*(colW+gap);
     slide.addShape(pptx.ShapeType.rect, {
       x, y:panelTop, w:colW, h:panelH,
@@ -259,7 +271,7 @@ export function addGlossarySlide(pptx: PptxGenJS, team: string, opp: string){
 
 /* --- Statistical observations: the qualitative read, drafted from the numbers --- */
 
-export function addObservationsSlide(pptx: PptxGenJS, _team: string, _opp: string){
+export function addObservationsSlide(pptx: PptxGenJS){
   const obs = state.observations;
   const slide = pptx.addSlide();
   slide.background = {color: BRAND.navy};

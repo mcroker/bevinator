@@ -6,7 +6,7 @@
 
 import { KICK_OUTCOMES } from '../../constants';
 import { attrOf, def, fits, metresGained, metresLong, needsReview } from '../../catalogue';
-import type { KickOutcomeKey, TagEvent } from '../../types';
+import type { FlowStats, KickOutcomeKey, TagEvent } from '../../types';
 import type { Counter } from '../../stats';
 
 const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : null;
@@ -152,7 +152,8 @@ export function rugbyStats({evs, count, countBy}: Counter){
   const penChoices = countBy('penalty', 'option', undefined, {side:'opp'});
   const toReview = evs.filter(needsReview).length;
 
-  return {tackleMade,tackleMissed,tackleTotal,tacklePct,turnoverWon,turnoverLost,penalties,oppPass,
+  return {score: {us: ourPoints, opp: oppPoints},
+    tackleMade,tackleMissed,tackleTotal,tacklePct,turnoverWon,turnoverLost,penalties,oppPass,
     tackleAttempts,papda,gainlineMade,gainlineNo,carries,gainlinePct,entries,lineoutWon,lineoutLost,lineoutTotal,lineoutPct,
     lineoutSteals,lineoutByZone,
     scrumWon,scrumLost,scrumAgainstHead,scrumPensFor,scrumPensAgainst,scrumFKsFor,scrumFKsAgainst,lineoutPensFor,lineoutPensAgainst,lineoutFKsFor,lineoutFKsAgainst,kicksTagged,kicksTotal,kicksWithAdvantage,kickAdvantage,kickTerritorial,kickTerritorialPct,
@@ -162,3 +163,8 @@ export function rugbyStats({evs, count, countBy}: Counter){
     entriesCarry,entriesKick,entriesSplit,penaltyReasons,toReview,measured,penaltiesWon,freeKicks,oppHandlingErrors,
     goalsMade,goalsTried,goalPct,penChoices,kicksNoAdvantage,kicksNoAdvantagePct,kickOutcomePct,scrumTotal};
 }
+
+/** A half's rugby numbers, with Track's play (stats.ts computeStats).
+    Read by rugby's metrics, observations and hooks; shared code sees
+    only what every sport has (types.ts MatchStats). */
+export type RugbyStats = ReturnType<typeof rugbyStats> & {flow: FlowStats};

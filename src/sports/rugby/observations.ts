@@ -4,7 +4,8 @@
    than a blank page. */
 
 import { KICK_OUTCOMES } from '../../constants';
-import type { Observations, Stats } from '../../types';
+import type { Observations } from '../../types';
+import type { RugbyStats as Stats } from './stats';
 
 function n1(v: number){ return (Math.round(v*10)/10).toFixed(1); }
 function plural(n: number, one: string, many: string){ return n === 1 ? one : many; }

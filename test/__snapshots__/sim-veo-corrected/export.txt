@@ -1,4 +1,4 @@
-MATCH TAGGING SUMMARY
+MATCH REPORT
 Team vs Opposition
 ================================
 
@@ -6,164 +6,131 @@ Team vs Opposition
 
 (1 event still to review: percentages count reviewed events only)
 
+MATCH FLOW (from Trace)
+  Possession: 73% (our share of ball-in-play time: 03:46 to 01:22)
+  Territory (their half): 74% (Opp 22 24% · Opp half 49% · Our half 26% · Our 22 0%)
+  Our Ball by Zone: Opp 22 100% · Opp half 100% · Our half 0% (our share of the ball in each zone)
+  Ball in Play: 05:11 (22% of 24:01 tracked)
+  22m Entries (tracked): 1 / 0 (ours / theirs, from the ball's position)
+
 SCORING
-  Score: 5 — 0
-  Team: 1 tries, 0 conversions, 0 penalties
-  Opposition: 0 tries, 0 conversions, 0 penalties
+  Tries: 1 – 0 (ours – theirs)
+  Team Points: 5 (1T 0C 0P)
+  Opposition Points: 0 (0T 0C 0P)
 
 DEFENCE
-  Tackle success: n/a
-  Opposition PAPDA: n/a
-  Penalties conceded: 0
-  Turnovers won/lost: 0/0
-  Opposition carries: 0
-  Gainline conceded: n/a
-  Opposition line breaks: 0
-  Opposition 22m entries: 0
+  Penalties Conceded: 0
+  Turnovers Won/Lost: 0/0
+  Opposition Carries: 0 (no opposition carries logged)
+  Opposition Line Breaks: 0 (no opposition carries logged)
+  Opposition 22m Entries: 0 (no opposition entries)
 
 ATTACK
-  Gainline success: 0% (0 of 0 carries)
+  Gainline Success: 0% (no carries logged)
   Carries: 0
-  Line break %: n/a
-  Handling errors: 0
-  22m entries: 0
-  Points per 22m entry: n/a
-  Team PAPDA: n/a
+  Handling Errors: 0 (no carries logged)
+  22m Entries: 0 (no entries yet)
 
 SET PIECE
-  Lineouts won/lost: 0/0
-  Scrums won/lost: 0/0 (won against head: 0)
+  Lineouts Won/Lost: 0/0 (including steals)
+  Scrums Won/Lost: 0/0 (0 won against head)
 
-MATCH FLOW (tracked)
-  Ball in play: 05:11 (22% of 24:01)
-  Possession: 73%
-  Territory (time in their half): 74%
-    Opp 22: 24% (our ball 100%)
-    Opp half: 49% (our ball 100%)
-    Our half: 26% (our ball 0%)
-    Our 22: 0%
-  22m entries from position: 1 ours, 0 theirs
-
-KICKING (from hand)
-  KPAO % (Kick with Positive Attacking Outcome): n/a
-  Kicks from hand: 0
-  No advantage: 0
-  Outcomes
-    22m Entry: 0
-    Territorial Gain: 0
-    Turnover Won: 0
-    Points: 0
-    Penalty For: 0
-    Opposition Error: 0
-    Ball Retained: 0
+KICKING
+  Kicks from Hand: 0 (open play only)
+    22m Entry: 0 (no kicks tagged yet)
+    Territorial Gain: 0 (no kicks tagged yet)
+    Turnover Won: 0 (no kicks tagged yet)
+    Points: 0 (no kicks tagged yet)
+    Penalty For: 0 (no kicks tagged yet)
+    Opposition Error: 0 (no kicks tagged yet)
+    Ball Retained: 0 (no kicks tagged yet)
+    No Advantage: 0 (no kicks tagged yet)
 
 -- HALF 2 --
 
+MATCH FLOW (from Trace)
+  Possession: 1% (our share of ball-in-play time: 00:03 to 03:18)
+  Territory (their half): 0% (Opp 22 0% · Opp half 0% · Our half 100% · Our 22 0%)
+  Our Ball by Zone: Our half 1% (our share of the ball in each zone)
+  Ball in Play: 03:26 (100% of 03:26 tracked)
+  22m Entries (tracked): 0 / 0 (ours / theirs, from the ball's position)
+
 SCORING
-  Score: 0 — 0
-  Team: 0 tries, 0 conversions, 0 penalties
-  Opposition: 0 tries, 0 conversions, 0 penalties
+  Tries: 0 – 0 (ours – theirs)
+  Team Points: 0 (0T 0C 0P)
+  Opposition Points: 0 (0T 0C 0P)
 
 DEFENCE
-  Tackle success: n/a
-  Opposition PAPDA: n/a
-  Penalties conceded: 0
-  Turnovers won/lost: 0/0
-  Opposition carries: 0
-  Gainline conceded: n/a
-  Opposition line breaks: 0
-  Opposition 22m entries: 0
+  Penalties Conceded: 0
+  Turnovers Won/Lost: 0/0
+  Opposition Carries: 0 (no opposition carries logged)
+  Opposition Line Breaks: 0 (no opposition carries logged)
+  Opposition 22m Entries: 0 (no opposition entries)
 
 ATTACK
-  Gainline success: 0% (0 of 0 carries)
+  Gainline Success: 0% (no carries logged)
   Carries: 0
-  Line break %: n/a
-  Handling errors: 0
-  22m entries: 0
-  Points per 22m entry: n/a
-  Team PAPDA: n/a
+  Handling Errors: 0 (no carries logged)
+  22m Entries: 0 (no entries yet)
 
 SET PIECE
-  Lineouts won/lost: 1/0 (100% retained)
-  Scrums won/lost: 0/0 (won against head: 0)
+  Lineouts Won/Lost: 1/0 (including 1 stolen on their throw)
+  Scrums Won/Lost: 0/0 (0 won against head)
 
-MATCH FLOW (tracked)
-  Ball in play: 03:26 (100% of 03:26)
-  Possession: 1%
-  Territory (time in their half): 0%
-    Opp 22: 0%
-    Opp half: 0%
-    Our half: 100% (our ball 1%)
-    Our 22: 0%
-  22m entries from position: 0 ours, 0 theirs
-
-KICKING (from hand)
-  KPAO % (Kick with Positive Attacking Outcome): n/a
-  Kicks from hand: 0
-  No advantage: 0
-  Outcomes
-    22m Entry: 0
-    Territorial Gain: 0
-    Turnover Won: 0
-    Points: 0
-    Penalty For: 0
-    Opposition Error: 0
-    Ball Retained: 0
+KICKING
+  Kicks from Hand: 0 (open play only)
+    22m Entry: 0 (no kicks tagged yet)
+    Territorial Gain: 0 (no kicks tagged yet)
+    Turnover Won: 0 (no kicks tagged yet)
+    Points: 0 (no kicks tagged yet)
+    Penalty For: 0 (no kicks tagged yet)
+    Opposition Error: 0 (no kicks tagged yet)
+    Ball Retained: 0 (no kicks tagged yet)
+    No Advantage: 0 (no kicks tagged yet)
 
 -- FULL MATCH --
 
 (1 event still to review: percentages count reviewed events only)
 
+MATCH FLOW (from Trace)
+  Possession: 45% (our share of ball-in-play time: 03:49 to 04:40)
+  Territory (their half): 45% (Opp 22 15% · Opp half 30% · Our half 55% · Our 22 0%)
+  Our Ball by Zone: Opp 22 100% · Opp half 100% · Our half 1% (our share of the ball in each zone)
+  Ball in Play: 08:37 (31% of 27:27 tracked)
+  22m Entries (tracked): 1 / 0 (ours / theirs, from the ball's position)
+
 SCORING
-  Score: 5 — 0
-  Team: 1 tries, 0 conversions, 0 penalties
-  Opposition: 0 tries, 0 conversions, 0 penalties
+  Tries: 1 – 0 (ours – theirs)
+  Team Points: 5 (1T 0C 0P)
+  Opposition Points: 0 (0T 0C 0P)
 
 DEFENCE
-  Tackle success: n/a
-  Opposition PAPDA: n/a
-  Penalties conceded: 0
-  Turnovers won/lost: 0/0
-  Opposition carries: 0
-  Gainline conceded: n/a
-  Opposition line breaks: 0
-  Opposition 22m entries: 0
+  Penalties Conceded: 0
+  Turnovers Won/Lost: 0/0
+  Opposition Carries: 0 (no opposition carries logged)
+  Opposition Line Breaks: 0 (no opposition carries logged)
+  Opposition 22m Entries: 0 (no opposition entries)
 
 ATTACK
-  Gainline success: 0% (0 of 0 carries)
+  Gainline Success: 0% (no carries logged)
   Carries: 0
-  Line break %: n/a
-  Handling errors: 0
-  22m entries: 0
-  Points per 22m entry: n/a
-  Team PAPDA: n/a
+  Handling Errors: 0 (no carries logged)
+  22m Entries: 0 (no entries yet)
 
 SET PIECE
-  Lineouts won/lost: 1/0 (100% retained)
-  Scrums won/lost: 0/0 (won against head: 0)
+  Lineouts Won/Lost: 1/0 (including 1 stolen on their throw)
+  Scrums Won/Lost: 0/0 (0 won against head)
 
-MATCH FLOW (tracked)
-  Ball in play: 08:37 (31% of 27:27)
-  Possession: 45%
-  Territory (time in their half): 45%
-    Opp 22: 15% (our ball 100%)
-    Opp half: 30% (our ball 100%)
-    Our half: 55% (our ball 1%)
-    Our 22: 0%
-  22m entries from position: 1 ours, 0 theirs
-
-KICKING (from hand)
-  KPAO % (Kick with Positive Attacking Outcome): n/a
-  Kicks from hand: 0
-  No advantage: 0
-  Outcomes
-    22m Entry: 0
-    Territorial Gain: 0
-    Turnover Won: 0
-    Points: 0
-    Penalty For: 0
-    Opposition Error: 0
-    Ball Retained: 0
+KICKING
+  Kicks from Hand: 0 (open play only)
+    22m Entry: 0 (no kicks tagged yet)
+    Territorial Gain: 0 (no kicks tagged yet)
+    Turnover Won: 0 (no kicks tagged yet)
+    Points: 0 (no kicks tagged yet)
+    Penalty For: 0 (no kicks tagged yet)
+    Opposition Error: 0 (no kicks tagged yet)
+    Ball Retained: 0 (no kicks tagged yet)
+    No Advantage: 0 (no kicks tagged yet)
 
 -- EVENT LOG --
 [04:01] H1 — Lineout · to review

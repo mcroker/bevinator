@@ -1,18 +1,19 @@
-/* Report: capturing the analysis (the summary and the observations), the
-   numbers (stats.ts, shown by statRows.ts), and the reports made from
-   them: the deck, the text summary, the match file. */
+/* Report: capturing the analysis (the summary and the observations), and
+   the reports made from the numbers (report/: the sport's, as the
+   workflow allows): one picked, shown here, and out as text or a deck.
+   Then the event log and the match file. */
 
 import { useRef } from 'react';
 import { state } from '../state';
 import { useEnv, useStore } from './hooks';
 import { sportLogic } from '../sports/logic';
-import { Info, Msg, SharedInput } from './common';
-import { computeStats } from '../stats';
-import { STAT_SECTIONS } from '../statRows';
-import { Bar } from './StatsWindow';
+import { Info, Msg, SharedInput, Toggle } from './common';
+import { changed } from '../store';
 import { eventLabel, needsReview } from '../catalogue';
 import { canSeek, seekVideo } from '../clock';
-import { playerNum, playerStats, playerTag } from '../players';
+import { availableReports, reportById } from '../report';
+import { period } from '../report/periods';
+import { ReportView } from './ReportView';
 import { onObsEdit, onSummaryEdit, regenerateObservations } from '../observations';
 import { exportDeck } from '../deck';
 import { openMatchFile, saveMatchFile } from '../persistence';
@@ -20,36 +21,30 @@ import { copyExport, downloadExport } from '../textExport';
 import { removeEvent } from '../tagging';
 import { MatchCardBox } from './MatchCard';
 
-function Stat({label, value, sub, small, bar}: {label: string; value: React.ReactNode; sub?: React.ReactNode; small?: boolean; bar?: React.ReactNode}){
-  return <div className="stat"><div className="label">{label}</div><div className={'value'+(small ? ' small' : '')}>{value}</div>{bar}{sub !== undefined && <div className="sub">{sub}</div>}</div>;
-}
-
-function Group({title, note, children}: {title: string; note?: string; children: React.ReactNode}){
-  return <div className="stat-group"><div className="gh">{title}{note && <> <span className="gh-note">{note}</span></>}</div>{children}</div>;
-}
-
-const halfLabel = () => state.currentHalf === 'all' ? 'Full Match' : 'H'+state.currentHalf;
-
-/* The half on show, as tiles: the rows of statRows.ts, as the Stats window
-   has them side by side. */
-function StatsCard({popOut}: {popOut?: () => void}){
-  const s = computeStats(state.currentHalf);
-  const pl = playerStats(state.currentHalf);
-  return <div className="card">
-    <h3>Stats — <span>{halfLabel()}</span>
-      {popOut && <button className="ghost pop-out" onClick={popOut} title="Open the stats in a window of their own: H1, H2 and the match side by side, kept up to date. Put it on a second screen.">Open ⧉</button>}
-    </h3>
-    <p className="review-note">{s.toReview ? s.toReview+' event'+(s.toReview === 1 ? '' : 's')+' still to review. Percentages count reviewed events only.' : ''}</p>
-    {STAT_SECTIONS.map(sec => <Group key={sec.title} title={sec.title} note={sec.note}><div className="stat-grid">
-      {sec.rows.map(r => { const bar = r.bar?.(s); return <Stat key={r.key} label={r.label} value={r.value(s)} sub={r.sub?.(s)} small={r.small} bar={bar && <Bar parts={bar}/>}/>; })}
-    </div></Group>)}
-    {pl.length > 0 && <Group title="Players" note="from Players">
-      <table className="ptable"><tbody>
-        <tr><th>Player</th>{sportLogic().players.map(c => <th key={c.key}>{c.head}</th>)}</tr>
-        {pl.map(p => <tr key={p.num}><td>{playerTag(p.num)}</td>{sportLogic().players.map(c => <td key={c.key}>{playerNum(p, c.key)}</td>)}</tr>)}
-      </tbody></table>
-    </Group>}
-  </div>;
+/* The reports the workflow allows, one picked (state.report, per window):
+   it on screen, and its outputs. */
+function ReportsCard({popOut}: {popOut?: () => void}){
+  const reports = availableReports(), r = reportById(state.report);
+  const player = r.blocks.some(b => b.kind === 'player') ? state.reportPlayer ?? undefined : undefined;
+  return <>
+    <div className="card">
+      {/* Not in an export-row, whose buttons' look would override the toggle's. */}
+      {reports.length > 1 && <div style={{marginBottom: 10}}>
+        <Toggle value={r.id} options={reports.map(x => [x.id, x.name])} onPick={id => { state.report = id; changed(); }}
+          title="Which report: only those the match's workflow can answer"/>
+      </div>}
+      <div className="export-row">
+        {r.outputs.includes('text') && <>
+          <button className="secondary" onClick={() => copyExport(r.id, player)}>Copy text</button>
+          <button className="secondary" onClick={() => downloadExport(r.id, player)}>Download .txt</button>
+        </>}
+        {r.outputs.includes('deck') && <button onClick={() => exportDeck(r.id)}>Download Deck</button>}
+        {r.outputs.includes('window') && popOut && <button className="ghost pop-out" onClick={popOut} title="Open the stats in a window of their own: H1, H2 and the match side by side, kept up to date. Put it on a second screen.">Stats window ⧉</button>}
+        <Msg k="copy"/><Msg k="deck"/>
+      </div>
+    </div>
+    <ReportView report={r}/>
+  </>;
 }
 
 function SummaryCard(){
@@ -80,7 +75,7 @@ function ObservationsCard(){
 function EventLog({onEdit}: {onEdit: (id: string) => void}){
   const evs = state.events.filter(e => state.currentHalf === 'all' || e.half === state.currentHalf).slice().reverse();
   return <div className="card">
-    <h3>Event Log — <span>{halfLabel()}</span> (✎ to review, ✕ to remove)</h3>
+    <h3>Event Log — <span>{period(state.currentHalf).name}</span> (✎ to review, ✕ to remove)</h3>
     <div className="log">
       {!evs.length ? <div className="empty">No events tagged yet.</div> : evs.map(e => {
         const seek = e.videoTime != null && canSeek();
@@ -100,31 +95,17 @@ function EventLog({onEdit}: {onEdit: (id: string) => void}){
   </div>;
 }
 
-function Exports(){
+function MatchFile(){
   const file = useRef<HTMLInputElement>(null);
-  return <>
-    <div className="card">
-      <h3>Export — PowerPoint <Info tip="Half 1 against half 2, the full match, then the statistical observations. Any pitch map marked for the deck follows, two to a slide."/></h3>
-      <div className="export-row"><button onClick={exportDeck}>Download Deck</button><Msg k="deck"/></div>
+  return <div className="card">
+    <h3>Match File <Info tip="Save the tagged match as a file you can open again later — to rebuild the deck weeks on, or to correct a tag you spot back on the video. Opening a file replaces everything currently tagged."/></h3>
+    <div className="export-row">
+      <button className="secondary" onClick={saveMatchFile}>Save Match File</button>
+      <button className="secondary" onClick={() => file.current?.click()}>Open Match File</button>
+      <input type="file" ref={file} accept=".json,application/json" style={{display: 'none'}} onChange={e => openMatchFile(e.nativeEvent)}/>
+      <Msg k="file"/>
     </div>
-    <div className="card">
-      <h3>Match File <Info tip="Save the tagged match as a file you can open again later — to rebuild the deck weeks on, or to correct a tag you spot back on the video. Opening a file replaces everything currently tagged."/></h3>
-      <div className="export-row">
-        <button className="secondary" onClick={saveMatchFile}>Save Match File</button>
-        <button className="secondary" onClick={() => file.current?.click()}>Open Match File</button>
-        <input type="file" ref={file} accept=".json,application/json" style={{display: 'none'}} onChange={e => openMatchFile(e.nativeEvent)}/>
-        <Msg k="file"/>
-      </div>
-    </div>
-    <div className="card">
-      <h3>Export — Text Summary</h3>
-      <div className="export-row">
-        <button className="secondary" onClick={copyExport}>Copy Summary</button>
-        <button className="secondary" onClick={downloadExport}>Download .txt</button>
-        <Msg k="copy"/>
-      </div>
-    </div>
-  </>;
+  </div>;
 }
 
 function Part({title}: {title: string}){
@@ -141,12 +122,12 @@ export function ReportPanel({active, onEdit, popOut}: {active: boolean; onEdit: 
       <Part title="Analysis"/>
       <SummaryCard/>
       <ObservationsCard/>
-      <Part title="Stats"/>
-      <StatsCard popOut={popOut}/>
+      <Part title="Reports"/>
+      <ReportsCard popOut={popOut}/>
       {!env.veo && <div className="card"><MatchCardBox/></div>}
       <EventLog onEdit={onEdit}/>
-      <Part title="Reports"/>
-      <Exports/>
+      <Part title="Match file"/>
+      <MatchFile/>
     </>}
   </div>;
 }

@@ -136,6 +136,8 @@ function initialState(){ return {
   viewOpen: false,      // the view options (what's drawn over the video), a pop-over in the panel's top bar
   windowsMenu: false,   // Windows ▾ in the panel's top bar: every window beside the panel
   workflowOpen: false,  // Custom workflow's settings, a pop-up from Setup (or the web's header)
+  report: 'match',      // the report on show on the Report tab (report/: the sport's reports)
+  reportPlayer: null as number | null, // the player report's player (shirt number); null, every player in its text
   listTime: {track: 3} as Partial<Record<ListId, number>>, // each list spaced by time: px per second, 0 or unset stacked (ui/timeLayout.tsx); Trace starts in Time
   activeMapId: null as string | null,
   mapTool: 'ruck',

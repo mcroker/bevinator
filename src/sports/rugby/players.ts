@@ -3,7 +3,7 @@
    lines' fields (and the snapshots'): keep them. */
 
 import { attrOf } from '../../catalogue';
-import type { PlayerColumn } from '../logic';
+import type { PlayerColumn } from '../types';
 
 export const PLAYER_COLUMNS: PlayerColumn[] = [
   {key: 'tackles', name: 'tackles', head: 'Tackles', counts: e => e.type === 'tackle' && e.outcome !== 'missed'},

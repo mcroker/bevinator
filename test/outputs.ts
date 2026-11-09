@@ -14,9 +14,9 @@ import { buildExportText } from '../src/textExport';
 import { generatedMaps } from '../src/maps/generated';
 import { pitchSvg } from '../src/maps/pitch';
 import { generateObservations } from '../src/observations';
-import { addComparisonSlide, addObservationsSlide, addPeriodSlide } from '../src/deck/slides';
+import { addReportSlides } from '../src/deck';
+import { availableReports, blocksFor, columnsShown, reportById } from '../src/report';
 import { fakePptx } from './fakePptx';
-import { STAT_SECTIONS } from '../src/statRows';
 import type { HalfNum } from '../src/types';
 
 const json = (v: unknown) => JSON.stringify(v, null, 2)+'\n';
@@ -40,11 +40,15 @@ export async function snapshotOutputs(name: string){
   await expect(json({1: playerStats(1), 2: playerStats(2), all: playerStats('all')})).toMatchFileSnapshot(snap('players.json'));
 
   // The stats views' rows (Report's tiles, the Stats window): what each shows, per half.
-  const rows = STAT_SECTIONS.map(sec => ({title: sec.title, rows: sec.rows.map(r => ({key: r.key, label: r.label,
+  const sections = blocksFor(reportById('match'), 'view').flatMap(b => b.kind === 'stats' && !b.period ? columnsShown(b.columns).flat() : []);
+  const rows = sections.map(sec => ({title: sec.title, rows: sec.metrics.map(r => ({key: r.key, label: r.label,
     ...Object.fromEntries((['all', 1, 2] as const).map(h => { const s = computeStats(h);
       return [h, {value: r.value(s), sub: r.sub?.(s), bar: r.bar?.(s)}]; }))}))}));
   await expect(json(rows)).toMatchFileSnapshot(snap('statRows.json'));
   await expect(buildExportText()).toMatchFileSnapshot(snap('export.txt'));
+  // Every other report the match's workflow offers, as text.
+  for(const r of availableReports()) if(r.id !== 'match')
+    await expect(buildExportText(r.id)).toMatchFileSnapshot(snap('report-'+r.id+'.txt'));
   await expect(json(generateObservations())).toMatchFileSnapshot(snap('observations.json'));
 
   // Trace's play, every 5 s through each half's marks, and why each dead ball might be.
@@ -65,9 +69,6 @@ export async function snapshotOutputs(name: string){
 
   // The deck's words and numbers (map slides are images of the maps above).
   const {pptx, slides} = fakePptx();
-  const p = pptx as unknown as Parameters<typeof addComparisonSlide>[0];
-  addComparisonSlide(p, 'Team', 'Opposition');
-  addPeriodSlide(p, 'all', 'Team', 'Opposition');
-  addObservationsSlide(p, 'Team', 'Opposition');
+  addReportSlides(pptx as unknown as Parameters<typeof addReportSlides>[0], reportById('match'));
   await expect(json(slides)).toMatchFileSnapshot(snap('deck.json'));
 }

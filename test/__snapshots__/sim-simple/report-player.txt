@@ -1,0 +1,10 @@
+PLAYER REPORT
+Team vs Opposition
+================================
+
+-- #11 --
+  Match: tackles 0, missed 0, carries 0, kicks 0, line breaks 0, turnovers won 0, handling errors 0
+  H1: tackles 0, missed 0, carries 0, kicks 0, line breaks 0, turnovers won 0, handling errors 0
+  Events
+    [05:40] H1 — Try · scored by us · #11
+

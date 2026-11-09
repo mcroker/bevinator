@@ -63,6 +63,14 @@ export const WORDS: Record<WordKey, string> = {
   'timing.noneSaid': 'No ruck',
   'timing.startedSaid': 'Ruck started ({whose} ball). {key:ruck} again when the ball is out.',
 
+  // Reports (report/common.ts)
+  'report.territory': 'Territory (their half)',
+  'report.territoryAbout': 'time in their half',
+  'report.territoryDefine': 'Ball-in-play time in their half, whoever had the ball, from Trace; the bar splits it by zone.',
+  'report.entriesTracked': '22m Entries (tracked)',
+  'report.entriesTrackedSub': 'ours / theirs, from the ball\'s position',
+  'report.entriesTrackedDefine': 'Times each side took the ball into the other\'s 22, from where Trace had the ball.',
+
   // Maps
   'maps.tip': 'Draw try origination and any other pitch map by hand, after the match. Maps save inside the match file and go into the deck two to a slide.',
 };

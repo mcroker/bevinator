@@ -14,6 +14,8 @@ import { readMatchCard } from './cardpdf';
 import { cleanCard } from './sanitize';
 import { pushCard, pushSquad, pushTeams } from './sync/sync';
 import { computeStats } from './stats';
+// Rugby's: the RFU's card, read only when the sport has one (sport().matchCard).
+import type { RugbyStats } from './sports/rugby/stats';
 import { say } from './flash';
 
 /* ---- on the match ---- */
@@ -81,10 +83,10 @@ export function removeMatchCard(){
 export function cardCheck(): string | null {
   const c = state.card;
   if(!c) return null;
-  const s = computeStats('all'), us = ourCard(c), them = theirCard(c);
+  const s = computeStats('all') as RugbyStats, us = ourCard(c), them = theirCard(c);
   const off: string[] = [];
   if(us.tries !== null && us.tries !== s.ourTry) off.push('our tries '+s.ourTry+' (card '+us.tries+')');
   if(them.tries !== null && them.tries !== s.oppTry) off.push('their tries '+s.oppTry+' (card '+them.tries+')');
-  if(us.pts !== null && them.pts !== null && (us.pts !== s.ourPoints || them.pts !== s.oppPoints)) off.push('score '+s.ourPoints+'–'+s.oppPoints+' (card '+us.pts+'–'+them.pts+')');
+  if(us.pts !== null && them.pts !== null && (us.pts !== s.score.us || them.pts !== s.score.opp)) off.push('score '+s.score.us+'–'+s.score.opp+' (card '+us.pts+'–'+them.pts+')');
   return off.length ? 'Tagged: '+off.join(', ') : null;
 }

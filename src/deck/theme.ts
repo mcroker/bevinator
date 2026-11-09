@@ -1,6 +1,6 @@
 /* ---------------------------------------------------------------
    POWERPOINT EXPORT — graphite, unbranded
-   One deck, two slides: H1 v H2 comparison, then Full Match.
+   The deck's colours and fonts (slides.ts lays the slides out).
 ---------------------------------------------------------------- */
 
 /* Graphite — matches the tagging tool. Kept under the same key names so the
@@ -13,6 +13,3 @@ export const BRAND = {
 };
 export const HEAD = 'Barlow Condensed';
 export const BODY = 'Barlow';
-
-export function fmtPct(v: number | string | null | undefined){ return v===null||v===undefined ? '—' : v+'%'; }
-export function fmtVal(v: number | string | null | undefined){ return v===null||v===undefined ? '—' : String(v); }
