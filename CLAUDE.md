@@ -269,6 +269,10 @@ One definition, one component, used everywhere it applies. Before adding somethi
   - **Pins: where located events were** (`videoPins` in `ext/passes.ts`, `drawPins` / `setPins` in `video-place.ts`). On a discrete pass the open item's event (itself, a Veo marker's event, a dead ball's offence, or the one being placed) shows its `pos` as a dot in its side's colour with its short name, and a kick's `end` as a ring joined to it along the ground, ringed amber; each has a grip (a DOM handle over the canvas, so the rest of the layer still lets clicks through to Veo) that drags it, pausing the video, and letting go saves it (`movePlace` in `measure.ts`; not an undo step). With Position & possession on, every located event shows too, from its moment for `PIN_FOR` (4 s), not draggable. Needs H1 attack set; each pin uses its own half's end.
   - **Maps are always portrait with our attack going up**, in both builds and the deck; items are stored that way (y = 0 the end we attack). Projection works in the camera's frame (y = 0 the camera-left dead-ball line, x = 0 the near touchline), so `video-place.ts` turns a video click through 180° when we attack camera-right. Which end we attack in the first half is set per match with the "H1 attack" button, kept on the match beside the calibration (`state.camera.attack`, camera-relative; older builds: `livetag-attack:<slug>`), and swapped for the second half (the half comes from the video, else the half being tagged). Map clicks go through `addMapItem` in `interaction.ts`, shared by the pitch and the video.
 
+## Git
+
+Commit on `main`, the branch in use. Never create a branch (or a worktree to work in) without asking first, even when committing on `main`.
+
 ## Editing files
 
 Use the Edit or Write tool rather than `python3` (or `node`/`sed`) scripts to change files, unless a script does the job much better, such as the same change across many files. Scripts prompt for permission every time; Edit doesn't.
