@@ -9,6 +9,7 @@ import { changed } from '../store';
 import { bothBus, broadcastBus, storageBus, type Bus } from './bus';
 import { onHostLost, promote, wasSynced, type Role } from './link';
 import { joinSharing } from '../sync/sync';
+import { WINDOWS } from '../windowDefs';
 
 const LOCK = 'livetag-host';
 const forever = () => new Promise<void>(() => {});
@@ -56,8 +57,9 @@ function takeOver(){
 }
 
 /** Open another window on this match: the app, or with `kind` 'stats'
-    the Stats window (main.tsx). */
+    the Stats window (main.tsx), at its size in the window table. */
 export function openWindow(kind?: 'stats'){
   const url = location.href.replace(/[?#].*$/, '') + (kind ? '?kind='+kind : '');
-  window.open(url, '_blank', kind === 'stats' ? 'popup,width=760,height=900' : 'popup,width=520,height=900');
+  const size = kind ? WINDOWS[kind].size : null, s = size && size !== 'strip' ? size : {width: 520, height: 900};
+  window.open(url, '_blank', 'popup,width='+s.width+',height='+s.height);
 }

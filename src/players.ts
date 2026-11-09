@@ -9,8 +9,7 @@ import { changed, perVersion } from './store';
 import { state } from './state';
 import type { Half, TagEvent } from './types';
 import { CATALOGUE, PLAYER_TYPES, attrOf, isEventType, isSuggested, isRejected } from './catalogue';
-import { playVideo, seekVideo } from './clock';
-import { shifted } from './clip';
+import { playClip } from './clip';
 import { offenceTime } from './track';
 import { patchEvent, pushSettings, pushSquad } from './sync/sync';
 import { cleanSquad } from './sanitize';
@@ -37,7 +36,7 @@ export function selectPlayerEvent(id: string | null, play = true){
   state.playerQuery = '';
   const e = state.events.find(x => x.id === id);
   const c = e && playerClip(e);
-  if(play && c){ state.clip = e!.id; seekVideo(shifted(e!.id, c).start); playVideo(); }
+  if(play && c) playClip(e!.id, c);
 }
 
 const openOne = () => state.events.find(x => x.id === state.measureId && state.playerTypes.includes(x.type)) ?? null;

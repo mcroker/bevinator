@@ -2,10 +2,9 @@
    without Veo. A fake video clock stands in for the <video>, as the host;
    /harness.html?follower opens a window that follows it, as a detached
    window follows the Veo tab (over a BroadcastChannel instead of a port),
-   /harness.html?follower&timeline is the timeline window and
-   /harness.html?follower&keys the keys window and
-   /harness.html?follower&control the video control's and
-   /harness.html?follower&stats the stats window.
+   and /harness.html?follower&kind=<kind> any of the other windows
+   (windowDefs.ts: timeline, list, map, stats, keys, control), as
+   Windows ▾ opens them.
    Not part of either build. */
 
 import { startApp } from '../app';
@@ -18,21 +17,20 @@ import { broadcastBus } from '../session/bus';
 import { onCommand, postVideo } from '../session/link';
 import { remoteTime } from '../session/remote-time';
 import { videoLabelAt } from '../session/video';
-import { mountPanel, mountStatsWindow } from '../ext/ui/Panel';
-import { mountTimeline } from '../ext/ui/Timeline';
-import { mountKeys } from '../ext/ui/Keys';
-import { mountControl } from '../ext/ui/PlayBar';
-import { openingPass, passKey, watchWhistles } from '../ext/passes';
+import { mountPanel } from '../ext/ui/Panel';
+import { mountWin } from '../ext/ui/windows';
+import { WINDOWS, isWinKind, type WinKind } from '../windowDefs';
+import { setWindowHost, type WindowHost } from '../windows';
+import { listPlace, openingPass, passKey, watchScan } from '../ext/passes';
 import { fixTagMode } from '../tagging';
 import { createPlayFollower } from '../ext/play';
 import { startPad } from '../ext/pad';
 import { padSocket } from '../padLink';
 
-const follower = location.search.includes('follower');
-const timeline = follower && location.search.includes('timeline');
-const keys = follower && location.search.includes('keys');
-const control = follower && location.search.includes('control');
-const stats = follower && location.search.includes('stats');
+const params = new URLSearchParams(location.search);
+const follower = params.has('follower');
+const k = params.get('kind');
+const kind: WinKind | null = follower ? (isWinKind(k) ? k : 'panel') : null;
 const fake = {t: 0, paused: true, rate: 1, muted: false, at: Date.now()};
 const now = () => fake.paused ? fake.t : fake.t + (Date.now() - fake.at) / 1000 * fake.rate;
 const DURATION = 5400;
@@ -68,20 +66,22 @@ if(!follower){
     document.getElementById('fakevideo')!.textContent = 'video '+now().toFixed(1)+' s'+(fake.paused ? ' (paused)' : '');
     if(fake.paused) return;
     send();
-    watchWhistles(now());
+    watchScan();
     followPlay(now(), true, DURATION);
   }, 250);
 }
 
-/* The control's window. No port to watch here, as the Veo tab has, so
-   whether it's still open is polled. */
-function openControl(){
-  const w = window.open('/harness.html?follower&control', '_blank', 'popup,width=480,height=190');
-  if(!w) return;
-  state.controlOut = true;
-  changed();
-  const poll = setInterval(() => { if(w.closed){ clearInterval(poll); state.controlOut = false; changed(); } }, 500);
-}
+/* Windows as Windows ▾ opens them, each named for its kind (so asking
+   again finds the open one). No ports here, as the Veo tab has: the host
+   counts them from what they announce. */
+const harnessWindows: WindowHost = {
+  open: kind => {
+    const size = WINDOWS[kind].size, s = size === 'strip' ? {width: 1400, height: 380} : size;
+    window.open('/harness.html?follower&kind='+kind, 'livetag-'+kind, 'popup,width='+s.width+',height='+s.height);
+  },
+  raise: () => window.focus(),
+  countsAnnounced: true,
+};
 
 startApp({timeSource: follower ? remoteTime : fakeTime, storage: {load: async () => null, save: () => {}, clear: () => {}},
   session: {bus: broadcastBus('livetag-harness'), role: follower ? 'follower' : 'host'}, followOnly: follower}).then(ok => {
@@ -91,16 +91,12 @@ startApp({timeSource: follower ? remoteTime : fakeTime, storage: {load: async ()
   // The StreamDock pad, if its plugin is running: straight to it from here.
   if(!follower) startPad(padSocket());
   const host = document.getElementById('host')!;
-  if(timeline){ mountTimeline(host); return; }
-  if(keys){ mountKeys(host); return; }
-  if(control){ mountControl(host); return; }
-  if(stats){ mountStatsWindow(host); return; }
+  setWindowHost(harnessWindows, kind);
+  if(kind && kind !== 'panel'){ mountWin(host, kind); return; }
   if(follower) host.style.setProperty('--livetag-w', '100vw');
-  mountPanel(host, {veo: true, detached: follower}, {hide: () => {},
-    timeline: () => { window.open('/harness.html?follower&timeline', '_blank', 'popup,width=1400,height=380'); },
-    keys: () => { window.open('/harness.html?follower&keys', '_blank', 'popup,width=380,height=620'); },
-    control: openControl,
-    stats: () => { window.open('/harness.html?follower&stats', '_blank', 'popup,width=760,height=900'); }});
+  // Docked, the host is the panel's width, and wider with the list beside it.
+  else subscribe(() => host.style.setProperty('--livetag-w', listPlace() === 'side' ? '800px' : '440px'));
+  mountPanel(host, {veo: true, detached: follower}, {hide: () => { if(follower) window.close(); }});
   // The fake markers as Veo's marks (content.ts readVeo), so Confirm has
   // something to ask about. Dismissed ones go, as in the Veo tab.
   const veo: TrackMark[] = [

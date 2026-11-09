@@ -16,7 +16,7 @@ import { keyFor } from '../keys';
 import {
   CATALOGUE, EVENT_TYPES, def, needsInfo, toneOf,
 } from '../catalogue';
-import { canSeek, fmtClock, videoPlaying } from '../clock';
+import { canSeek, fmtClock } from '../clock';
 import { deadSpans, eventContext, isExternal, markLabel, removeMark, zoneName } from '../track';
 import {
   changeType, followVideo, ordered, reviewTodo, reviewAcceptAll, toDetail,
@@ -84,7 +84,7 @@ export const DetailsActions = () => <div className="rv-suggest rv-follow">
 /** Follows the video while Review is on screen in this window. */
 export function useFollow(){
   const v = useVideo();
-  useEffect(() => { if(canSeek()) followVideo(videoNow(), videoPlaying()); }, [v]);
+  useEffect(() => { if(canSeek()) followVideo(videoNow()); }, [v]);
 }
 
 /* ⇧← ⇧→ or ↑ ↓ to step, 1–9 for the outcome, while Review is on

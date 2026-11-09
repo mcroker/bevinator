@@ -2,6 +2,39 @@
 
 ## Needs doing
 
+- [ ] **Panel fixed to the screen's height; list beside / below / in a window; Add event pop-up; Windows ▾** (9 Nov 2026; CLAUDE.md Decisions › Panel layout and Code sharing › One window architecture). Checked in the harness (window ~1000 px high):
+  - Confirm, Check, Details, Timing and Players fit with no scrolling, and Trace and Tag stack the pad over the list.
+  - List ◧ opens the list beside the panel (800 px), and ◧ / ⬓ move Tag's list.
+  - Add event pauses the video. A tag closes it, resumes playback and opens the tagged event. Esc / Cancel resume without touching the open item.
+  - The keys pane lists Tag's keys only on Trace and Tag, or with Add event open.
+  - The pad's keys while Add event is open: its buttons, More ›, and Cancel; checked through `padKeys`, not on the device.
+  - Windows ▾ lists all six, lights the list window while it's open, and the panel steps aside for it.
+  - Every window kind mounts (`?follower&kind=…`).
+  - **Not yet checked in Veo:**
+    - the docked panel widening and Veo narrowing;
+    - Detach / Dock over the renamed `livetag-panel` port;
+    - each window opening at its size, being refocused from the menu, and closed from the menu's ✕ or the list's Dock ‹;
+    - a detached panel window widening for the list;
+    - the real StreamDock showing Add event's buttons, then the pass's own again.
+  - **Check at smaller heights** (a laptop screen) that the discrete boxes still fit without `.lt-pass` scrolling. It scrolls only as a safety net. The tallest is likely Details with a kick (outcomes and Where).
+  - **Trace and Tag: big buttons on the card, More… for the rest** (9 Nov 2026). This is the same pop-up and controller as Add event (`TagPopup`, `inlineTags` / `popupTags`). Checked in the harness:
+    - the card, the pop-up (full size), and the keys pane (each key listed only while its button shows);
+    - `padKeys` while it's open (the rest, More › pages, Cancel) and after.
+  - **Not yet on the real pad.**
+  - **Playback by kind, never per tab** (9 Nov 2026; CLAUDE.md Decisions). Discrete passes play item by item:
+    - Timing, Players, Details, Confirm and Check now start clips through one `playClip`.
+    - The pause at a clip's end comes from the pass's kind (`stopAfterClip` is gone).
+    - One `followItem` opens what the video passes, replacing Confirm's `watchWhistles` / `armed` and Details' `followVideo` opening.
+    - Confirm's `question` hold (`questionKey`, `pausedForAsk`, `heldJump`, `afterAnswer`) is gone, and so is `startReviewQueue`.
+
+    Checked in the harness:
+    - on Confirm, arriving while playing pauses, manual Play runs on past a queue window, and an opened item plays its clip and pauses;
+    - on Details, manual Play opens the tackle it passes.
+
+    **Not yet tried:** Check, Timing and Players in the harness, or any of them on Veo.
+  - **Trace / Tag with the list beside:** the secondary events are on the card, small and grey, and More… goes; they're back behind More… when the list is below. Checked in the harness on Tag.
+  - The web build is unchanged; its Maps tab stays. A web Map window could come later.
+
 - [ ] **The web's Review box is the extension's** (9 Nov 2026; `ui/ItemCard.tsx`: `DiscreteBox` / `ItemCard` moved out of `ext/ui/Cards.tsx`, `DetailsItem` gone). The web's Review now shows a suggestion's reason, Reject / Restore, the extension's badges and labels, and steps with `stepItem('review')`. Checked in the harness (Details); **not yet looked at in the web build** (needs signing in): open an event in Review, Accept, Delete, a suggestion's Reject and Restore.
 
 - [ ] **Fields that take several values** (asked 9 Nov 2026, not started). A field the catalogue marks as multi-select can hold more than one value, starting with a kick's positive outcomes. Extend the framework (`fields.ts` `fieldRows` / `chooseField`, `EventFields`, the pad's keys, the sanitiser, stats) rather than special-casing kicks. Nothing called `multi` exists yet.

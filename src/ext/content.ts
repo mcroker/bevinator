@@ -31,10 +31,13 @@ import { createVideoPlace, type VideoPlace } from './video-place';
 import { createTimelineRows } from './timeline-rows';
 import { createPlayFollower } from './play';
 import { mountPanel } from './ui/Panel';
+import { kindOfPort, type WinKind } from '../windowDefs';
+import { countWindow, setWindowHost } from '../windows';
+import { extWindowHost } from './windowHost';
 import { startPad } from './pad';
 import type { FromPad, PadLink } from '../padLink';
 import {
-  PASS_DEFS, halfNow, openingPass, passKey, videoOverlay, videoPins, watchWhistles,
+  PASS_DEFS, halfNow, listPlace, openingPass, passKey, videoOverlay, videoPins, watchScan,
 } from './passes';
 
 /* ---- the club: Google sign-in, and every recording saved ----
@@ -162,11 +165,18 @@ let current: { slug: string; host: HTMLElement; cleanup: () => void } | null = n
 let hidden = false;
 let detached = false;
 
+/* Docked with the event list beside it, the panel is wider by the list's
+   column, and Veo narrower (veo-skin.css reads --livetag-w). */
+const PANEL_W = 440, SIDE_W = 360;
 function layout(){
   current?.host.classList.toggle('lt-hidden', hidden || detached);
   current?.host.classList.toggle('lt-detached', detached);
-  document.documentElement.classList.toggle('livetag-on', !!current && !hidden && !detached);
+  const on = !!current && !hidden && !detached;
+  document.documentElement.classList.toggle('livetag-on', on);
+  const w = (on && listPlace() === 'side' ? PANEL_W + SIDE_W : PANEL_W)+'px';
+  if(document.documentElement.style.getPropertyValue('--livetag-w') !== w) document.documentElement.style.setProperty('--livetag-w', w);
 }
+subscribe(layout);
 
 function storageFor(slug: string): StorageAdapter {
   const key = 'livetag:' + slug;
@@ -249,36 +259,28 @@ const veoTime: TimeSource = {
   },
 };
 
-/* The windows detached from this tab connect here (panel.tsx): the panel
-   ('livetag'), the timeline ('livetag-timeline'), the keys ('livetag-keys'),
-   the video control ('livetag-control') or the stats ('livetag-stats'). While a panel window is open
-   the docked panel steps aside; while a control window is open the panels
-   show a line in the control's place (state.controlOut); the others leave
-   it be. */
+/* The windows detached from this tab connect here (panel.tsx), each on
+   a port named for its kind (windowDefs.ts). This tab counts them into
+   state.windowsOpen, which the windows' menus and the panels read (a
+   panel shows no list while the list has a window, a line for the match
+   bar while it has one). While a panel window is open the docked panel
+   steps aside. The counts are kept here too, as startApp resets state. */
 const hub = hubBus();
-let panelWindows = 0, controlWindows = 0;
-const setControlOut = (n: number) => {
-  controlWindows = Math.max(0, n);
-  if(state.controlOut === controlWindows > 0) return;
-  state.controlOut = controlWindows > 0;
-  changed();
-};
+const opened: Partial<Record<WinKind, number>> = {};
 chrome.runtime.onConnect.addListener(port => {
-  if(!current || !['livetag', 'livetag-timeline', 'livetag-keys', 'livetag-control', 'livetag-stats'].includes(port.name)) return;
+  const kind = kindOfPort(port.name);
+  if(!current || !kind) return;
   hub.add(port);
-  if(port.name === 'livetag-control'){
-    setControlOut(controlWindows + 1);
-    port.onDisconnect.addListener(() => setControlOut(controlWindows - 1));
-    return;
-  }
-  if(port.name !== 'livetag') return;
-  panelWindows++;
-  detached = true;
-  layout();
-  port.onDisconnect.addListener(() => {
+  const count = (by: number) => {
+    opened[kind] = Math.max(0, (opened[kind] ?? 0) + by);
+    countWindow(kind, by);
+    if(kind !== 'panel') return;
     // The last panel window closed: the panel comes back beside the video.
-    if(--panelWindows <= 0){ panelWindows = 0; detached = false; layout(); }
-  });
+    detached = (opened.panel ?? 0) > 0;
+    layout();
+  };
+  count(1);
+  port.onDisconnect.addListener(() => count(-1));
 });
 
 async function mount(slug: string){
@@ -307,16 +309,12 @@ async function mount(slug: string){
   // Until what decides the opening pass has loaded (below): Setup on a
   // first visit, else Tag (an autosave may have been left on another pass).
   state.view = firstVisit ? 'setup' : 'tag';
-  state.controlOut = controlWindows > 0; // startApp reset it
+  state.windowsOpen = {...opened}; // startApp reset it
+  setWindowHost(extWindowHost(slug));
 
   const panel = mountPanel(host, {veo: true}, {
     hide: () => { hidden = true; layout(); },
     show: () => { hidden = false; layout(); },
-    detach: () => { chrome.runtime.sendMessage({open: slug}).catch(() => {}); },
-    timeline: () => { chrome.runtime.sendMessage({open: slug, kind: 'timeline'}).catch(() => {}); },
-    keys: () => { chrome.runtime.sendMessage({open: slug, kind: 'keys'}).catch(() => {}); },
-    control: () => { chrome.runtime.sendMessage({open: slug, kind: 'control'}).catch(() => {}); },
-    stats: () => { chrome.runtime.sendMessage({open: slug, kind: 'stats'}).catch(() => {}); },
   });
 
   const stopPad = startPad(padPort());
@@ -478,7 +476,7 @@ async function mount(slug: string){
     const v = findVideo();
     if(!v) return;
     sendVideo();
-    watchWhistles(v.currentTime); // before the playlist jumps the dead spell
+    watchScan(); // before the playlist jumps the dead spell
     followPlay(v.currentTime, !v.paused, v.duration);
     const starts = halfStarts();
     if(!halvesKnown(starts)) return;
@@ -608,7 +606,8 @@ function unmount(){
   current.host.remove();
   current = null;
   detached = false;
-  panelWindows = 0;
+  for(const k of Object.keys(opened) as WinKind[]) delete opened[k];
+  document.documentElement.style.removeProperty('--livetag-w');
   document.documentElement.classList.remove('livetag-on');
 }
 

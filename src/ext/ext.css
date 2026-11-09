@@ -7,20 +7,92 @@
   position: fixed; top: 0; right: 0; bottom: 0;
   width: var(--livetag-w, 440px);
   z-index: 2147483000;
-  /* Makes the host the containing block for position:fixed descendants,
-     so the undo bar pins to the bottom of the panel, not the window. */
+  /* Makes the host the containing block for position:fixed descendants
+     (the pop-overs' shades), so they cover the panel, not the window. */
   transform: translateZ(0);
 }
 .lt-body{
-  container-type: inline-size;
   height: 100%;
   min-height: 0;
   border-left: 1px solid var(--line);
   font-size: 14px;
   line-height: normal;
 }
-.lt-scroll{ height: 100%; overflow-y: auto; overscroll-behavior: contain; }
-.app{ padding: 10px 12px 70px; }
+.app{ padding: 10px 12px 0; }
+
+/* The panel is the screen's height and never scrolls as a whole: the top
+   bar and the match bar at the top, Undo last at the bottom, the pass
+   between, and only the event list scrolls (Panel.tsx). With the list
+   beside it, the list is a column of its own (docked, the host is wider:
+   content.ts layout). Each column answers to its own width
+   (container queries), not the window's. */
+.lt-body.lt-panel{ display: grid; grid-template-columns: minmax(0, 1fr); }
+.lt-body.lt-panel.lt-side{ grid-template-columns: minmax(0, 1fr) 360px; }
+.lt-main{ container-type: inline-size; position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
+.lt-main > .app{ flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; box-sizing: border-box; }
+.lt-main > .app > *{ flex: none; }
+.lt-main > .app > .lt-pass{ flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+.lt-pass > *{ flex: none; }
+/* Setup's and Report's pages scroll in their place; elsewhere the list
+   takes what's left (and the rest is made to fit). */
+.lt-pass-special{ padding-bottom: 12px; }
+.lt-main > .undobar{ position: static; flex: none; }
+.lt-main > .app > .veo-events{ margin: 6px 0; }
+.lt-sidelist{ margin: 0; max-width: none; container-type: inline-size; height: 100%; min-height: 0; display: flex; flex-direction: column; padding: 10px 12px; box-sizing: border-box; border-left: 1px solid var(--line); }
+
+/* The event list's card, wherever it is: its rows take the height left
+   and scroll on their own. */
+.lt-listcard{ display: flex; flex-direction: column; min-height: 0; padding: 8px 10px; }
+.lt-pass > .lt-listcard{ flex: 1 1 0; min-height: 160px; margin-top: 8px; }
+.lt-sidelist > .lt-listcard, .lt-list-window > .app > .lt-listcard{ flex: 1; }
+.lt-listcard > *{ flex: none; }
+.lt-listcard .lt-track-head{ margin-top: 0; }
+.lt-listcard .lt-track-log, .lt-listcard .lt-track-log.rv-log{ flex: 1 1 0; max-height: none; min-height: 120px; padding-bottom: 8px; }
+.lt-list-btn{ background: none; border: 1px solid var(--line); color: var(--text); font-family: 'Barlow'; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; cursor: pointer; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+.lt-list-btn:hover{ border-color: var(--amber); }
+
+/* The windows beside the panel (ui/windows.tsx): full height, the list's
+   and the maps' scrolling in their own place. */
+.lt-win{ border-left: none; }
+.lt-win > .app{ margin: 0; max-width: none; }
+.lt-list-window > .app{ height: 100%; box-sizing: border-box; padding: 10px 12px; display: flex; flex-direction: column; }
+.lt-map-window{ overflow-y: auto; }
+.lt-map-window > .app{ padding: 10px 12px; }
+
+/* Add event (AddPad.tsx): a button, and the tag pad in a pop-up over the
+   panel while it's open, the video paused. */
+.lt-addevent{ margin: 8px 0 0; }
+.lt-addevent-btn{
+  width: 100%; background: var(--surface-alt); border: 1px dashed var(--line); color: var(--text);
+  font-family: 'Barlow'; font-weight: 600; font-size: 13px; padding: 7px 10px; border-radius: 8px; cursor: pointer;
+}
+.lt-addevent-btn:hover, .lt-addevent-btn.on{ border-color: var(--amber); color: var(--amber); }
+.lt-pop.lt-addpop{ top: 44px; max-height: calc(100% - 100px); }
+/* More… on Trace's and Tag's card: not an event, so not a tag button's
+   look. The rest of the events, full size, in the same pop-up. */
+.lt-tagpad .lt-add-tags{ margin-bottom: 0; }
+.lt-tagpad .lt-addevent{ display: flex; justify-content: flex-end; margin-top: 6px; }
+.lt-more-btn{
+  background: none; border: 1px solid var(--amber); color: var(--amber); border-radius: 999px;
+  font: 600 12px Barlow, sans-serif; padding: 4px 14px; cursor: pointer;
+}
+.lt-more-btn:hover, .lt-more-btn.on{ background: var(--amber); color: var(--ink); }
+.lt-addpop-head{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;
+  font: 700 12px 'Barlow Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+.lt-addpop-head button{ background: none; border: 1px solid var(--line); color: var(--text); font: 600 12px Barlow, sans-serif; padding: 4px 12px; border-radius: 6px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.lt-addpop .lt-add-tags{ margin: 0; }
+
+/* Windows ▾: every window beside the panel. */
+.lt-pop.lt-winmenu{ display: flex; flex-direction: column; gap: 4px; left: auto; width: 240px; }
+.lt-winrow{ display: flex; gap: 4px; }
+.lt-winopen{ flex: 1; display: flex; justify-content: space-between; align-items: center; background: none; border: 1px solid var(--line); color: var(--text);
+  font: 600 12.5px Barlow, sans-serif; padding: 6px 10px; border-radius: 6px; cursor: pointer; text-align: left; }
+.lt-winopen span{ color: var(--muted); font-weight: 500; font-size: 11.5px; }
+.lt-winrow.on .lt-winopen{ border-color: var(--amber); }
+.lt-winrow.on .lt-winopen span{ color: var(--amber); }
+.lt-winopen:hover{ border-color: var(--amber); }
+.lt-winclose{ background: none; border: 1px solid var(--line); color: var(--muted); font-size: 12px; padding: 0 8px; border-radius: 6px; cursor: pointer; }
+.lt-winclose:hover{ color: var(--negative); border-color: var(--negative); }
 
 /* Hide/show. Hidden, the host shrinks to a tab on the right edge and
    Veo gets its full width back (veo-skin.css keys off html.livetag-on). */
@@ -34,8 +106,9 @@
   background: var(--surface-alt); border: 1px solid var(--line); color: var(--text);
   font-family: 'Barlow'; font-weight: 600; font-size: 12px; cursor: pointer;
 }
-.lt-hide{ padding: 4px 10px; border-radius: 6px; }
-.lt-head-btns{ display: flex; gap: 6px; }
+.lt-hide{ padding: 4px 7px; border-radius: 6px; white-space: nowrap; }
+.lt-head-btns{ display: flex; gap: 4px; }
+.lt-head > span:first-child{ white-space: nowrap; }
 .lt-hide:hover, .lt-tab:hover{ border-color: var(--amber); }
 .lt-tab{ display: none; }
 :host(.lt-hidden){ top: 50%; bottom: auto; width: auto; }
@@ -190,10 +263,6 @@
 /* With the ball's position tracked, 22m entries come from it. */
 .veo-mode:not(.reduced-flow) .a-entry,
 .veo-mode:not(.reduced-flow) .tagbtn[data-arg^="entry22:"]{ display: none; }
-.lt-meas-list{ padding-bottom: 64px; } /* clear of the undo bar: see .lt-track-log */
-.lt-meas-list{ max-height: calc(100vh - 330px); min-height: 200px; overflow-y: auto; margin-top: 6px; }
-.lt-meas-list .lm[data-action]{ cursor: pointer; }
-.lt-meas-list .lm[data-action]:hover{ color: var(--amber); }
 .lt-play{ display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; margin-bottom: 8px; }
 .lt-play button{
   background: var(--surface-alt); border: 1px solid var(--line); color: var(--text);
@@ -220,7 +289,6 @@
 /* The match bar (PlayBar.tsx NowBar), under the stepper on every pass:
    time, half and whose ball over the video control. */
 .lt-nowbar{ position: relative; padding: 8px 10px 2px; margin-bottom: 10px; }
-.lt-nowbar.detachable{ padding-right: 28px; }
 .lt-nb-line{ display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .lt-nb-time{ font-family: 'Barlow Condensed'; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; color: var(--text); }
 .lt-nb-half{ font-family: 'Barlow Condensed'; font-weight: 700; font-size: 18px; color: var(--amber); }
@@ -237,8 +305,6 @@
 .lt-nb-ball.loose i.on{ background: #F2C94C; }
 .lt-nb-ball.unknown i.on{ background: var(--muted); }
 .lt-nb-ball.dead i.on{ background: #fff; }
-.lt-vc-detach{ position: absolute; top: 4px; right: 4px; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 4px; }
-.lt-vc-detach:hover{ color: var(--text); }
 .lt-vc-out{ font-size: 12px; color: var(--muted); margin: 0 0 8px; }
 .lt-playfilter{ display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
 .lt-playfilter > span{ font-family: 'Barlow Condensed'; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
@@ -260,12 +326,7 @@
 .lt-accall{ margin-left: auto; margin-right: 6px; background: none; border: 1px solid var(--amber); color: var(--amber); font-family: 'Barlow'; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; cursor: pointer; text-transform: none; letter-spacing: 0; }
 .lt-accall[hidden]{ display: none; }
 .lt-track-head label{ font-family: 'Barlow'; font-size: 12px; letter-spacing: 0; text-transform: none; }
-/* Tag's list (pass 2), in Track's look. Unconfirmed: worked out by Live
-   Tag and not yet confirmed. */
-.lt-taglog{ display: none; padding: 8px 10px; margin-top: 8px; }
-.veo-mode.tag-view .lt-taglog{ display: block; }
-.lt-taglog .lt-track-head{ margin-top: 0; }
-.lt-taglog .lt-track-log{ max-height: 300px; min-height: 120px; }
+/* Unconfirmed: worked out by Live Tag and not yet confirmed. */
 .lt-mark button.lt-accept{ color: var(--amber); font-weight: 700; }
 
 /* Setup: team names, the checklist and the score, out of the way of tagging. */
@@ -379,7 +440,3 @@
 .lt-halves{ border: 1px solid var(--amber); border-radius: 8px; padding: 6px 10px 2px; margin: 0 0 8px; }
 .lt-halves h4{ margin: 2px 0 4px; font-size: 13px; }
 .lt-halves .lt-check li:last-child{ border-bottom: 0; }
-/* The tag pad folded away (a pass's padFolded: Confirm). */
-.lt-tagpad-fold{ margin: 0 0 8px; }
-.lt-tagpad-fold > summary{ cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 0; }
-.lt-tagpad-fold[open] > summary{ margin-bottom: 6px; }

@@ -10,7 +10,6 @@
    (all, game time, live time or its queue, each with its length) is
    under Playback in the View ▾ pop-over (`PlaybackOptions`). */
 
-import { createContext, useContext } from 'react';
 import { state, type View } from '../../state';
 import { command } from '../../session/link';
 import { getVideo, halvesKnown, videoNow } from '../../session/video';
@@ -20,7 +19,7 @@ import { keyFor } from '../../keys';
 import { PASS_DEFS, canScan, halfNow, itemNav, jumpItem, jumpOf, nextToDo, passName, pickHalf, scanRestart } from '../passes';
 import { PLAY_FILTERS, filterSpans, passProgress, playFilter, setPlayFilter, spanLength } from '../play';
 import { ZONES, attacksLeft, contextAt, gameSpans, zoneName } from '../../track';
-import { mountWindow } from './Panel';
+import { windowOpen } from '../../windows';
 
 const RATES = [1, 1.5, 2, 3];
 
@@ -64,10 +63,6 @@ export function PlaybackOptions({view = state.view}: {view?: View}){
   return <PlayFilters view={view}/>;
 }
 
-/* In the panel, ⧉ moves the bar to a window of its own (the panel
-   provides how); while one is open the panel shows a line in its place. */
-const DetachContext = createContext<(() => void) | null>(null);
-export const ControlDetach = DetachContext.Provider;
 
 /* The half: the video's once Veo has marked both halves; until then
    picked by hand, except on a pass that shows the whole match (Details,
@@ -104,14 +99,13 @@ function Ball(){
 }
 
 /** Time, half and possession over the video control: one bar on every pass. */
-export function NowBar(){
+export function NowBar({own}: {own?: boolean}){
   useStore();
   useVideo();
-  const detach = useContext(DetachContext);
-  if(detach && state.controlOut) return <p className="lt-vc-out">Match bar and video control: in their own window</p>;
+  // In a window of its own (Windows ▾), the panel shows a line in its place.
+  if(!own && windowOpen('control')) return <p className="lt-vc-out">Match bar and video control: in their own window</p>;
   const known = halvesKnown(getVideo()?.halfStarts ?? []);
-  return <div className={'card lt-nowbar'+(detach ? ' detachable' : '')}>
-    {detach && <button className="lt-vc-detach" onClick={detach} title="Open the match bar and video control in a window of its own, following the pass on show">⧉</button>}
+  return <div className="card lt-nowbar">
     <div className="lt-nb-line">
       <span className="lt-nb-time" title={known ? 'Match time in the half' : 'Video time: no Half start markers in Veo yet'}>{clockLabel()}</span>
       <Half/>
@@ -156,18 +150,12 @@ export function PlayBar(){
   </div>;
 }
 
-function ControlWindow(){
+/** The match bar in a window of its own (Windows ▾). */
+export function ControlWindow(){
   useStore();
   useVideo();
-  const pass = passName(state.view);
-  document.title = 'Live Tag video · '+pass;
   return <div className="lt-body lt-vc-window">
-    <div className="lt-keys-head"><span>Match · {pass}</span></div>
-    <NowBar/>
+    <div className="lt-keys-head"><span>Match · {passName(state.view)}</span></div>
+    <NowBar own/>
   </div>;
-}
-
-/** The control in a window of its own (panel.html?kind=control). */
-export function mountControl(host: HTMLElement){
-  mountWindow(host, <ControlWindow/>);
 }

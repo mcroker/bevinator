@@ -295,7 +295,6 @@ export function resetMatch(){
   state.pendingKickId = state.measureId = state.confirmId = state.checkId = state.placeId = state.openRuckId = state.reviewId = state.clip = null;
   state.clipMore = null;
   state.nudge = null;
-  state.armed = [];
   changed();
 }
 

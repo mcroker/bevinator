@@ -9,7 +9,7 @@ import { state, type ListId, type MsgKey, type PlayFilter, type View } from '../
 import { changed } from '../store';
 import { say } from '../flash';
 import type { EventType, HalfNum, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
-import { fmtClock, pauseVideo, playVideo, seekVideo, timeLabelAt, videoHalf, videoSeconds } from '../clock';
+import { fmtClock, pauseVideo, playVideo, seekVideo, timeLabelAt, videoHalf, videoPlaying, videoSeconds } from '../clock';
 import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected, isOpenPlay, suggestedLabel } from '../catalogue';
 import { deadReasons, stoppageGuess } from '../infer';
 import { cameraCentredAfter, rejectSuggestion, suggestionReason } from '../engines';
@@ -30,7 +30,7 @@ import { getVideo, halvesKnown, videoNow } from '../session/video';
 import type { Workflow } from '../types';
 import { setPlayDefaults } from '../play-filter';
 import type { Segment } from './playlist';
-import { moveClip, shifted } from '../clip';
+import { moveClip, playClip, shifted } from '../clip';
 import { detailFields, fieldRows, stageFields, stageNeeds, stageTodo, type FieldOption, type FieldSpec, type Stage } from '../fields';
 import { listItems, listOf, plainClip, reveal, rowKey, setListDefaults, shown, sourceById, type ListSpec } from '../listFilter';
 import type { ClickFn, ControlsFn } from './video-place';
@@ -47,7 +47,11 @@ const now = () => videoSeconds();
 let lastHalf: HalfNum = 1;
 export function setView(next: View){
   if(state.view === 'tag' && state.currentHalf !== 'all') lastHalf = state.currentHalf;
+  // A discrete pass plays an item at a time, each opened: playback
+  // carried in from another pass stops on arriving.
+  if(PASS_DEFS[next].kind === 'discrete' && next !== state.view && videoPlaying()) pauseVideo();
   state.view = next;
+  state.addOpen = false;
   if(PASS_DEFS[next].wholeMatch) setHalf('all', true);
   else if(!PASS_DEFS[next].keepHalf) setHalf(videoHalf() ?? lastHalf, true);
   changed();
@@ -110,19 +114,8 @@ export function veoConfirm(ms: TrackMark[], ok: boolean){
 }
 export const veoName = (m: TrackMark) => m.kind === 'period' ? 'Half '+m.value : markLabel(m);
 
-/* ---- what playback has just reached ----
-   Nothing is asked over the video on any pass. Confirm opens what's still
-   to confirm that the video has just reached (up to 10 s back) in its box. */
-
-const ASK_FOR = 10;
-function justReached<T>(items: T[], at: (x: T) => number): T | undefined {
-  const t = now();
-  return items.filter(x => at(x) <= t + 1 && t - at(x) <= ASK_FOR).sort((a, b) => at(a) - at(b)).pop();
-}
 /** Confirm's items still to do (its list through its filter). */
 const confirmTodo = (): Item[] => { const d = discreteOf('confirm'); return d ? d.items().filter(d.todo) : []; };
-// Only what playback has run past since the last seek (`armed`).
-export const confirmNow = () => justReached(confirmTodo().filter(x => state.armed.includes(x.id)), x => itemAt(x) ?? -Infinity);
 /* ---- the halves (Confirm's head) ----
    Which half a moment is in decides which way we attack, so whose every
    try, conversion and set piece is. Veo doesn't always mark the halves:
@@ -177,9 +170,8 @@ export { suggestedLabel };
 const confirmOwn = (x: Item) => isMark(x) && veoChoice(x);
 /** Still to confirm: a Veo half marker not yet accepted (an event goes by its stage). */
 const confirmMarkTodo = (m: TrackMark) => veoPending(m);
-/** The row open in Confirm's box (any the tab's filter shows): the one
-    chosen, else what the video has just reached. */
-const confirmOpenId = () => (state.confirmId && sourceById(state.confirmId) ? state.confirmId : confirmNow()?.id) ?? null;
+/** The row open in Confirm's box (any the tab's filter shows). */
+const confirmOpenId = () => state.confirmId && sourceById(state.confirmId) ? state.confirmId : null;
 /** The open half marker, for its keys (none when an event is open). */
 export const confirmOpen = (): TrackMark | null => { const id = confirmOpenId(), x = id ? sourceById(id) : undefined; return x && confirmOwn(x) ? x as TrackMark : null; };
 
@@ -199,10 +191,8 @@ export function openMarker(m: Item | null | undefined, play = true){
   if(!m) return;
   state.confirmId = m.id;
   state.placeId = null;
-  state.pausedForAsk = false;
-  state.heldJump = null;
   const c = play && confirmClip(m);
-  if(c){ state.clip = m.id; seekVideo(shifted(m.id, c).start); playVideo(); }
+  if(c) playClip(m.id, c);
   changed();
 }
 
@@ -231,7 +221,7 @@ export function confirmDecide(m: TrackMark | null, ok: boolean){
   const next = nextTodo('confirm', m);
   veoConfirm([m], ok);
   say('confirm', (ok ? 'Accepted: ' : 'Rejected: ')+'Veo '+veoName(m).toLowerCase());
-  if(next) openMarker(next); else { changed(); afterAnswer(); }
+  if(next) openMarker(next); else changed();
 }
 /** Accept all: Veo's half markers and every suggestion Confirm asks about, as suggested. */
 export function confirmAcceptAll(): number {
@@ -250,7 +240,6 @@ function startPlacing(e: TagEvent): boolean {
   if(!getVideo()?.cam || pendingStep(e) !== 'pos') return false;
   state.placeId = e.id;
   pauseVideo();
-  state.pausedForAsk = true;
   return true;
 }
 /** Placing can be done here: Veo's camera data has loaded. */
@@ -283,7 +272,6 @@ function donePlacing(){
   const next = afterPlace;
   afterPlace = null;
   if(next) return openItem(state.view, next);
-  state.pausedForAsk = false;
   changed();
 }
 
@@ -349,7 +337,7 @@ const checkClip = (x: TagEvent | TrackMark): Segment | null => { if(!isCheckItem
 export function openCheck(x: TagEvent | TrackMark, play = true){
   state.checkId = x.id;
   const c = play && checkClip(x);
-  if(c){ state.clip = x.id; seekVideo(shifted(x.id, c).start); playVideo(); }
+  if(c) playClip(x.id, c);
   changed();
 }
 const checkNext = (x: TagEvent | TrackMark) => { const next = nextTodo('check', x); if(next) openCheck(next); else changed(); };
@@ -432,11 +420,8 @@ export function needsWhy(m: TrackMark){
 const whyGuess = (m: TrackMark) => stoppageGuess(m)?.value;
 const whyReason = (m: TrackMark) => stoppageGuess(m)?.why;
 
-/* Veo's markers are armed as playback runs past them; a seek (back, or on
-   more than a couple of seconds) disarms them, so each comes back when
-   playback reaches it again. On each time update, in the Veo tab. */
-let lastSeen = -1;
-export function watchWhistles(t: number){
+/* On each time update, in the Veo tab: Trace's scan for the restart. */
+export function watchScan(){
   // A scan ends, back to the speed from before, as soon as the score is no
   // longer the last thing: it ran past an event or mark (anything but the
   // conversion, the dead ball or clock round it), play is on again (the
@@ -446,23 +431,20 @@ export function watchWhistles(t: number){
     endScan(false);
     say('track', 'Scan stopped: something happened after the score. Back at '+rate+'×.');
   }
-  const prev = lastSeen;
-  lastSeen = t;
-  if(prev < 0 || t === prev) return;
-  if(t < prev || t - prev > 2){
-    if(state.armed.length){ state.armed = []; changed(); }
-    return;
-  }
-  const passed = (x: number | undefined) => x != null && x > prev && x <= t + 0.05;
-  const reached = confirmTodo().filter(x => passed(itemAt(x)));
-  const add = reached.map(x => x.id).filter(id => !state.armed.includes(id));
-  if(add.length){ state.armed = [...state.armed, ...add]; changed(); }
-  // Confirm: what the video reaches opens in the box (not while one is
-  // being placed, or a clip is playing).
-  if(state.view === 'confirm' && !state.placeId && !state.clip){
-    const x = reached.pop();
-    if(x && x.id !== state.confirmId){ state.confirmId = x.id; changed(); }
-  }
+}
+
+/** Every discrete pass alike (the play follower, ext/play.ts): while you
+    play the video yourself (no clip running, nothing being placed), with
+    Follow video on, the item it has just run past opens in the box,
+    without its clip. Only what's played past since the last seek. */
+let followPrev = -1;
+export function followItem(view: View, t: number, playing: boolean){
+  const prev = followPrev;
+  followPrev = t;
+  const d = discreteOf(view);
+  if(!d || !playing || prev < 0 || t <= prev || t - prev > 2 || state.clip || state.placeId || !state.listFollow) return;
+  const x = d.items().filter(it => { const a = itemAt(it); return a != null && a > prev && a <= t + 0.05; }).pop();
+  if(x && x.id !== d.openId()){ d.open(x, false); changed(); }
 }
 
 /* ---- Scan for the restart (Trace) ----
@@ -540,23 +522,8 @@ export function endScan(back: boolean){
    on past it (the playlist's hold) is playback stopped, with "Pause for
    questions" ticked; once it's answered and no other is waiting, the jump
    is made and play goes on. Only Confirm asks (in its box). */
-export const questionKey = (): string => PASS_DEFS[state.view].question?.() ?? '';
 
 /** Confirm's: one being placed, else what's to confirm that was just reached. */
-function confirmQuestion(): string {
-  if(placing()) return 'place:'+state.placeId;
-  const x = confirmNow();
-  return x ? 'confirm:'+x.id : '';
-}
-
-export function afterAnswer(){
-  if(questionKey() || !state.pausedForAsk) return;
-  state.pausedForAsk = false;
-  if(state.heldJump !== null) seekVideo(state.heldJump);
-  state.heldJump = null;
-  changed();
-  playVideo();
-}
 
 /* ---- Tag (pass 3): one tap per event, the side from possession ---- */
 
@@ -589,6 +556,8 @@ export function ptag(b: PTag){
   if(b.whistle && ball === 'live' && PASS_DEFS[state.view].whistles) return track(() => markStoppage(b.whistle!))();
   const e = tagPlay(b.type, b);
   if(!e) return;
+  // One tag is what Add event was opened for.
+  if(state.addOpen) closeAdd();
   // It shows in the tab's list, and its name over the video, whatever the
   // filters said; on a discrete pass it opens in the box for what this
   // pass asks of it.
@@ -863,6 +832,28 @@ export function tagButtons(view: View): AddBtn[] {
     .map(b => ({...ptagBtn(b), row: big ? (big.includes(b.type) ? 'main' : 'minor') : own.length ? 'minor' : b.row}));
   return [...own, ...tags];
 }
+/* What's in sight of the tag pad, and what's in the pop-up (the one
+   controller for the panel, the StreamDock pad and the keys pane): on a
+   continuous pass (Trace, Tag) the big buttons are on the card; the rest
+   are on the card too, small and grey, while the list is beside the panel
+   (the room it left), else behind More…, full size there. On a discrete
+   pass, and Setup, the whole pad is the pop-up (Add event). */
+const continuous = (view: View) => PASS_DEFS[view].kind === 'continuous';
+const roomForMinor = (view: View) => listPlace(view) === 'side';
+/** The tag pad's buttons on the card (a continuous pass's): the big ones,
+    and the small ones too with the list beside the panel. None elsewhere. */
+export const inlineTags = (view: View): AddBtn[] => !continuous(view) ? []
+  : roomForMinor(view) ? tagButtons(view) : tagButtons(view).filter(b => b.row !== 'minor');
+/** The pop-up's: a continuous pass's small ones (no longer small there),
+    none while they're on the card; else the whole pad. */
+export const popupTags = (view: View): AddBtn[] => !continuous(view) ? tagButtons(view)
+  : roomForMinor(view) ? [] : tagButtons(view).filter(b => b.row === 'minor').map(b => ({...b, row: 'main' as const}));
+/** A tag key listed in the keys pane: only while its button is in sight. */
+const tagKeyListed = (key: KeyAction) => {
+  const v = state.view, on = (b: AddBtn) => (b.usage ?? b.id) === key;
+  return state.addOpen ? popupTags(v).some(on) || inlineTags(v).some(on) : inlineTags(v).some(on);
+};
+
 const ptagBtn = (b: PTag): AddBtn => ({id: b.id, usage: b.key, label: b.label, hint: keyFor(b.key), title: b.title, run: () => ptag(b)});
 /* Setup and Confirm: the half's whistles, as on Trace, for a recording
    whose half starts or ends Veo hasn't marked. */
@@ -1004,18 +995,19 @@ const PAD_CHOICES = PAD_OWN;
     nothing), so Accept is always the pad's top-right key with Reject
     beside it, wherever
     the choices end. −5 / +5 give way: a discrete pass plays clips. */
+/** Our first two rows of `all`, paged with More › past ten; the page
+    starts again when `of` (what's shown) changes. */
+function padPaged(all: PadKey[], of: string | null): PadKey[] {
+  if(of !== padPageOf){ padPageOf = of; padPage = 0; }
+  if(all.length <= PAD_CHOICES) return all;
+  const per = PAD_CHOICES - 1, pages = Math.ceil(all.length / per), p = padPage % pages;
+  const page = all.slice(p * per, p * per + per);
+  return [...page, ...Array(per - page.length).fill(null),
+    {id: 'more', label: 'More ›', hint: (p + 1)+'/'+pages, title: 'The rest of the choices', run: () => { padPage = p + 1; changed(); }}];
+}
+
 function discretePad(view: View): PadKey[] {
-  const open = discreteOf(view)!.openId();
-  if(open !== padPageOf){ padPageOf = open; padPage = 0; }
-  const all = openChoices(view);
-  let keys: PadKey[];
-  if(all.length <= PAD_CHOICES) keys = all;
-  else {
-    const per = PAD_CHOICES - 1, pages = Math.ceil(all.length / per), p = padPage % pages;
-    const page = all.slice(p * per, p * per + per);
-    keys = [...page, ...Array(per - page.length).fill(null),
-      {id: 'more', label: 'More ›', hint: (p + 1)+'/'+pages, title: 'The rest of the choices', run: () => { padPage = p + 1; changed(); }}];
-  }
+  const keys = padPaged(openChoices(view), discreteOf(view)!.openId());
   const playing = getVideo()?.paused === false, play = keyBtn(view, 'playPause', {label: playing ? 'Pause' : 'Play'});
   return [...keys, ...Array(PAD_CHOICES - keys.length).fill(null),
     keyBtn(view, 'prevItem', {label: '‹ Prev'}), play && {...play, on: playing}, keyBtn(view, 'nextItem', {label: 'Next ›'}),
@@ -1128,10 +1120,23 @@ function kickKey(): PadKey {
     title: state.scan ? 'Stop scanning, back to the speed from before' : 'Play on fast to find the restart (past the conversion after a try)'};
 }
 
+/** While the pop-up is open (Add event, or a continuous pass's More…; the
+    video paused for it): the pop-up's buttons (`popupTags`), the big ones
+    first (More › pages past ten), and Cancel where Esc always is, the top
+    row's fourth. A tag, or Cancel, closes it and the pad goes back to the
+    pass's own. */
+function addPad(view: View): PadKey[] {
+  const all = popupTags(view), main = all.filter(b => b.row !== 'minor'), minor = all.filter(b => b.row === 'minor');
+  // A tag closes it through ptag; the pass's own buttons (a half's whistle) close it here.
+  const keys = padPaged([...main, ...minor].map(b => ({...b, run: () => { b.run?.(); closeAdd(); }})), 'add:'+view);
+  return [...keys, ...Array(PAD_CHOICES - keys.length).fill(null), null, null, null, keyBtn(view, 'reject', {label: 'Cancel'}), null];
+}
+
 /** All fifteen, row by row: the pass's own, and the video's under them
-    unless the pass gives all fifteen. */
+    unless the pass gives all fifteen; the Add event pop-up's while it's open. */
 export function padKeys(view: View): PadKey[] {
   const d = PASS_DEFS[view];
+  if(state.addOpen) return addPad(view);
   if(d.kind === 'special') return [];
   const own = d.pad?.() ?? [];
   if(own.length > PAD_OWN) return own.slice(0, PAD_OWN + 5);
@@ -1300,14 +1305,13 @@ export interface PassDef {
   /** The tag pad's big buttons: these types (the rest are the small row
       under them). Without it, the catalogue's own rows (Tag's). */
   bigTags?: () => EventType[];
-  /** The tag pad starts folded away (Confirm: adding is rare there); its keys still work. */
-  padFolded?: boolean;
-  /** The video control: the filter it starts on, the queue's windows (a
-      span round each thing still to do), and `stopAfterClip`: playback
-      stops at the end of each clip (the item opened, or a Queue window)
-      for the answer, rather than playing on. A discrete pass has Queue,
-      its items' clips and stopAfterClip unless it says otherwise. */
-  play?: {filter: PlayFilter; queue?: () => Segment[]; stopAfterClip?: boolean};
+  /** The video control: the filter it starts on, and the queue's windows
+      (a span round each thing still to do). How playback behaves is the
+      pass's kind, never a field here (ext/play.ts): a discrete pass is item
+      by item (each opened plays its clip and pauses; Play between items
+      plays on; All by default), a continuous one plays on through its
+      filter. */
+  play?: {filter: PlayFilter; queue?: () => Segment[]};
   /** The open item's clip, while it plays (`now`), and ending it: the
       play follower stands aside meanwhile, whatever the filter. From
       `discrete`. */
@@ -1325,8 +1329,6 @@ export interface PassDef {
       the video's row is after them, the pad's top), or all fifteen. A discrete pass has the open item's
       choices (discretePad), Esc and Enter; a continuous one its add buttons. */
   pad?: () => PadKey[];
-  /** What's being asked now, holding playback (afterAnswer, the playlist). */
-  question?: () => string;
   /** It marks the ball dead and live (Trace): a tag with a `whistle`
       (P, F, E, l) stops play there while the ball is live. */
   whistles?: boolean;
@@ -1362,10 +1364,7 @@ export function openItem(view: View, x: Item | null | undefined, play = true){
     stopping at its end for the answer. */
 function playItem(view: View, x: Item){
   const c = itemClip(view, x);
-  if(!c) return;
-  state.clip = x.id;
-  seekVideo(shifted(x.id, c).start);
-  playVideo();
+  if(c) playClip(x.id, c);
 }
 /** A row's clip on a discrete pass: its own kind's, else its plain one. */
 export const itemClip = (view: View, x: Item): Segment | null => { const d = discreteOf(view); return d?.own(x) ? d.clip(x) : plainClip(x); };
@@ -1451,7 +1450,10 @@ const videoKeys = (d: PassDef): Binding[] => [playPause, skip, ...(d.jump ? [jum
 /* Tag's letters, on every pass that plays the video, after the pass's own
    (the why box's, which share them): an event can be tagged anywhere, and
    it's the same event wherever it was. */
-const TAG_KEYS: Binding[] = ALL_PTAGS.map(b => bind(b.key, {label: b.label.replace(/^⚑ /, ''), group: 'Tag (any pass)', run: () => ptag(b)}));
+/* Tag's keys work on every pass, but the keys pane lists each only while
+   its button is in sight (tagKeyListed): on a continuous pass's card, or
+   in the pop-up while it's open. */
+const TAG_KEYS: Binding[] = ALL_PTAGS.map(b => bind(b.key, {label: b.label.replace(/^⚑ /, ''), group: 'Tag (any pass)', listed: () => tagKeyListed(b.key), run: () => ptag(b)}));
 
 /* The shared box's keys, on every discrete pass, after its own: Enter
    takes the open event (its suggestion, if any) and moves on; Esc rejects
@@ -1470,23 +1472,68 @@ function discreteFull(x: Discrete): DiscreteFull {
   return {...x, todo, items: x.items ?? (() => listItems(x.list, 'all', todo)), get: sourceById, at: itemAt};
 }
 
+/* ---- the Add event pop-up and the event list's place ---- */
+
+/** Open the Add event pop-up (on a discrete pass, and Setup), pausing
+    the video for it. */
+export function openAdd(){
+  state.addResume = videoPlaying();
+  if(state.addResume) pauseVideo();
+  state.addOpen = true;
+  changed();
+}
+
+/** Close it (Cancel, Esc, or a tag made), playing on if it was playing. */
+export function closeAdd(){
+  if(!state.addOpen) return;
+  state.addOpen = false;
+  if(state.addResume) playVideo();
+  state.addResume = false;
+  changed();
+}
+
+/* Esc closes the pop-up, ahead of anything Esc would do to the open item. */
+const ADD_KEYS: Binding[] = [
+  bind('reject', {label: 'Cancel: close Add event', group: 'Add event', when: () => state.addOpen, run: closeAdd}),
+];
+
+/** Where the pass's event list is: below the pass, beside the panel, in
+    its own window, or nowhere (a special pass; a discrete one's until
+    opened). By the pass's kind, never its name. */
+export type ListPlace = 'none' | 'below' | 'side' | 'out';
+export function listPlace(view: View = state.view): ListPlace {
+  const kind = PASS_DEFS[view].kind;
+  if(kind === 'special') return 'none';
+  if((state.windowsOpen.list ?? 0) > 0) return 'out';
+  return kind === 'discrete' ? (state.listAt.discrete === 'side' ? 'side' : 'none') : state.listAt.continuous;
+}
+
+/** List ◧: show or hide it beside the panel (a discrete pass), or move
+    it between below and beside (a continuous one). */
+export function toggleListSide(view: View = state.view){
+  const kind = PASS_DEFS[view].kind;
+  if(kind === 'discrete') state.listAt = {...state.listAt, discrete: state.listAt.discrete === 'side' ? 'off' : 'side'};
+  else if(kind === 'continuous') state.listAt = {...state.listAt, continuous: state.listAt.continuous === 'side' ? 'below' : 'side'};
+  changed();
+}
+
 /** A pass's definition with its kind's defaults. Tag's keys are on every
     pass, so an event can be tagged from anywhere. */
 type PassSpec = Omit<PassDef, 'discrete'> & {discrete?: Discrete};
 function pass(d: PassSpec, view: View): PassDef {
-  if(d.kind === 'special') return {...d, discrete: undefined, keys: [...d.keys ?? [], ...TAG_KEYS]};
+  if(d.kind === 'special') return {...d, discrete: undefined, keys: [...ADD_KEYS, ...d.keys ?? [], ...TAG_KEYS]};
   const x = d.discrete && discreteFull(d.discrete);
   const out: PassDef = x ? {
     ...d,
     discrete: x,
-    play: {filter: 'queue', queue: () => x.items().filter(x.todo).map(it => itemClip(view, it)).filter((c): c is Segment => !!c), stopAfterClip: true, ...d.play},
+    play: {filter: 'all', queue: () => x.items().filter(x.todo).map(it => itemClip(view, it)).filter((c): c is Segment => !!c), ...d.play},
     clip: d.clip ?? {now: () => { const it = state.clip ? x.get(state.clip) : undefined; const c = it && itemClip(view, it); return c ? shifted(it!.id, c) : null; }, end: () => { state.clip = null; }},
     jump: d.jump ?? ['Previous / next '+x.noun, dir => stepItem(view, dir)],
     // Nothing over the video but Locate's click: the box asks everything.
     video: {clicks: d.video?.clicks ?? placeClick, clicksWhen: d.video?.clicksWhen ?? placing},
   } : {...d, discrete: undefined};
   out.pad ??= x ? () => discretePad(view) : () => addButtons(view).filter(b => b.row !== 'minor');
-  return {...out, keys: [...out.keys ?? [], ...(x ? SHARED_KEYS : []), ...TAG_KEYS, ...videoKeys(out)]};
+  return {...out, keys: [...ADD_KEYS, ...out.keys ?? [], ...(x ? SHARED_KEYS : []), ...TAG_KEYS, ...videoKeys(out)]};
 }
 
 const asEvent = (x: Item) => x as TagEvent;
@@ -1539,7 +1586,6 @@ const DEFS: Record<View, PassSpec> = {
         ...m.veoT != null ? [{id: 'veoTime', label: 'Back to Veo\'s time', run: () => setVeoTime(m, null), title: 'Put it back where Veo had it'}] : []]; },
       row: {label: 'Time', note: x => veoTimeNote(x as TrackMark)}},
     bigTags: () => ['lineout', 'scrum', 'try', 'conversion'],
-    padFolded: true,
     keys: [
       // Accepted already: Accept just moves on, as everywhere.
       bind('accept', {label: 'Accept: Veo\'s half marker, then on to the next still to do', group: 'The open half marker', when: () => !placing() && !!confirmOpen(),
@@ -1548,8 +1594,7 @@ const DEFS: Record<View, PassSpec> = {
       click('Click', 'On the video: where the set piece was', 'Where'),
       bind('reject', {label: 'Later: leave where it was for Details', group: 'Where', when: placing, run: skipPlace}),
     ],
-    add: halfAdds('confirm'),
-    question: confirmQuestion},
+    add: halfAdds('confirm')},
 
   // `track` in code. ⇧← ⇧→ jump between Veo's events (D, then ⇧→, and there's the scrum).
   track: {kind: 'continuous', n: '2', name: 'Trace', full: true, title: 'Pass 2 · at speed: where the ball is, whose, dead or live, the clock',

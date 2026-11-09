@@ -33,7 +33,12 @@ type Msg =
   | {t: 'session'; f: SessionPatch}
   | {t: 'video'; v: VideoState | null}
   | {t: 'cmd'; name: string; args: unknown[]}
+  | {t: 'win'; kind: string; act: WinAct}
   | {t: 'bye'};
+
+/** About a window of the session (windows.ts): focus or close it (to
+    the window of that kind), or it has opened or closed (to the host). */
+export type WinAct = 'focus' | 'close' | 'here' | 'gone';
 
 let role: Role = 'host';
 let bus: Bus | null = null;
@@ -109,6 +114,17 @@ export function command(name: string, ...args: unknown[]){
   bus?.post({t: 'cmd', name, args});
 }
 
+/* ---- windows: every window hears these, and acts on its own kind ---- */
+
+let onWin: ((kind: string, act: WinAct) => void) | null = null;
+export function onWindowMsg(fn: (kind: string, act: WinAct) => void){ onWin = fn; }
+
+/** To every window of the session, this one too. */
+export function windowMsg(kind: string, act: WinAct){
+  bus?.post({t: 'win', kind, act});
+  onWin?.(kind, act);
+}
+
 /** The host: where the video is now, to every window. */
 export function postVideo(v: VideoState | null){
   setVideo(v);
@@ -152,6 +168,9 @@ function receive(raw: unknown){
       return;
     case 'cmd':
       if(role === 'host') commands.get(m.name)?.(...(Array.isArray(m.args) ? m.args : []));
+      return;
+    case 'win':
+      if(typeof m.kind === 'string') onWin?.(m.kind, m.act);
       return;
     case 'bye':
       if(role === 'follower') onLost?.();
