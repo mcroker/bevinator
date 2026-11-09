@@ -9,7 +9,7 @@
 
 import { state } from './state';
 import type { EventType, TagEvent } from './types';
-import { asks, def, US_THEM, isRejected, isSuggested, isTimed, liveAttrs, needsReview, openQuestions, roleKey, winnerOf, winnerOutcome, type AskField, type Tone } from './catalogue';
+import { asks, attrOpts, def, pickValue, valuesOf, US_THEM, isRejected, isSuggested, isTimed, liveAttrs, needsReview, openQuestions, roleKey, winnerOf, winnerOutcome, type AskField, type Tone } from './catalogue';
 import { offenderAtAdvantage } from './track';
 import { pendingStep, ruckDone } from './measure';
 import { getVideo } from './session/video';
@@ -145,7 +145,7 @@ export function fieldRows(type: EventType, e: TagEvent | undefined, fields: AskF
         rows.push({field: f, label: 'Won by', options: [...sides, ...none, ...awarded]
           .map((o, i) => numbered && i < 9 && o.key.startsWith('out:') ? {...o, label: (i + 1)+' '+o.label} : o)});
       } else rows.push({field: f, label: 'Outcome', options: d.outcomes.map((o, i) =>
-        ({key: 'out:'+o.key, label: (numbered && i < 9 ? (i + 1)+' ' : '')+o.name, on: cur === o.key, sug: !cur && sug === o.key, tone: o.tone}))});
+        ({key: 'out:'+o.key, label: (numbered && i < 9 ? (i + 1)+' ' : '')+o.name, on: valuesOf(cur).includes(o.key), sug: !cur && valuesOf(sug).includes(o.key), tone: o.tone}))});
       continue;
     }
     const a = d.attrs.find(x => x.key === f);
@@ -154,13 +154,15 @@ export function fieldRows(type: EventType, e: TagEvent | undefined, fields: AskF
     // Ours green, theirs red; swapped where it's bad for whoever it's by
     // (a penalty conceded, a handling error: the type's negative tone).
     const tone = (k: string): Team | undefined => k !== 'us' && k !== 'opp' ? undefined : d.tone === 'negative' ? (k === 'us' ? 'opp' : 'us') : k;
-    rows.push({field: f, label: a.name, options: a.options.map(([k, n]) => ({key: 'attr:'+f+':'+k, label: n, on: cur === k, sug: !cur && sug === k, tone: tone(k),
+    rows.push({field: f, label: a.name, options: a.options.map(([k, n]) => ({key: 'attr:'+f+':'+k, label: n, on: valuesOf(cur).includes(k), sug: !cur && valuesOf(sug).includes(k), tone: tone(k),
       ...(k === 'us' || k === 'opp' ? {side: k} : {})}))});
   }
   return rows;
 }
 
-/** A choice on an event: a detail (chosen again, cleared), or the outcome.
+/** A choice on an event: a detail (chosen again, cleared), or the outcome;
+    a `multi` one (a kick's good results) toggles among the others chosen,
+    and none left is none chosen (pickValue).
     Not completed and an award are one or the other: choosing either
     clears the other (the ball went to whoever was awarded it). Returns
     what changed, for the caller to save. */
@@ -169,7 +171,9 @@ export function chooseField(e: TagEvent, key: string){
   const none = def(e.type).winner?.none;
   if(what === 'attr'){
     const attrs = {...e.attrs};
-    if(attrs[a] === b) delete attrs[a]; else attrs[a] = b;
+    const ad = def(e.type).attrs.find(x => x.key === a);
+    const v = ad ? pickValue(attrs[a], b, attrOpts(ad), 'clear') : attrs[a] === b ? undefined : b;
+    if(v) attrs[a] = v; else delete attrs[a];
     if(Object.keys(attrs).length) e.attrs = attrs; else delete e.attrs;
     if(a === 'award' && attrs.award && none && e.outcome === none) delete e.outcome;
     // The offence at the advantage: whose it was is read there (the side
@@ -177,7 +181,8 @@ export function chooseField(e: TagEvent, key: string){
     const k = roleKey(e.type, 'side'), by = a === 'offenceAt' && attrs.offenceAt === 'advantage' ? offenderAtAdvantage(e) : undefined;
     if(k && by) attrs[k] = by;
   } else if(what === 'out'){
-    e.outcome = a;
+    const v = pickValue(e.outcome, a, def(e.type).outcomes, 'keep');
+    if(v) e.outcome = v; else delete e.outcome;
     if(none && a === none && e.attrs?.award){ e.attrs = {...e.attrs}; delete e.attrs.award; }
   }
 }

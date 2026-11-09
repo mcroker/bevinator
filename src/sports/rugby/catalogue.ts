@@ -170,7 +170,8 @@ export const DEFS = {
     // Setting, the feed and the ball out at the back take a while.
     playOn:3},
   kick: {name:'Kick from Hand', section:'setpiece', tone:'neutral',
-    outcomes:[...KICK_OUTCOMES.map(o => ({key:o.key as string, name:o.name, tone:'positive' as Tone})), {key:'none', name:'No Advantage', tone:'negative'}],
+    // Its good results go together (a 22m entry that kept the ball); No Advantage is on its own.
+    outcomes:[...KICK_OUTCOMES.map(o => ({key:o.key as string, name:o.name, tone:'positive' as Tone, multi:true})), {key:'none', name:'No Advantage', tone:'negative'}],
     attrs:[
       {key:'by', role:'side', name:'Kicked by', options:US_THEM, assumed:true, bare:true},
       {key:'kind', name:'Kick', options:[['box','Box'],['contestable','Contestable'],['touch','To touch'],['grubber','Grubber'],['chip','Chip'],['long','Long / territorial'],['other','Other']]},

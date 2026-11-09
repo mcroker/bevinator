@@ -9,23 +9,21 @@ import { state } from '../state';
 import type { TagEvent } from '../types';
 import { useEnv, useStore, useVideo } from './hooks';
 import { Msg } from './common';
-import { ClipRow, DecideRow, ItemBox, ItemLine, PassCard } from './PassCard';
+import { PassCard } from './PassCard';
 import { type LogRow } from './LogList';
-import { FilterBox, ListFilter, MatchList, PlainItem, type Source } from './MatchList';
-import { sourceById } from '../listFilter';
+import { FilterBox, ListFilter, MatchList, type Source } from './MatchList';
 import { keyFor } from '../keys';
 import {
-  CATALOGUE, EVENT_TYPES, def, eventLabel, needsInfo, toneOf,
+  CATALOGUE, EVENT_TYPES, def, needsInfo, toneOf,
 } from '../catalogue';
 import { canSeek, fmtClock, videoPlaying } from '../clock';
-import { deadSpans, eventContext, isExternal, kickAfter, markLabel, removeMark, zoneName } from '../track';
+import { deadSpans, eventContext, isExternal, markLabel, removeMark, zoneName } from '../track';
 import {
-  changeType, detailsSpec, followVideo, openEvent, ordered, reviewItems, reviewTodo, reviewAcceptAll, reviewDelete, toDetail,
-  reviewKey, reviewAcceptNext, canAcceptNext, hasNextToReview, reviewClipOf, reviewOpenEvent, reviewPlayClip, reviewStep, reviewSuggest,
+  changeType, followVideo, ordered, reviewTodo, reviewAcceptAll, toDetail,
+  reviewKey, reviewOpenEvent, reviewSuggest,
 } from '../review';
 import { videoNow } from '../session/video';
-import { suggestionWhy } from '../engines';
-import { EventFields } from './EventFields';
+import { DiscreteBox, ItemCard } from './ItemCard';
 
 /** Change an event's type, for a mis-tap: another from the same tab (a
     follow-up flag can become anything). Every box has it. */
@@ -43,46 +41,12 @@ export function eventWhere(e: TagEvent){
   return ctx?.zone ? zoneName(ctx.zone)+(ctx.poss === 'opp' ? ' · theirs' : ctx.poss === 'us' ? ' · ours' : '') : '';
 }
 
-/* Accept, and on to the next event still to review; just Accept when none is left. */
-function acceptTip(e: TagEvent){
-  const next = hasNextToReview();
-  return e.auto ? 'Take the suggestion ('+suggestionWhy(e)+')'+(next ? ', then go on to the next event still to review' : '')
-    : next ? 'Go on to the next event still to review' : 'Nothing left to review';
-}
-
-const when = (half: number, time: string) => (state.currentHalf === 'all' ? 'H'+half+' ' : '')+time;
-
 /* The open row (an event, or a mark the filter shows), and the steps
-   either side of it in the tab's one list. */
-function Current(){
-  const list = reviewItems();
-  const e = openEvent();
-  const x = e ?? (state.reviewId ? sourceById(state.reviewId) : undefined);
-  const at = x ? list.findIndex(y => y.id === x.id) : -1;
-  return <ItemBox className={e ? 'tone-'+toneOf(e) : ''} todo={!!e && toDetail(e)} at={at} count={list.length} noun="event" step={reviewStep}
-    empty={list.length ? 'Pick an event below, or step through with Next ›.' : state.events.length ? 'Nothing to show with these filters.' : 'Nothing tagged yet.'}>
-    {!e && x && <PlainItem x={x} clip={reviewClipOf(x)} play={reviewPlayClip}/>}
-    {e && <DetailsItem e={e}/>}
-  </ItemBox>;
-}
-
-/** The web's Review: its open event, in the same pieces as the
-    extension's box (ext/ui/Cards.tsx ItemCard): its line, clip, fields
-    and foot. */
-function DetailsItem({e}: {e: TagEvent}){
-  return <>
-    <ItemLine t={when(e.half, e.time)} label={eventLabel(e)} ctx={eventWhere(e)} todo
-      badge={toDetail(e) ? (needsInfo(e) ? 'Review' : 'Place') : undefined}/>
-    {canSeek() && reviewClipOf(e) && <ClipRow id={e.id} base={reviewClipOf(e)!} play={reviewPlayClip}
-      kick={e.videoTime != null ? kickAfter(e.videoTime, e.half) : undefined}/>}
-    <div className="rv-edit">
-      <EventFields {...detailsSpec(e)} numbered/>
-      <DecideRow left={<TypeSelect e={e}/>} buttons={[
-        {label: 'Delete', del: true, run: reviewDelete, title: 'Delete this event', usage: 'reject'},
-        {label: 'Accept', run: reviewAcceptNext, disabled: !canAcceptNext(), sug: !!e.auto, title: acceptTip(e), hint: keyFor('accept'), usage: 'accept'}]}/>
-    </div>
-  </>;
-}
+   either side of it in the tab's one list: the extension's Details box
+   (ui/ItemCard.tsx), the same component. */
+const Current = () => <DiscreteBox view="review" empty={state.events.length ? 'Nothing to show with these filters.' : 'Nothing tagged yet.'}>
+  {x => <ItemCard view="review" x={x}/>}
+</DiscreteBox>;
 
 /* Every event in match order, with Trace's changes between them (the
    dead-ball spans with how long they lasted), in the list every discrete

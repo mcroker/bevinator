@@ -4,7 +4,7 @@
 
 import type { CameraSetup, CardTeam, MapItem, MarkerShape, MatchCard, PitchMap, TagEvent, TrackMark } from './types';
 import type { View } from './state';
-import { LEGACY, STOPPAGE_KEYS, def, isEventType, kickOutcomeKey, type Stoppage } from './catalogue';
+import { LEGACY, STOPPAGE_KEYS, attrOpts, cleanValue, def, isEventType, kickOutcomeKey, type Stoppage } from './catalogue';
 import { validId } from './ids';
 import { sport } from './sports';
 
@@ -38,12 +38,15 @@ export function cleanEvent(raw: unknown, id?: string): TagEvent | null {
     : legacy ? legacy.outcome
     : type === 'kick' && 'detail' in raw ? (kickOutcomeKey(raw.detail as string) ? raw.detail : 'none')
     : undefined;
-  if(d.outcomes.some(o => o.key === outcome)) e.outcome = outcome as string;
+  // One outcome, or several `multi` ones (a kick's good results).
+  const out = cleanValue(outcome, d.outcomes);
+  if(out) e.outcome = out;
   const given = isObj(raw.attrs) ? raw.attrs : {};
   const attrs: Record<string, string> = {};
   for(const a of d.attrs){
     const v = Object.hasOwn(given, a.key) ? given[a.key] : legacy?.attrs?.[a.key];
-    if(a.options.some(o => o[0] === v)) attrs[a.key] = v as string;
+    const ok = cleanValue(v, attrOpts(a));
+    if(ok) attrs[a.key] = ok;
   }
   // A scrum's penalty, before it was Awarded with Won by: for us won it,
   // against us lost it.
@@ -75,10 +78,11 @@ export function cleanEvent(raw: unknown, id?: string): TagEvent | null {
   }
   if(isObj(raw.auto)){
     const a = raw.auto, auto: NonNullable<TagEvent['auto']> = {};
-    if(d.outcomes.some(o => o.key === a.outcome)) auto.outcome = a.outcome as string;
+    const out = cleanValue(a.outcome, d.outcomes);
+    if(out) auto.outcome = out;
     if(isObj(a.attrs)){
       const at: Record<string, string> = {};
-      for(const x of d.attrs) if(x.options.some(o => o[0] === (a.attrs as Raw)[x.key])) at[x.key] = (a.attrs as Raw)[x.key] as string;
+      for(const x of d.attrs){ const ok = cleanValue((a.attrs as Raw)[x.key], attrOpts(x)); if(ok) at[x.key] = ok; }
       if(Object.keys(at).length) auto.attrs = at;
     }
     const from = validId(a.from);

@@ -33,7 +33,10 @@ export const itemTime = (x: Item) => isMark(x) ? x.t : eventSeconds(x) ?? Infini
     and Veo's half markers (even a Veo half start Trace's own stands in
     for). Veo's other markers aren't rows: the events made from them are. */
 export function sources(half: Half): Item[] {
-  const marks = listMarks(half), seen = new Set(marks.map(m => m.id));
+  // A kick-off's restart (R) where a Kick-off event was tagged is the
+  // same moment twice: the event is the row.
+  const kickOffs = state.events.filter(e => e.type === 'kickOff' && e.videoTime != null).map(e => e.videoTime!);
+  const marks = listMarks(half).filter(m => !(m.how === 'kickOff' && kickOffs.some(t => Math.abs(t - m.t) <= 2))), seen = new Set(marks.map(m => m.id));
   const all: Item[] = [...state.events.filter(e => half === 'all' || e.half === half), ...marks,
     ...state.external.filter(m => m.kind === 'period' && !seen.has(m.id) && (half === 'all' || m.half === half))];
   return all.sort((a, b) => a.half - b.half || itemTime(a) - itemTime(b));
@@ -55,12 +58,14 @@ export function plainClip(x: Item): Span | null {
 export function rowKey(x: Item): string {
   if(!isMark(x)) return x.type;
   if(x.id.startsWith('veo-')) return 'veo:half';
-  return x.kind === 'zone' ? 'position' : x.kind === 'ball' ? (x.value === 'dead' ? 'dead' : 'restart') : x.kind;
+  // A ball live with no restart named (L with no position yet, a kick-off)
+  // is its own key: Trace lists it, Tag leaves it out.
+  return x.kind === 'zone' ? 'position' : x.kind === 'ball' ? (x.value === 'dead' ? 'dead' : x.how ? 'restart' : 'live') : x.kind;
 }
 
 const MARKS = [
   ['veo:half', 'Veo: half start / end'],
-  ['period', 'Half start / end'], ['dead', 'Ball dead'], ['restart', 'Restart'], ['kick', 'Kick (ball dead)'], ['position', 'Position'], ['clock', 'Clock'],
+  ['period', 'Half start / end'], ['dead', 'Ball dead'], ['restart', 'Restart'], ['live', 'Ball live'], ['kick', 'Kick (ball dead)'], ['position', 'Position'], ['clock', 'Clock'],
 ] as const;
 /** A row key that isn't an event type: a kind of Trace mark, or Veo's half marker. */
 export type MarkKey = typeof MARKS[number][0];

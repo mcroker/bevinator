@@ -76,7 +76,8 @@ service cloud.firestore {
           && (!('declined' in data()) || (data().declined is list && data().declined.size() <= 10))
           && data().half in [1, 2]
           && shortString(data().time, 8)
-          && (!('outcome' in data()) || shortString(data().outcome, 24))
+          // outcome: several keys joined with ',' when they're `multi` (a kick's good results).
+          && (!('outcome' in data()) || shortString(data().outcome, 160))
           && (!('attrs' in data()) || (data().attrs is map && data().attrs.size() <= 10))
           && (!('players' in data()) || (data().players is list && data().players.size() <= 15))
           && (!('pos' in data()) || data().pos is map)
