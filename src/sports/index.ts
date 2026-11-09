@@ -24,6 +24,8 @@ export type SportKey = 'rugby';
    reads state.ts's, which reads SportKey. */
 export const SPORTS: Record<SportKey, SportPlugin<any, any, any>> = {rugby};
 export const SPORT_KEYS = Object.keys(SPORTS) as SportKey[];
+/** A match that doesn't say its sport (every match from before there was a choice). */
+export const DEFAULT_SPORT: SportKey = 'rugby';
 
 let plugin: SportPlugin<any, any, any> = rugby;
 let read = false;

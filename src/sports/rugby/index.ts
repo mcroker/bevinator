@@ -36,6 +36,12 @@ export const rugby = {
   pitch: PITCH,
   maps: MAPS,
   cues: CUES,
+  passes: {
+    // Check: the offences and turnovers a dead ball can be; its list, the events the rules make from Trace's clicks.
+    check: {big: ['penalty', 'freeKick', 'handlingError', 'turnover'], list: ['turnover', 'entry22', 'handlingError']},
+    // Timing: a ruck follows a tackle.
+    rucks: {big: ['tackle']},
+  },
   // Typed, not inferred: inferring it would read state.ts's type, which reads SportKey, which reads this.
   logic: (): Promise<SportLogic<RugbyStats>> => import('./logic').then(m => m.rugbyLogic),
 } satisfies SportPlugin<RugbyType, RugbyStoppage, RugbyStats>;

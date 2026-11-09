@@ -16,7 +16,8 @@ import { changed } from './store';
 import type { Half, TagEvent, TrackMark } from './types';
 import { CATALOGUE, EVENT_TYPES, asks, def, isEventType, isRejected, isSuggested, playOnFor } from './catalogue';
 import type { EngineId } from './engines/types';
-import { engineOf, engines as allEngines } from './engines';
+import { sportLogic } from './sports';
+import { engineOf, engines as allEngines, fallbackEngine } from './engines';
 import { eventSeconds, listMarks, offenceTime } from './track';
 import type { Span } from './clip';
 import { namesPlayers } from './workflow';
@@ -114,6 +115,9 @@ export interface ListSpec {
       Review is the only place a suggestion is taken. */
   webEngines?: readonly EngineId[];
 }
+/** In a list's `engines`: the sport's own engines, whatever their ids. */
+export const SPORT_ENGINES = 'sport';
+const engineIds = (ids: readonly EngineId[]) => ids.flatMap(id => id === SPORT_ENGINES ? sportLogic().engines.map(g => g.id) : [id]);
 const picks = (r: TypeRule, k: string) => isEventType(k) ? (
   !!r.flags?.some(f => !!def(k)[f]) || (!!r.asks && asks(k, r.asks).length > 0)
   || (!!r.players && namesPlayers(k)) || !!r.types?.includes(k)) : !!r.marks?.includes(k as MarkKey);
@@ -128,7 +132,7 @@ export function webListDefaults(){ web = true; }
 function byDefault(list: ListId, k: string): boolean | 'faint' {
   const s = SPECS[list];
   if(!s || k === REJECTED) return false;
-  if(isEngineKey(k)) return !!((web && s.webEngines) || s.engines)?.includes(k.slice(3) as EngineId);
+  if(isEngineKey(k)){ const ids = (web && s.webEngines) || s.engines; return !!ids && engineIds(ids).includes(k.slice(3)); }
   if(!isEventType(k) ? !(Array.isArray(s.marks) ? s.marks.includes(k as MarkKey) : !(s.marks as {except: readonly MarkKey[]}).except.includes(k as MarkKey))
     : s.types !== 'all' && !picks(s.types, k)) return false;
   return s.faint && picks(s.faint, k) ? 'faint' : true;
@@ -162,7 +166,7 @@ export function setTodoOnly(list: ListId, on: boolean){ state.listTodo = {...sta
 
 /** A suggestion's own chips: its engine's, and Rejected if it was. Anything else needs none. */
 const suggestionShown = (list: ListId, x: Item) => isMark(x) || !isSuggested(x)
-  || (shown(list, engineKey(engineOf(x) ?? 'rugby')) && (!isRejected(x) || shown(list, REJECTED)));
+  || (shown(list, engineKey(engineOf(x) ?? fallbackEngine())) && (!isRejected(x) || shown(list, REJECTED)));
 /** Passes the list's filter: its key shown, a suggestion's engine (and
     Rejected) too, and with Only to do, still wanting something. */
 export const passes = (list: ListId, x: Item, todo: (x: Item) => boolean) =>

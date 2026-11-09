@@ -2,7 +2,7 @@ import type { UndoEntry } from './undo';
 import type { WinKind } from './windowDefs';
 import type { CameraSetup, Capture, EventType, Half, MatchCard, Observations, PitchMap, Player, TagEvent, TagMode, TrackMark, Workflow, ZoneKey } from './types';
 import { MAP_COLOURS, MARKER_TOOLS, TEXT_TOOLS } from './maps/tools';
-import type { SportKey } from './sports';
+import { DEFAULT_SPORT } from './sports';
 
 /** The extension's passes (views), in order. */
 /* The extension's passes (ext/passes.ts PASSES), by their keys in code:
@@ -41,7 +41,7 @@ function initialState(){ return {
   date: '',     // the match's date, YYYY-MM-DD ('' unknown; the extension takes it from the video source) (shared)
   time: '',     // its kick-off, HH:MM local ('' unknown; the extension takes it from the video source at H1 start) (shared)
   // Which sport (sports/index.ts): set when the match is made, never changed after (shared; missing reads as rugby).
-  sport: 'rugby' as SportKey,
+  sport: DEFAULT_SPORT,
   workflow: 'default' as Workflow, // what the match captures: a preset of the sport's, or Custom (workflow.ts; shared)
   custom: null as Capture | null, // Custom's settings, kept while another is chosen (shared)
   clockSeconds: 0,

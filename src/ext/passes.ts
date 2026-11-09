@@ -11,7 +11,7 @@ import { say } from '../flash';
 import type { EventType, HalfNum, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
 import { fmtClock, pauseVideo, playVideo, seekVideo, timeLabelAt, videoHalf, videoPlaying, videoSeconds } from '../clock';
 import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateOf, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected, isOpenPlay, suggestedLabel } from '../catalogue';
-import { sportLogic } from '../sports';
+import { sport, sportLogic } from '../sports';
 import { cameraCentredAfter, rejectSuggestion, suggestionReason } from '../engines';
 import { removeEvent, setHalf, tagPlay } from '../tagging';
 import { capture, namesPlayersOn, playerTypes, setWorkflow } from '../workflow';
@@ -34,7 +34,7 @@ import { setPlayDefaults } from '../play-filter';
 import type { Segment } from './playlist';
 import { moveClip, playClip, shifted } from '../clip';
 import { detailFields, fieldRows, stageFields, stageNeeds, stageTodo, type FieldOption, type FieldSpec, type Stage } from '../fields';
-import { listItems, listOf, plainClip, reveal, rowKey, setListDefaults, shown, sourceById, type ListSpec } from '../listFilter';
+import { listItems, listOf, plainClip, reveal, rowKey, setListDefaults, shown, SPORT_ENGINES, sourceById, type ListSpec } from '../listFilter';
 import type { ClickFn, ControlsFn } from './video-place';
 import { use } from '../usage';
 
@@ -1659,7 +1659,7 @@ const DEFS: Record<View, PassSpec> = {
      22m entries and knock-ons made from its clicks. Nothing over the video. */
   check: {kind: 'discrete', n: '3', name: 'Check', title: word('check.title'),
     // What Trace gave: its dead balls and the events the rules make from its clicks.
-    listKeys: {marks: ['dead'], types: {types: ['turnover', 'entry22', 'handlingError']}, engines: ['rugby']},
+    listKeys: {marks: ['dead'], types: {types: sport().passes?.check?.list ?? []}, engines: [SPORT_ENGINES]},
     discrete: {noun: 'item', stage: 'check', list: 'check', markTodo: checkMarkTodo, own: x => isMark(x) && isCheckItem(x),
       openId: () => state.checkId, open: (x, play) => openCheck(x, play), clip: checkClip, advantage: true,
       reaches: e => !!whistleOf(e),
@@ -1667,7 +1667,7 @@ const DEFS: Record<View, PassSpec> = {
       // On the pad, once answered with an offence, its fields take the keys.
       choices: (x, pad) => { const m = x as TrackMark; return !pad || needsWhy(m) || !checkEvent(m) ? whyButtons(m) : []; },
       row: {label: 'Why', note: x => { const m = x as TrackMark, w = needsWhy(m) && checkGuessWhy(m); return w ? 'lit: '+w : undefined; }}},
-    bigTags: () => ['penalty', 'freeKick', 'handlingError', 'turnover'],
+    bigTags: () => sport().passes?.check?.big ?? [],
     keys: [
       // A dead ball: why (Tag's letters), or the guess.
       ...KEYED.map(r => bind(STOPPAGES[r].key!, {label: STOPPAGES[r].name, group: 'Ball dead: why?', when: checkDeadOpen, run: () => checkWhy(checkOpen() as TrackMark, r)})),
@@ -1697,7 +1697,7 @@ const DEFS: Record<View, PassSpec> = {
   review: {kind: 'discrete', n: '5', name: 'Details', title: 'Pass 5 · what still needs an outcome, a detail or a place on the pitch', wholeMatch: true,
     // Every event and Trace's frame round them, not each position (nor
     // Veo's own markers, which its events stand for).
-    listKeys: {marks: {except: ['veo:half', 'position', 'clock']}, types: 'all', webEngines: ['veo', 'rugby']},
+    listKeys: {marks: {except: ['veo:half', 'position', 'clock']}, types: 'all', webEngines: ['veo', SPORT_ENGINES]},
     discrete: {noun: 'event', stage: 'details', list: 'review', own: x => !isMark(x), items: reviewItems,
       openId: () => state.reviewId, open: (x, play) => { if(play) reviewOpenEvent(x.id); else state.reviewId = x.id; },
       clip: x => reviewClipOf(asEvent(x)), fields: x => detailsSpec(asEvent(x)), numbered: true},
@@ -1713,7 +1713,7 @@ const DEFS: Record<View, PassSpec> = {
       // The open tackle's ruck: in its box, not the tag pad (they add nothing).
       choices: rucksChoices,
       row: {label: word('timing.row'), note: x => { const e = x as TagEvent; return e.dur != null ? e.dur.toFixed(1)+' s' : e.attrs?.ruck === 'none' ? word('timing.none') : undefined; }}},
-    bigTags: () => ['tackle'],
+    bigTags: () => sport().passes?.rucks?.big ?? [],
     keys: [
       bind('ballOut', {show: keyFor('ballOut')+'  ⇧'+keyFor('ballOut'), label: word('timing.ballOutKeys'), group: 'Timing', run: e => say('ruck', timeRuck(e.shift))}),
       bind('noRuck', {label: word('timing.none'), group: 'Timing', run: () => say('ruck', noRuck())}),

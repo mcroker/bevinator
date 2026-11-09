@@ -25,10 +25,14 @@ export { setCameraLook, cameraCentredAfter } from './veo';
 
 /** Every engine, in the filter's order: Veo's, then the sport's. Read when
     the rules run, not when this loads, as the sport's engines read the app. */
+export { fallbackEngine };
 export const engines = (): Engine[] => [VEO, ...sportLogic().engines];
 const rulesOf = <K extends Rule['kind']>(kind: K) =>
   engines().flatMap(g => g.rules.filter((r): r is Extract<Rule, {kind: K}> => r.kind === kind).map(r => ({g, r})));
 const ruleById = (id?: string) => id ? engines().flatMap(g => g.rules.map(r => ({g, r}))).find(x => x.r.id === id) : undefined;
+
+/** An engine for a suggestion none claims (an older build's): the sport's first. */
+const fallbackEngine = () => sportLogic().engines[0]?.id ?? VEO.id;
 
 /** The engine an event's suggestion (or the event itself) came from. */
 export function engineOf(e: TagEvent): EngineId | undefined {
@@ -97,7 +101,7 @@ function makeEvents(): number {
   // An open suggestion whose evidence has gone goes too (unless its engine's
   // evidence hasn't loaded: then it's unknown, not gone). A decided one stays.
   for(const e of state.events.filter(e => e.id.startsWith('auto-') && isOpenSuggestion(e) && !e.verdict && !ids.has(e.id)
-    && ready.has(engineOf(e) ?? 'rugby'))){
+    && ready.has(engineOf(e) ?? fallbackEngine()))){
     state.events = state.events.filter(x => x !== e);
     logChange('remove', e.id, e.auto, null);
     deleteEvent(e.id);

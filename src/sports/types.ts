@@ -146,6 +146,10 @@ export interface Sport<T extends string = string, S extends string = string> {
   pitch: SportPitch;
   /** Pitch maps drawn by hand: markers, and the maps a match starts with. */
   maps: SportMaps;
+  /** Per pass (its view key), the types it puts first: its tag pad's big
+      buttons (`big`) and the types its list shows beside its own marks
+      (`list`). Read by the passes that ask the sport (Check, Timing). */
+  passes?: Partial<Record<string, {big?: T[]; list?: T[]}>>;
   /** What a video source's markers mean, by kind (a mark's `cue`), in the
       order they're matched. None: only the halves are read. */
   cues?: Record<string, CueDef<T>>;

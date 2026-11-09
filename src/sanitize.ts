@@ -6,7 +6,7 @@ import type { CameraSetup, Capture, CardTeam, MapItem, MarkerShape, MatchCard, P
 import type { View } from './state';
 import { LEGACY, STOPPAGE_KEYS, attrOpts, cleanValue, def, eventSide, isEventType, type Stoppage } from './catalogue';
 import { validId } from './ids';
-import { SPORT_KEYS, sport, type SportKey } from './sports';
+import { DEFAULT_SPORT, SPORT_KEYS, sport, type SportKey } from './sports';
 
 type Raw = Record<string, unknown>;
 
@@ -315,7 +315,7 @@ export function cleanCapture(v: unknown): Capture | null {
 
 /** The match's sport: one this build knows, else rugby (every match before
     there was a choice). */
-export const cleanSport = (v: unknown): SportKey => SPORT_KEYS.find(k => k === v) ?? 'rugby';
+export const cleanSport = (v: unknown): SportKey => SPORT_KEYS.find(k => k === v) ?? DEFAULT_SPORT;
 /** A match date: YYYY-MM-DD, else unknown. */
 export const cleanDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
 /** A kick-off time: HH:MM (24-hour), else unknown. */

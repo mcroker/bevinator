@@ -31,6 +31,7 @@ import { state, type ShareStatus, type View } from '../state';
 import { changed } from '../store';
 import { isSuggested } from '../catalogue';
 import { cleanCamera, cleanCard, cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad, cleanSummary, cleanTeamProgress, cleanVeoTimes, cleanDate, cleanSport, cleanTime, cleanWorkflow, cleanCapture } from '../sanitize';
+import { DEFAULT_SPORT } from '../sports';
 import { snapshot } from '../persistence';
 import { observationKeys, refreshObservationsIfUntouched } from '../observations';
 import { applySharedClock, sharedClock, type SharedClock } from '../clock';
@@ -319,7 +320,7 @@ function seedOps(): Op[] {
     ...(st.summary ? {summary: st.summary} : {}),
     ...(st.date ? {date: st.date} : {}),
     // Only another sport is written: missing reads as rugby (cleanSport).
-    ...(st.sport && st.sport !== 'rugby' ? {sport: st.sport} : {}),
+    ...(st.sport && st.sport !== DEFAULT_SPORT ? {sport: st.sport} : {}),
     ...(st.time ? {time: st.time} : {}),
     ...(st.veoTimes && Object.keys(st.veoTimes).length ? {veoTimes: st.veoTimes} : {}),
     createdBy: currentAccount().email ?? '', updatedAt: Date.now(),
@@ -560,7 +561,7 @@ export async function uploadSaved(id: string, raw: Record<string, unknown>, veoS
       ...(Object.keys(cleanVeoTimes(raw.veoTimes)).length ? {veoTimes: cleanVeoTimes(raw.veoTimes)} : {}),
       ...(cleanSummary(raw.summary) ? {summary: cleanSummary(raw.summary)} : {}),
       ...(cleanDate(raw.date) ? {date: cleanDate(raw.date)} : {}),
-      ...(cleanSport(raw.sport) !== 'rugby' ? {sport: cleanSport(raw.sport)} : {}),
+      ...(cleanSport(raw.sport) !== DEFAULT_SPORT ? {sport: cleanSport(raw.sport)} : {}),
       ...(cleanTime(raw.time) ? {time: cleanTime(raw.time)} : {}),
     }));
     putAll(new Set());
