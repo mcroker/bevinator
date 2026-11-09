@@ -14,9 +14,7 @@
       "mcp__claude-in-chrome__find",
       "mcp__claude-in-chrome__read_console_messages",
       "mcp__claude-in-chrome__read_network_requests",
-      "mcp__claude-in-chrome__javascript_tool",
-      "ClaudeInChromeDomain(localhost:5199)",
-      "ClaudeInChromeDomain(localhost:5288)"
+      "mcp__claude-in-chrome__javascript_tool"
     ]
   }
 }
