@@ -1,5 +1,5 @@
-/* The match's workflow: what it captures (`Capture`, types.ts). Simple and
-   Full are the sport's presets (`sport().workflows`); Custom is the
+/* The match's workflow: what it captures (`Capture`, types.ts). Simple,
+   Default and Full are the sport's presets (`sport().workflows`); Custom is the
    match's own, chosen chip by chip (ui/WorkflowPopup.tsx). It's on the
    match, so everyone tagging it asks the same.
 
@@ -11,12 +11,12 @@
 import { state } from './state';
 import { changed } from './store';
 import { sport } from './sports';
-import { CATALOGUE, EVENT_TYPES, PLAYER_TYPES, def, setCaptureSource, type EventType } from './catalogue';
+import { CATALOGUE, EVENT_TYPES, PLAYER_TYPES, def, ourEvent, setCaptureSource, type EventType } from './catalogue';
 import { cleanCapture, cleanTypes, cleanWorkflow } from './sanitize';
 import { pushWorkflow } from './sync/sync';
-import type { Capture, Preset, Workflow } from './types';
+import type { Capture, Preset, TagEvent, Workflow } from './types';
 
-export const WORKFLOW_NAMES: [Workflow, string][] = [['simple', 'Simple'], ['full', 'Full'], ['custom', 'Custom']];
+export const WORKFLOW_NAMES: [Workflow, string][] = [['simple', 'Simple'], ['default', 'Default'], ['full', 'Full'], ['custom', 'Custom']];
 
 const presets = new Map<string, Capture>();
 /** A preset's settings, made once per sport. */
@@ -29,22 +29,30 @@ export function preset(id: Preset): Capture {
 
 /** What the match captures just now. */
 export const capture = (): Capture =>
-  state.workflow === 'custom' ? state.custom ?? preset('full') : preset(state.workflow);
+  state.workflow === 'custom' ? state.custom ?? preset('default') : preset(state.workflow);
 setCaptureSource(capture);
 
 /** The types Players names. */
 export const playerTypes = () => capture().players;
 export const namesPlayers = (t: string) => capture().players.includes(t);
+/** Players asks who on this event: a type the workflow names, and ours. */
+export const namesPlayersOn = (e: TagEvent) => namesPlayers(e.type) && ourEvent(e);
 
 /** A file, autosave or older build's settings, as this build has them.
-    Older builds' Players types (`playerTypes`, per device) read as Custom
-    when they differ from Full's. */
+    Older builds had Full (every detail, as Full now) and Simplified
+    ('reduced'), and kept the Players types on the device (`playerTypes`,
+    always saved with them): their Full reads as the preset with the same
+    players, else as Custom: Full's with those players, so it asks what it
+    did. */
 export function readWorkflow(w: unknown, custom: unknown, oldTypes?: unknown): {workflow: Workflow; custom: Capture | null} {
-  const id = cleanWorkflow(w) ?? 'full', c = cleanCapture(custom);
-  if(id === 'custom') return c ? {workflow: 'custom', custom: c} : {workflow: 'full', custom: null};
+  const id = cleanWorkflow(w) ?? 'default', c = cleanCapture(custom);
+  if(id === 'custom') return c ? {workflow: 'custom', custom: c} : {workflow: 'default', custom: null};
   const types = cleanTypes(oldTypes)?.filter(t => (PLAYER_TYPES as string[]).includes(t));
-  const full = preset('full');
-  if(id === 'full' && types && !sameSet(types, full.players)) return {workflow: 'custom', custom: {...full, players: types}};
+  if(id === 'full' && types){
+    const base = preset('full');
+    if(sameSet(types, base.players)) return {workflow: 'full', custom: c};
+    return {workflow: 'custom', custom: {...base, players: types}};
+  }
   return {workflow: id, custom: c};
 }
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));

@@ -42,7 +42,7 @@ function initialState(){ return {
   time: '',     // its kick-off, HH:MM local ('' unknown; the extension takes it from the video source at H1 start) (shared)
   // Which sport (sports/index.ts): set when the match is made, never changed after (shared; missing reads as rugby).
   sport: 'rugby' as SportKey,
-  workflow: 'full' as Workflow, // what the match captures: a preset of the sport's, or Custom (workflow.ts; shared)
+  workflow: 'default' as Workflow, // what the match captures: a preset of the sport's, or Custom (workflow.ts; shared)
   custom: null as Capture | null, // Custom's settings, kept while another is chosen (shared)
   clockSeconds: 0,
   clockRunning: false,

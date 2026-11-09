@@ -14,7 +14,7 @@ import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateOf, locateSteps, isTimed, 
 import { sportLogic } from '../sports/logic';
 import { cameraCentredAfter, rejectSuggestion, suggestionReason } from '../engines';
 import { removeEvent, setHalf, tagPlay } from '../tagging';
-import { capture, namesPlayers, playerTypes, setWorkflow } from '../workflow';
+import { capture, namesPlayersOn, playerTypes, setWorkflow } from '../workflow';
 import { REVIEW_KEYS, chooseOn, detailsSpec, reviewAccept, reviewClipOf, reviewItems, reviewOpenEvent, reviewStep } from '../review';
 import { acceptSuggestion } from '../engines';
 import { DIGITS, KEY, bind, dirOf, findBinding, keyFor, pressOf, runKey, type Binding, type KeyAction, type KeyIn } from '../keys';
@@ -1578,7 +1578,7 @@ const openMeasured = (view: View, select: (id: string, play: boolean) => void, o
   if(play) playItem(view, x);
 };
 const timedOwn = (x: Item) => !isMark(x) && isTimed(x) && !isSuggested(x);
-const playersOwn = (x: Item) => !isMark(x) && namesPlayers(x.type);
+const playersOwn = (x: Item) => !isMark(x) && namesPlayersOn(x);
 /** Who's named on it, and the number being typed. */
 function playersNote(x: Item){
   const e = x as TagEvent, q = state.playerQuery;

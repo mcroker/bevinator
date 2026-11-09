@@ -4,9 +4,11 @@ Team vs Opposition
 
 -- HALF 1 --
 
+(1 event still to review: percentages count reviewed events only)
+
 SCORING
-  Score: 0 — 0
-  Team: 0 tries, 0 conversions, 0 penalties
+  Score: 5 — 0
+  Team: 1 tries, 0 conversions, 0 penalties
   Opposition: 0 tries, 0 conversions, 0 penalties
   Our penalties taken as: 1 kick to touch
 
@@ -91,9 +93,11 @@ KICKING (from hand)
 
 -- FULL MATCH --
 
+(1 event still to review: percentages count reviewed events only)
+
 SCORING
-  Score: 0 — 0
-  Team: 0 tries, 0 conversions, 0 penalties
+  Score: 5 — 0
+  Team: 1 tries, 0 conversions, 0 penalties
   Opposition: 0 tries, 0 conversions, 0 penalties
   Our penalties taken as: 1 kick to touch
 
@@ -133,10 +137,16 @@ KICKING (from hand)
     Opposition Error: 0
     Ball Retained: 0
 
+-- PLAYERS (full match) --
+  Player: tackles / missed / carries / kicks / line breaks / turnovers won / handling errors
+  #11: 0 / 0 / 0 / 0 / 0 / 0 / 0
+
 -- EVENT LOG --
 [04:03] H1 — Lineout · to review
 [00:20] H1 — Tackle · Made
 [00:35] H1 — Team Pass
 [00:50] H1 — Penalty · conceded by them · Kick to touch
 [01:30] H1 — Handling Error
+[05:40] H1 — Try · scored by us · #11
 [01:00] H2 — Penalty · conceded by us · Tap
+[05:40] H1 — Goal kick · to review · Conversion

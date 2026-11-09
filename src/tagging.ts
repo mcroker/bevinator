@@ -6,7 +6,7 @@ import { state, type Tab } from './state';
 import { changed } from './store';
 import type { EventType, Half, HalfNum, KickOutcomeKey, TagEvent, TagMode } from './types';
 import { canSeek, currentSeconds, currentTime, currentVideoSeconds, videoHalf } from './clock';
-import { CATALOGUE, attrOn, awardTypes, def, eventLabel, isEventType, isOpenSuggestion, isSetPiece, isSuggested, roleKey, winnerOf, type PTagDef, type QuickDef } from './catalogue';
+import { CATALOGUE, attrOn, awardTypes, def, eventLabel, eventSide, isEventType, isOpenSuggestion, isSetPiece, isSuggested, roleKey, winnerOf, type PTagDef, type QuickDef } from './catalogue';
 import { ballLiveAt, contextAt, markLabel } from './track';
 import { copyEvent, lastUndo, noteUndo, onUndoChange, undo, type UndoEntry } from './undo';
 import { refreshObservationsIfUntouched } from './observations';
@@ -212,7 +212,10 @@ export function dismissKick(){
     stops being read through its legacy type or kick detail. */
 export function saveEdit(e: TagEvent){
   if(isSetPiece(e.type)) setPieceAward(e);
-  patchEvent(e.id, {type: e.type, outcome: e.outcome ?? null, attrs: e.attrs ?? {}, detail: null});
+  // Made theirs: the opposition's events never have a player named.
+  const drop = !!e.players?.length && eventSide(e) === 'opp';
+  if(drop) delete e.players;
+  patchEvent(e.id, {type: e.type, outcome: e.outcome ?? null, attrs: e.attrs ?? {}, detail: null, ...(drop ? {players: null} : {})});
 }
 
 /* A penalty or free kick at a set piece (a scrum, a lineout): its

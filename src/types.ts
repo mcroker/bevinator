@@ -50,7 +50,7 @@ export type TagMode = 'quick' | 'detailed';
 /** The match's workflow (workflow.ts): one of the sport's presets
     (`sport().workflows`), or Custom, its own Capture (`state.custom`).
     Older builds stored Simple as 'reduced' (read as 'simple'). */
-export type Workflow = 'simple' | 'full' | 'custom';
+export type Workflow = 'simple' | 'default' | 'full' | 'custom';
 export type Preset = Exclude<Workflow, 'custom'>;
 
 /** What a workflow captures: the tabs shown (view keys; Setup and Report

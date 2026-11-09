@@ -1,6 +1,18 @@
 {
   "events": [
     {
+      "id": "auto-gk-id0007",
+      "type": "goalKick",
+      "half": 1,
+      "time": "05:40",
+      "videoTime": 460,
+      "attrs": {
+        "kind": "conversion"
+      },
+      "link": "id0007",
+      "by": "rugby"
+    },
+    {
       "id": "auto-lo-1-303",
       "type": "lineout",
       "half": 1,
@@ -60,6 +72,24 @@
     },
     {
       "id": "id0007",
+      "type": "try",
+      "half": 1,
+      "time": "05:40",
+      "videoTime": 400,
+      "needs": [
+        "side"
+      ],
+      "attrs": {
+        "side": "us"
+      },
+      "players": [
+        {
+          "num": 11
+        }
+      ]
+    },
+    {
+      "id": "id0008",
       "type": "penalty",
       "half": 2,
       "time": "01:00",

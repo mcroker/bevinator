@@ -14,8 +14,9 @@ import { PASS_DEFS, PASS_ORDER, chooseWorkflow, keepShownPass } from '../ext/pas
 import { WORKFLOW_NAMES, capture, customFrom, customTypes, toggleCustom, toggleDetails } from '../workflow';
 import type { Capture } from '../types';
 
-const TIP = 'What this match asks for, for everyone on it. Full: every pass and every detail. Simple: Tag and Details, no players, '
-  +'a penalty or handling error without its kind. Custom: choose each tab, what is placed and named, and which details are asked.';
+const TIP = 'What this match asks for, for everyone on it. Simple: Tag and Details, no players, a penalty or handling error without its kind. '
+  +'Default: every pass and detail, players for the usual events. Full: everything, players for every event that can have them. '
+  +'Custom: choose each tab, what is placed and named, and which details are asked.';
 
 const open = (on: boolean) => { state.workflowOpen = on; changed(); };
 
@@ -48,6 +49,7 @@ function WorkflowPopup(){
   return <Popup className="lt-wfpop" head="Custom workflow" close={() => open(false)} closeLabel="Done">
     <div className="wf-from">Start again from
       <button onClick={() => { customFrom('simple'); keepShownPass(); }}>Simple</button>
+      <button onClick={() => { customFrom('default'); keepShownPass(); }}>Default</button>
       <button onClick={() => { customFrom('full'); keepShownPass(); }}>Full</button>
       <Info tip={TIP}/></div>
     <div className="lt-layers-h">Tabs</div>

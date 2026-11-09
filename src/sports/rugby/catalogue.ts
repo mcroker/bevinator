@@ -51,7 +51,7 @@ export const DEFS = {
       {label:'Missed tackle', title:'A missed tackle, by the side without the ball', key:'missed', at:2, pad:0, outcome:'missed', side:'withoutBall'},
     ],
     // A ruck may follow any tackle made.
-    timed:{when:{outcome:{not:'missed'}}}, players:'on'},
+    timed:{when:{outcome:{not:'missed'}}}, players:'offered'},
   oppCarry: {name:'Opposition Carry', whose:'opp', section:'defence', tone:'neutral',
     outcomes:[{key:'gainline', name:'Gainline Conceded', tone:'negative'}, {key:'noGainline', name:'No Gainline', tone:'positive'}, {key:'lineBreak', name:'Line Break', tone:'negative'}],
     attrs:[],
@@ -63,7 +63,7 @@ export const DEFS = {
     attrs:[{key:'how', name:'How', options:[['jackal','Jackal'],['ruck','Ruck'],['maul','Maul'],['tackle','In the tackle'],['interception','Interception'],['kick','Kick'],['handlingError','Handling error'],['other','Other']]}],
     quick:[{label:'Turnover Won', outcome:'won', tone:'positive'}, {label:'Turnover Lost', outcome:'lost', tone:'negative'}],
     ptag:[{label:'Turnover', title:'The side without the ball wins it', key:'turnover', at:13, outcomeOnBall:{us:'lost', opp:'won'}}],
-    players:'on',
+    players:'offered',
     ask:{check:['outcome', 'how']}},
   // Conceded by us unless said otherwise. Track's stoppages make these for
   // either side, with the option the other side took.
@@ -82,7 +82,7 @@ export const DEFS = {
     // restart Check is reading anyway (its clip runs on to it).
     ask:{check:['side', 'reason', 'option', 'pos']},
     // Either side's: where we concede them matters as much as where we win them.
-    locate:{steps:['pos', 'option']}, players:'offered'},
+    locate:{steps:['pos', 'option']}, players:'on'},
   freeKick: {name:'Free Kick', btn:'Free Kick Conceded', section:'defence', tone:'negative', outcomes:[], deadBall:true,
     attrs:[
       {key:'side', role:'side', name:'Conceded by', options:US_THEM, assumed:true, bare:true},
@@ -101,8 +101,8 @@ export const DEFS = {
     attrs:[],
     quick:[{label:'Gainline Made', outcome:'gainline', tone:'positive'}, {label:'No Gainline', outcome:'noGainline', tone:'negative'}],
     ptag:[{label:'Carry', title:'A carry by the side with the ball: gainline or line break is given in Review', key:'carry', at:4, theirs:'oppCarry'}],
-    players:'on'},
-  lineBreak: {name:'Line Break', whose:'us', section:'attack', tone:'positive', outcomes:[], attrs:[], players:'on'},
+    players:'offered'},
+  lineBreak: {name:'Line Break', whose:'us', section:'attack', tone:'positive', outcomes:[], attrs:[], players:'offered'},
   handlingError: {name:'Handling Error', section:'attack', tone:'negative', outcomes:[],
     attrs:[
       {key:'side', role:'side', name:'By', options:US_THEM, assumed:true, bare:true},
@@ -110,7 +110,7 @@ export const DEFS = {
       OFFENCE_AT,
     ],
     ptag:[{label:'Handling error', title:'A knock-on or forward pass by the side with the ball that play went on from (advantage, or regathered): which, in Review. One that stopped play is Trace\'s dead ball', key:'handlingError', at:8, side:'withBall', whistle:'handling'}],
-    players:'on',
+    players:'offered',
     ask:{check:['side', 'kind']}},
   // Into their 22 with our ball, or ours with theirs. Older files'
   // entry22Carry / oppEntry22 read as one (LEGACY).
@@ -180,7 +180,7 @@ export const DEFS = {
     // Live, a kick opens the outcome prompt rather than asking up front.
     quick:[{label:'Kick from Hand', tone:'neutral', action:'startKick'}],
     ptag:[{label:'Kick', title:'A kick from hand by the side with the ball (with the ball dead: a kick at goal or to touch, played in Tag)', key:'kick', at:5, pad:4, side:'withBall', deadBall:'mark'}],
-    locate:{steps:['pos', 'end'], when:{by:{not:'opp'}}}, players:'on'},
+    locate:{steps:['pos', 'end'], when:{by:{not:'opp'}}}, players:'offered'},
 
   // Puts the ball live (track.ts), so Trace doesn't need an L for it.
   kickOff: {name:'Kick-off', section:'setpiece', tone:'neutral', outcomes:[],
@@ -205,14 +205,16 @@ export const DEFS = {
   dropGoal: {name:'Drop goal', section:'scoring', tone:'neutral', deadBall:true,
     outcomes:[{key:'made', name:'Made', tone:'positive'}, {key:'missed', name:'Missed', tone:'negative'}],
     attrs:[{key:'side', role:'side', name:'Kicked by', options:US_THEM, assumed:true, bare:true}],
-    ptag:[{label:'Drop goal', title:'A drop-goal attempt by the side with the ball: made or missed in Review', key:'dropGoal', at:19, side:'withBall'}]},
+    ptag:[{label:'Drop goal', title:'A drop-goal attempt by the side with the ball: made or missed in Review', key:'dropGoal', at:19, side:'withBall'}],
+    // Who scored: named in every workflow.
+    players:'always'},
   goalKick: {name:'Goal kick', section:'scoring', tone:'neutral',
     outcomes:[{key:'made', name:'Made', tone:'positive'}, {key:'missed', name:'Missed', tone:'negative'}],
     attrs:[
       {key:'kind', name:'Kind', options:[['conversion','Conversion'],['penalty','Penalty']]},
       {key:'side', role:'side', name:'Kicked by', options:US_THEM, assumed:true, bare:true},
     ],
-    locate:{steps:['pos', 'result']}},
+    locate:{steps:['pos', 'result']}, players:'always'},
   // By either side; scores 5. Older files' ourTry / oppTry read as one
   // (LEGACY).
   try: {name:'Try', section:'scoring', tone:'neutral', outcomes:[],
@@ -221,7 +223,7 @@ export const DEFS = {
     quick:[{label:'Try (5)', attrs:{side:'us'}, tone:'positive'}, {label:'Try (5)', attrs:{side:'opp'}, tone:'negative'}],
     ptag:[{label:'Try', title:'A try by the side with the ball', key:'try', at:16, side:'withBall'}],
     stops:true,
-    players:'offered',
+    players:'always',
     ask:{confirm:['side']}},
   // An attempt, by either side; Made scores 2. Older files' ourConv /
   // oppConv (made only) read as one made (LEGACY).
@@ -234,11 +236,11 @@ export const DEFS = {
     // The ball's flight, and the flags going up (or not).
     playOn:3,
     // Where it was kicked from: in Confirm (Locate), else Details.
-    locate:{steps:['pos']},
+    locate:{steps:['pos']}, players:'always',
     ask:{confirm:['side', 'outcome', 'pos']},
     deadKick:true},
   ourPen: {name:'Penalty goal — team (3)', btn:'Penalty (3)', whose:'us', section:'scoring', tone:'positive', outcomes:[], attrs:[], deadBall:true,
-    ptag:[{label:'Pen goal ✓', title:'A successful penalty goal', key:'penGoal', at:18, theirs:'oppPen'}]},
+    ptag:[{label:'Pen goal ✓', title:'A successful penalty goal', key:'penGoal', at:18, theirs:'oppPen'}], players:'always'},
   oppPen: {name:'Penalty goal — opposition (3)', btn:'Penalty (3)', whose:'opp', section:'scoring', tone:'negative', outcomes:[], attrs:[]},
 
   // The referee's arm out: advantage to the side not offending, from here

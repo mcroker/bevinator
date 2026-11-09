@@ -62,10 +62,10 @@
     "ourPass": 1,
     "oppTackleAttempt": 0,
     "ourPapda": null,
-    "ourTry": 0,
+    "ourTry": 1,
     "ourConv": 0,
     "ourPen": 0,
-    "ourPoints": 0,
+    "ourPoints": 5,
     "oppTry": 0,
     "oppConv": 0,
     "oppPen": 0,
@@ -75,7 +75,7 @@
     "entriesKick": 0,
     "entriesSplit": "",
     "penaltyReasons": {},
-    "toReview": 0,
+    "toReview": 1,
     "measured": {
       "carries": 0,
       "carryGainAvg": null,
@@ -116,12 +116,12 @@
     "flow": {
       "tracked": false,
       "total": 2403,
-      "live": 2403,
-      "livePct": 100,
+      "live": 340,
+      "livePct": 14,
       "possSecs": {
         "us": 0,
         "opp": 0,
-        "none": 2403
+        "none": 340
       },
       "possPct": null,
       "oppPossPct": null,
@@ -155,7 +155,7 @@
           "usPct": null
         }
       },
-      "zoneUnknownSecs": 2403,
+      "zoneUnknownSecs": 340,
       "territoryPct": null,
       "clockOff": 0,
       "entries": 0,
@@ -386,10 +386,10 @@
     "ourPass": 1,
     "oppTackleAttempt": 0,
     "ourPapda": null,
-    "ourTry": 0,
+    "ourTry": 1,
     "ourConv": 0,
     "ourPen": 0,
-    "ourPoints": 0,
+    "ourPoints": 5,
     "oppTry": 0,
     "oppConv": 0,
     "oppPen": 0,
@@ -399,7 +399,7 @@
     "entriesKick": 0,
     "entriesSplit": "",
     "penaltyReasons": {},
-    "toReview": 0,
+    "toReview": 1,
     "measured": {
       "carries": 0,
       "carryGainAvg": null,
@@ -440,12 +440,12 @@
     "flow": {
       "tracked": false,
       "total": 4806,
-      "live": 4806,
-      "livePct": 100,
+      "live": 2743,
+      "livePct": 57,
       "possSecs": {
         "us": 0,
         "opp": 0,
-        "none": 4806
+        "none": 2743
       },
       "possPct": null,
       "oppPossPct": null,
@@ -479,7 +479,7 @@
           "usPct": null
         }
       },
-      "zoneUnknownSecs": 4806,
+      "zoneUnknownSecs": 2743,
       "territoryPct": null,
       "clockOff": 0,
       "entries": 0,

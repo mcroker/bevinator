@@ -7,7 +7,7 @@
    or `pos` (where it was: the Where row). Which fields a pass shows is
    the catalogue's `ask` (Confirm, Check), or all of an event's (Details). */
 
-import { namesPlayers } from './workflow';
+import { namesPlayersOn } from './workflow';
 import type { EventType, TagEvent } from './types';
 import { asks, attrOpts, def, pickValue, valuesOf, US_THEM, isRejected, isSuggested, attrOn, isTimed, liveAttrs, locateOf, needsReview, openQuestions, roleKey, winnerOf, winnerOutcome, type AskField, type Tone } from './catalogue';
 import { offenderAtAdvantage } from './track';
@@ -106,8 +106,8 @@ const STAGES: Record<Stage, StageDef> = {
   }},
   // A tackle's ruck, timed (a suggestion isn't, until taken).
   timing: {fields: e => isTimed(e) && !isSuggested(e) ? ['ruck'] : [], needs: e => isTimed(e) && !isSuggested(e) && !ruckDone(e) ? ['ruck'] : []},
-  players: {fields: e => namesPlayers(e.type) ? ['players'] : [],
-    needs: e => namesPlayers(e.type) && !e.players?.length ? ['players'] : []},
+  players: {fields: e => namesPlayersOn(e) ? ['players'] : [],
+    needs: e => namesPlayersOn(e) && !e.players?.length ? ['players'] : []},
 };
 
 /** What a stage's box shows of an event. */

@@ -65,7 +65,7 @@ service cloud.firestore {
         && (!('date' in data()) || shortString(data().date, 10))
         && (!('time' in data()) || shortString(data().time, 5))
         // workflow.ts: a preset or Custom, and Custom's settings (lists of keys).
-        && (!('workflow' in data()) || data().workflow in ['simple', 'full', 'custom'])
+        && (!('workflow' in data()) || data().workflow in ['simple', 'default', 'full', 'custom'])
         && (!('custom' in data()) || (data().custom is map && data().custom.size() <= 4))
         // The sport (src/sports): written only when it isn't rugby. Set once (a
         // recording opened before its sport was known has none), never changed after.

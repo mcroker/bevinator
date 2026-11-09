@@ -162,9 +162,10 @@ export interface Def {
   locate?: {steps: Step[]; when?: When};
   /** Its ruck timed in Timing (pass 5). */
   timed?: {when?: When};
-  /** Offered in Setup for naming players (pass 6); 'on' ticks it for a new
-      match. */
-  players?: 'offered' | 'on';
+  /** Players (pass 7) can name who was involved: 'always' in every
+      workflow (the scores), 'on' in Default too, 'offered' only in Full
+      (and each a chip in Custom's settings). */
+  players?: 'offered' | 'on' | 'always';
   /** Extra seconds the video plays on after it (queue windows, Review's
       pause and clip), for a moment that takes longer to see out. */
   playOn?: number;
@@ -440,6 +441,10 @@ export function eventSide(e: TagEvent): 'us' | 'opp' | undefined {
   const v = k ? attrOf(e, k) : undefined;
   return v === 'us' || v === 'opp' ? v : undefined;
 }
+
+/** Players can be named on it: ours. The opposition's never have a name
+    (the squad is ours), and nor does one whose side is still a question. */
+export const ourEvent = (e: TagEvent) => eventSide(e) === 'us';
 
 /** The key of the type's detail with this role (side: 'side' or 'by'),
     if it has one. */

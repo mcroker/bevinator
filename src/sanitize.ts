@@ -4,7 +4,7 @@
 
 import type { CameraSetup, Capture, CardTeam, MapItem, MarkerShape, MatchCard, PitchMap, TagEvent, TrackMark, Workflow } from './types';
 import type { View } from './state';
-import { LEGACY, STOPPAGE_KEYS, attrOpts, cleanValue, def, isEventType, kickOutcomeKey, type Stoppage } from './catalogue';
+import { LEGACY, STOPPAGE_KEYS, attrOpts, cleanValue, def, eventSide, isEventType, kickOutcomeKey, type Stoppage } from './catalogue';
 import { validId } from './ids';
 import { SPORT_KEYS, sport, type SportKey } from './sports';
 
@@ -106,6 +106,8 @@ export function cleanEvent(raw: unknown, id?: string): TagEvent | null {
   if(dur !== null) e.dur = dur;
   const v = num(raw.videoTime, 0, 1e6);
   if(v !== null) e.videoTime = v;
+  // The opposition's events never have a player named (the squad is ours).
+  if(e.players && eventSide(e) === 'opp') delete e.players;
   return e;
 }
 
@@ -293,7 +295,7 @@ export function cleanTypes(v: unknown): string[] | null {
 
 /** The match's workflow; older builds' 'reduced' is Simple. */
 export const cleanWorkflow = (v: unknown): Workflow | null =>
-  v === 'reduced' ? 'simple' : v === 'simple' || v === 'full' || v === 'custom' ? v : null;
+  v === 'reduced' ? 'simple' : v === 'simple' || v === 'default' || v === 'full' || v === 'custom' ? v : null;
 
 /** Custom's settings (workflow.ts): known passes, types and type.detail pairs only. */
 export function cleanCapture(v: unknown): Capture | null {

@@ -2,8 +2,8 @@
   {
     "texts": [
       "HALF 1 v HALF 2",
-      "H1  0 — 0      H2  0 — 0",
-      "full match 0 — 0",
+      "H1  5 — 0      H2  0 — 0",
+      "full match 5 — 0",
       "DEFENCE",
       "H1",
       "H2",
@@ -116,8 +116,8 @@
   {
     "texts": [
       "FULL MATCH",
-      "0  —  0",
-      "0T 0C 0P   ·   opposition 0T 0C 0P",
+      "5  —  0",
+      "1T 0C 0P   ·   opposition 0T 0C 0P",
       "DEFENCE",
       "Tackle Success",
       "none logged",

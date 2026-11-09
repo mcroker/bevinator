@@ -8,12 +8,12 @@
 import { changed, perVersion } from './store';
 import { state } from './state';
 import type { Half, TagEvent } from './types';
-import { attrOf, isSuggested, isRejected } from './catalogue';
+import { attrOf, isSuggested, isRejected, ourEvent } from './catalogue';
 import { playClip } from './clip';
 import { offenceTime } from './track';
 import { patchEvent, pushSquad } from './sync/sync';
 import { cleanSquad } from './sanitize';
-import { namesPlayers } from './workflow';
+import { namesPlayersOn } from './workflow';
 
 export const playerName = (num: number) => state.squad.find(p => p.num === num)?.name ?? '';
 export const playerTag = (num: number) => '#'+num+(playerName(num) ? ' '+playerName(num) : '');
@@ -21,7 +21,7 @@ export const playerTag = (num: number) => '#'+num+(playerName(num) ? ' '+playerN
 /** The events to name players for, in match order (against the video). */
 export function playerList(): TagEvent[] {
   return state.events
-    .filter(e => e.videoTime != null && namesPlayers(e.type) && !isRejected(e))
+    .filter(e => e.videoTime != null && namesPlayersOn(e) && !isRejected(e))
     .sort((a, b) => a.half - b.half || a.videoTime! - b.videoTime!);
 }
 
@@ -40,7 +40,7 @@ export function selectPlayerEvent(id: string | null, play = true){
   if(play && c) playClip(e!.id, c);
 }
 
-const openOne = () => state.events.find(x => x.id === state.measureId && namesPlayers(x.type)) ?? null;
+const openOne = () => state.events.find(x => x.id === state.measureId && namesPlayersOn(x)) ?? null;
 export const openPlayerEvent = openOne;
 
 /** Add a shirt number to the open event (a second number adds a second player). */
@@ -103,7 +103,8 @@ export const playerStats = perVersion((half: Half): PlayerLine[] => {
     return lines.get(num)!;
   };
   for(const e of state.events){
-    if(isSuggested(e)) continue;
+    // A name left on an event that turned out theirs counts for nobody.
+    if(isSuggested(e) || !ourEvent(e)) continue;
     if(!e.players?.length || (half !== 'all' && e.half !== half)) continue;
     for(const p of e.players){
       const l = line(p.num);

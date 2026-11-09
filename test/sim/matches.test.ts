@@ -8,7 +8,7 @@ import { state } from '../../src/state';
 import { simVeo } from './veo';
 import { snapshotOutputs } from '../outputs';
 import { setWorkflow } from '../../src/workflow';
-import { stageFields } from '../../src/fields';
+import { stageFields, stageNeeds } from '../../src/fields';
 
 const accept = (v: Awaited<ReturnType<typeof simVeo>>, type: string, n = Infinity) => {
   for(const e of state.events.filter(x => x.type === type && x.auto).slice(0, n)) v.accept(e.id);
@@ -76,6 +76,8 @@ test('Details, Timing and Players', async () => {
     {label: 'Half start', seconds: 60}, {label: 'Lineout', seconds: 300}, {label: 'Try', seconds: 600},
     {label: 'Conversion', seconds: 660}, {label: 'Half start', seconds: 2700},
   ]);
+  // Full: Players asks about tackles and carries (Default names only tries and penalties).
+  setWorkflow('full');
   // The event of a type tagged at a second of the video.
   const at = (type: string, t: number) => {
     const e = state.events.find(x => x.type === type && Math.abs((x.videoTime ?? -99) - t) < 1);
@@ -147,21 +149,36 @@ test('Veo corrected in Confirm', async () => {
   await snapshotOutputs('sim-veo-corrected');
 });
 
-test('a Simple match: Tag and Details, a penalty and a handling error without their kinds', async () => {
+test('a Simple match: Tag, Details and the scorer named, a penalty and a handling error without their kinds', async () => {
   const v = await simVeo([
     {label: 'Half start', seconds: 60}, {label: 'Lineout', seconds: 300},
     {label: 'Half end', seconds: 2460}, {label: 'Half start', seconds: 2700}, {label: 'Half end', seconds: 5100},
   ]);
   setWorkflow('simple');
   v.view('tag')
-    .at(80).key('t').at(95).key('p').at(110).key('P').at(150).key('e').at(2760).key('P');
+    .at(80).key('t').at(95).key('p').at(110).key('P').at(150).key('e').at(400).key('T').at(2760).key('P');
   const of = (type: string) => state.events.filter(e => e.type === type);
   // Nothing asks which offence, or which kind of error.
   for(const e of of('penalty')) expect(stageFields(e, 'details')).not.toContain('reason');
   for(const e of of('handlingError')) expect(stageFields(e, 'details')).not.toContain('kind');
   v.view('review')
     .open(of('penalty')[0].id).choose('attr:side:opp', 'attr:option:kick').place(200, 500)
-    .open(of('penalty')[1].id).choose('attr:side:us', 'attr:option:tap').place(400, 300);
+    .open(of('penalty')[1].id).choose('attr:side:us', 'attr:option:tap').place(400, 300)
+    // Scored by: whose try, before Players can ask who.
+    .open(of('try')[0].id).choose('attr:side:us');
   expect(of('penalty').every(e => !e.attrs?.reason)).toBe(true);
+  // Players asks who scored, and only that: not the tackle or the penalties.
+  v.view('players').open(of('try')[0].id).key('1').key('1').key('Enter');
+  expect(stageNeeds(of('tackle')[0], 'players')).toEqual([]);
+  expect(of('try')[0].players).toEqual([{num: 11}]);
+  // Theirs, never: a try made theirs loses its name, and Players doesn't ask.
+  v.view('review').open(of('try')[0].id).choose('attr:side:opp');
+  expect(of('try')[0].players).toBeUndefined();
+  expect(stageNeeds(of('try')[0], 'players')).toEqual([]);
+  // Ours again: asked, and named again.
+  v.open(of('try')[0].id).choose('attr:side:us');
+  expect(stageNeeds(of('try')[0], 'players')).toEqual(['players']);
+  v.view('players').open(of('try')[0].id).key('1').key('1').key('Enter');
+  expect(of('try')[0].players).toEqual([{num: 11}]);
   await snapshotOutputs('sim-simple');
 });

@@ -79,7 +79,7 @@
     "rows": [
       {
         "1": {
-          "value": "0 – 0",
+          "value": "1 – 0",
           "sub": "ours – theirs"
         },
         "2": {
@@ -89,14 +89,14 @@
         "key": "tries",
         "label": "Tries",
         "all": {
-          "value": "0 – 0",
+          "value": "1 – 0",
           "sub": "ours – theirs"
         }
       },
       {
         "1": {
-          "value": 0,
-          "sub": "0T 0C 0P"
+          "value": 5,
+          "sub": "1T 0C 0P"
         },
         "2": {
           "value": 0,
@@ -105,8 +105,8 @@
         "key": "points",
         "label": "Team Points",
         "all": {
-          "value": 0,
-          "sub": "0T 0C 0P"
+          "value": 5,
+          "sub": "1T 0C 0P"
         }
       },
       {
