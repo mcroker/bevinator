@@ -1,75 +1,46 @@
-/* From a point on Veo's follow-cam picture to a spot on the pitch map, and
-   back. Pure maths: Veo's data comes in through veo.ts.
+/* From a point on a source's picture to a spot on the pitch map, and back.
+   Pure maths. The source's camera comes in as a CameraModel (Veo's:
+   veoCamera.ts): it maps the picture to its own ground plane and back, at
+   any moment of the recording; everything here works on that ground, so
+   the calibration, placing, pins and lines work the same for any source
+   that has one. */
 
-   The geometry is Veo's own, read from its "Draw on pitch" code:
-     view = camera2world · logic2camera · rotateY(yaw) · rotateX(pitch)
-   a pinhole camera looking down +z with y pointing down, whose vertical
-   field of view is the frame's third value and whose width follows from
-   16:9. The ground is the plane y = 0 of Veo's world, in which its field
-   is centred on the origin with x along it and z across it. */
-
-import { cameraDirAt, type CameraData, type Mat3, type Vec3 } from './veo';
 import { PITCH_H, PITCH_W } from '../maps/tools';
 
-const ASPECT = 16 / 9;
-
-const mul = (a: Mat3, b: Mat3): Mat3 => {
-  const o: Mat3 = [];
-  for(let r = 0; r < 3; r++) for(let c = 0; c < 3; c++)
-    o.push(a[r*3]*b[c] + a[r*3+1]*b[3+c] + a[r*3+2]*b[6+c]);
-  return o;
-};
-const apply = (m: Mat3, v: Vec3): Vec3 => [
-  m[0]*v[0] + m[1]*v[1] + m[2]*v[2],
-  m[3]*v[0] + m[4]*v[1] + m[5]*v[2],
-  m[6]*v[0] + m[7]*v[1] + m[8]*v[2],
-];
-const applyT = (m: Mat3, v: Vec3): Vec3 => [
-  m[0]*v[0] + m[3]*v[1] + m[6]*v[2],
-  m[1]*v[0] + m[4]*v[1] + m[7]*v[2],
-  m[2]*v[0] + m[5]*v[1] + m[8]*v[2],
-];
-const rotY = (a: number): Mat3 => [Math.cos(a),0,Math.sin(a), 0,1,0, -Math.sin(a),0,Math.cos(a)];
-const rotX = (a: number): Mat3 => [1,0,0, 0,Math.cos(a),-Math.sin(a), 0,Math.sin(a),Math.cos(a)];
-
-function viewAt(d: CameraData, seconds: number){
-  const dir = cameraDirAt(d, seconds);
-  return {
-    rot: mul(mul(mul(d.camRot, d.logic2camera), rotY(dir.yaw)), rotX(dir.pitch)),
-    halfH: Math.tan(dir.vfov / 2),
-  };
-}
-
+/** A point on the source's ground plane, in metres: x along its field, z across it. */
 export interface Ground { x: number; z: number; }
 
-/** u, v across the picture from 0 to 1 → the ground, or null above the horizon. */
-export function videoToGround(d: CameraData, seconds: number, u: number, v: number): Ground | null {
-  const {rot, halfH} = viewAt(d, seconds);
-  const ray = apply(rot, [(u - .5) * 2 * halfH * ASPECT, (v - .5) * 2 * halfH, 1]);
-  if(ray[1] <= 1e-6) return null;
-  const s = -d.camPos[1] / ray[1];
-  return {x: d.camPos[0] + s*ray[0], z: d.camPos[2] + s*ray[2]};
-}
-
-/** The ground → u, v across the picture, or null behind the camera. */
-export function groundToVideo(d: CameraData, seconds: number, g: Ground): {u: number; v: number} | null {
-  const {rot, halfH} = viewAt(d, seconds);
-  const c = applyT(rot, [g.x - d.camPos[0], -d.camPos[1], g.z - d.camPos[2]]);
-  if(c[2] < 0.01) return null;
-  return {u: c[0] / c[2] / (2 * halfH * ASPECT) + .5, v: c[1] / c[2] / (2 * halfH) + .5};
+/** A source's camera: what the calibration, placing on the video, pins,
+    lines and Trace's click on the ball need of it. */
+export interface CameraModel {
+  /** u, v across the picture from 0 to 1, at `seconds` → the ground, or null above the horizon. */
+  toGround(seconds: number, u: number, v: number): Ground | null;
+  /** The ground → u, v across the picture at `seconds`, or null behind the camera. */
+  toVideo(seconds: number, g: Ground): {u: number; v: number} | null;
+  /** The ground's own width (metres): the near touchline until one is clicked, and the scale until calibrated. */
+  fieldWidth: number;
+  /** The picture's width / height. */
+  aspect: number;
+  /** Seconds of the recording it has views for. */
+  covers: number;
+  /** Where it pointed at `seconds` (radians) and its vertical field of
+      view: Setup video's search for still, zoomed-in moments. */
+  view(seconds: number): {pan: number; tilt: number; fov: number};
+  /** null when clicks on this picture can be placed, else why not. */
+  usable(video: HTMLVideoElement): string | null;
 }
 
 /** Where the picture actually sits inside the element (object-fit: contain). */
-export function contentRect(v: HTMLVideoElement){
+export function contentRect(v: HTMLVideoElement, aspect: number){
   const r = v.getBoundingClientRect();
-  const s = Math.min(r.width / ASPECT, r.height);
-  const w = s * ASPECT, h = s;
+  const s = Math.min(r.width / aspect, r.height);
+  const w = s * aspect, h = s;
   return {left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h};
 }
 
-/* ---- Veo's ground → the pitch map ----
+/* ---- The source's ground → the pitch map ----
 
-   Veo's field needn't sit square on the painted pitch: turned by a degree
+   Said of Veo's, the one source with a camera so far. Veo's field needn't sit square on the painted pitch: turned by a degree
    or two, lines drawn along its axes cross the picture askew. So the
    calibration finds halfway itself, from two clicks on it far apart (near
    and far side), which gives its direction as well as where it is, and a
@@ -97,8 +68,8 @@ const MIN_HALF_SPAN = 15;
 // A turn bigger than this means the clicks weren't both on halfway.
 const MAX_ANGLE = 0.25;
 
-export function defaultCalibration(d: CameraData): Calibration {
-  return {halfX: 0, halfZ: 0, angle: 0, perMetre: d.fieldWidth / MAP_WIDTH_M};
+export function defaultCalibration(m: CameraModel): Calibration {
+  return {halfX: 0, halfZ: 0, angle: 0, perMetre: m.fieldWidth / MAP_WIDTH_M};
 }
 
 /** Halfway's line from two clicks on it, or why not. */
@@ -123,7 +94,7 @@ function along(c: Pick<Calibration, 'halfX' | 'halfZ' | 'angle'>, g: Ground){
   return (g.x - c.halfX) * nx + (g.z - c.halfZ) * nz;
 }
 
-const nearOf = (d: CameraData, cal: Calibration) => cal.near ?? -d.fieldWidth / 2;
+const nearOf = (m: CameraModel, cal: Calibration) => cal.near ?? -m.fieldWidth / 2;
 function acrossOf(c: Pick<Calibration, 'halfX' | 'halfZ' | 'angle'>, g: Ground){
   const {tx, tz} = axes(c);
   return (g.x - c.halfX) * tx + (g.z - c.halfZ) * tz;
@@ -157,17 +128,17 @@ export function calibrationFromPoints(p: CalPoints): Calibration | string {
   return cal;
 }
 
-export function groundToPitch(d: CameraData, cal: Calibration, g: Ground){
-  const across = acrossOf(cal, g) - nearOf(d, cal);
+export function groundToPitch(m: CameraModel, cal: Calibration, g: Ground){
+  const across = acrossOf(cal, g) - nearOf(m, cal);
   return {
-    x: across / d.fieldWidth * PITCH_W,
+    x: across / m.fieldWidth * PITCH_W,
     y: MAP_HALF_Y + along(cal, g) / cal.perMetre * 10,
   };
 }
 
-export function pitchToGround(d: CameraData, cal: Calibration, p: {x: number; y: number}): Ground {
+export function pitchToGround(m: CameraModel, cal: Calibration, p: {x: number; y: number}): Ground {
   const {tx, tz, nx, nz} = axes(cal);
-  const a = p.x / PITCH_W * d.fieldWidth + nearOf(d, cal), b = (p.y - MAP_HALF_Y) / 10 * cal.perMetre;
+  const a = p.x / PITCH_W * m.fieldWidth + nearOf(m, cal), b = (p.y - MAP_HALF_Y) / 10 * cal.perMetre;
   return {x: cal.halfX + a * tx + b * nx, z: cal.halfZ + a * tz + b * nz};
 }
 
@@ -175,10 +146,10 @@ export function pitchToGround(d: CameraData, cal: Calibration, p: {x: number; y:
     middle of the picture meets the ground, from 0 at the camera's left
     dead-ball line to 1 at its right (unclamped). Lower in the picture if
     the middle is above the horizon; null if that is too. */
-export function lookAlong(d: CameraData, cal: Calibration, seconds: number): number | null {
+export function lookAlong(m: CameraModel, cal: Calibration, seconds: number): number | null {
   for(const v of [.55, .7, .85]){
-    const g = videoToGround(d, seconds, .5, v);
-    if(g) return groundToPitch(d, cal, g).y / PITCH_H;
+    const g = m.toGround(seconds, .5, v);
+    if(g) return groundToPitch(m, cal, g).y / PITCH_H;
   }
   return null;
 }

@@ -1,5 +1,5 @@
-/* The recording as this session sees it. The Veo tab, which has the
-   <video>, fills it in on every media event and a few times a second while
+/* The recording as this session sees it. The host (the Veo tab), which
+   has the video, fills it in on every media event and a few times a second while
    playing, and sends it to the other windows; each window reads it to draw
    the time, the playback bar and anything that follows the video. Kept
    apart from `state` because it changes all the time and isn't the match. */
@@ -14,10 +14,21 @@ export interface VideoState {
   rate: number;
   muted: boolean;
   duration: number;
-  halfStarts: number[];   // from Veo's "Half start" markers
-  markers: {label: string; seconds: number}[];  // Veo's own events
-  cam: CamState | null;   // Veo's camera data has loaded: map placing on the video
-  noCam?: boolean;        // Veo has no camera data for this recording (cam stays null)
+  status?: 'loading' | 'ready' | 'buffering' | 'ended';
+  halfStarts: number[];   // from the source's half starts (Veo's "Half start" markers), else Trace's
+  markers: {label: string; seconds: number}[];  // the source's own events (Veo's markers)
+  cam: CamState | null;   // the source's camera has loaded: map placing on the video
+  noCam?: boolean;        // no camera for this recording (cam stays null)
+  source?: SourceCaps;    // what the video source offers
+}
+
+/** What the windows are told the video source offers (ext/source.ts). */
+export interface SourceCaps {
+  name: string;           // 'Veo'
+  cues: boolean;          // it marks moments (Veo's markers)
+  camera: boolean;        // it can have camera data (placing on the video)
+  rates: number[];        // the speeds its player can do
+  score?: {us: number | null; them: number | null};  // its own record of the score
 }
 
 /** Placing on the video (ext/video-place.ts), for its buttons and Setup's checklist. */

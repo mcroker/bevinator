@@ -6,7 +6,7 @@
 import { state, type State } from '../state';
 import type { UndoEntry } from '../undo';
 import { cleanMark } from '../sanitize';
-import type { TrackMark } from '../types';
+import { CUE_KINDS, type TrackMark } from '../types';
 
 export const SESSION_KEYS = [
   'currentHalf', 'pendingKickId', 'tagMode', 'measureId', 'confirmId', 'checkId', 'placeId', 'openRuckId', 'reviewId', 'clip', 'clipMore',
@@ -66,11 +66,12 @@ export function applySession(p: SessionPatch){
     if(!(k in p)) continue;
     let v = p[k] as unknown;
     if(!sameType(v, state[k])) continue;
-    // Veo's markers carry a label, which stored marks never do.
+    // The source's cues carry a label and their kind, which stored marks never do.
     if(k === 'external') v = Array.isArray(v) ? v.flatMap(m => {
       const c = cleanMark(m);
       return c ? [{...c, ...(typeof m?.label === 'string' ? {label: m.label.slice(0, 40)} : {}),
-        ...(typeof m?.veoT === 'number' && isFinite(m.veoT) ? {veoT: m.veoT} : {})} as TrackMark] : [];
+        ...(typeof m?.veoT === 'number' && isFinite(m.veoT) ? {veoT: m.veoT} : {}),
+        ...(CUE_KINDS.includes(m?.cue) ? {cue: m.cue} : {})} as TrackMark] : [];
     }) : [];
     (state as Record<string, unknown>)[k] = v;
     last[k] = JSON.stringify(v);

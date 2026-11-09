@@ -18,7 +18,7 @@ import { passProgress, type Progress } from '../play';
 import { fmtClock, fmtDate } from '../../clock';
 import { CATALOGUE, EVENT_TYPES, STOPPAGE_KEYS, eventLabel, isSuggested } from '../../catalogue';
 import { stageTodo } from '../../fields';
-import { removeEvent, resetMatch, setDate } from '../../tagging';
+import { removeEvent, resetMatch, setDate, setTime } from '../../tagging';
 import { suggestionReason } from '../../engines';
 import { PLAYER_TYPE_CHOICES, playerTag, removePlayer, setPlayerType, setSquadFromText, squadText } from '../../players';
 import { STOPPAGES, isExternal, markLabel, removeAllMarks, removeMark } from '../../track';
@@ -94,8 +94,9 @@ export function SetupCard(){
     <ul className="lt-check">
       <Check ok={named} title="Team names" text={named ? state.team+' v '+state.opp : 'Fill in both above'}/>
       <Check ok={halves} title="Halves" text={halves ? 'From the Half start markers' : 'Veo hasn\'t marked both half starts: mark them at the head of Confirm'}/>
-      <Check ok={!!state.date} title="Date" text={state.date ? fmtDate(state.date) : 'Not set'}>
-        <input type="date" className="lt-date" value={state.date} onChange={e => setDate(e.target.value)} title="The match's date. Taken from Veo's recording; change it if the recording was another day."/></Check>
+      <Check ok={!!state.date} title="Date" text={state.date ? fmtDate(state.date)+(state.time ? ', kick-off '+state.time : '') : 'Not set'}>
+        <input type="date" className="lt-date" value={state.date} onChange={e => setDate(e.target.value)} title="The match's date. Taken from the recording at the first half's start; change it if it's wrong."/>
+        <input type="time" className="lt-date" value={state.time} onChange={e => setTime(e.target.value)} title="Kick-off. Taken from when the recording started plus the first half's start; change it if it's wrong."/></Check>
       <li className="lt-chk-video"><button className={'lt-setup-video'+(cam?.calibrating ? ' active' : cam && (!cam.calibrated || !cam.attack) ? ' needed' : '')} disabled={!cam} onClick={() => command('calibrate')}>
         {cam?.calibrating ? 'Close video setup' : 'Setup video'}</button>
         <Info tip="Steps through the video: shows a view of halfway (near and far side), each 22 and the near touchline for you to click on, then asks which way we attack. Each click is a marker you can drag, or clear, later; open it again any time."/></li>

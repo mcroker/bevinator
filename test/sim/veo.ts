@@ -3,9 +3,9 @@
    Veo is mocked only at its edge: a page with Veo's player (a <video> in
    `section.player`) and its progress-bar markers, as veo.ts reads them.
    Everything past that is the app's own code, as the Veo tab runs it:
-   readMarkers → veoTrackMarks (Trace's marks from Veo's), veoTime (the
+   VEO's cues → cueTrackMarks (Trace's marks from Veo's), playerTime (the
    video as the clock), rehalveEvents and the half from the video, and the
-   suggestion rules after every change (content.ts's readVeo / onTime /
+   suggestion rules after every change (host.ts's readCues / onTime /
    autoSuggest, without the page's timers).
 
    The match is then played as an analyst would: seek, click the ball's
@@ -19,8 +19,8 @@ import { suggestFromTrack, acceptSuggestion } from '../../src/engines';
 import { markZone, setExternalMarks } from '../../src/track';
 import { setHalf } from '../../src/tagging';
 import { halfOf, halvesKnown } from '../../src/session/video';
-import { readMarkers, type VeoMarker } from '../../src/ext/veo';
-import { halfStarts, rehalveEvents, veoTime, veoTrackMarks } from '../../src/ext/veoMarks';
+import { VEO, type VeoMarker } from '../../src/ext/veo';
+import { cueTrackMarks, halfStarts, playerTime, rehalveEvents, setCues } from '../../src/ext/cues';
 import { checkWhy, confirmDecide, decideEvent, detailsClick, PASS_DEFS, passKey, setVeoTime, setView, veoChoice } from '../../src/ext/passes';
 import { chooseOn, reviewChoose } from '../../src/review';
 import { setSquadFromText } from '../../src/players';
@@ -57,12 +57,13 @@ const ZONE_Y: Record<ZoneKey, number> = {opp22: 160, oppHalf: 460, ourHalf: 740,
 
 export async function simVeo(markers: VeoMarker[], duration = 5400){
   const video = veoPage(markers, duration);
-  await startApp({timeSource: veoTime, storage: {load: async () => null, save: () => {}, clear: () => {}}});
+  setCues(() => VEO.cues!());
+  await startApp({timeSource: playerTime(() => VEO.player()), storage: {load: async () => null, save: () => {}, clear: () => {}}});
   state.storageArmed = true;
 
   /* What the Veo tab does after anything changes. */
   function settle(){
-    setExternalMarks(veoTrackMarks(readMarkers()).filter(m => !state.dismissed.includes(m.id)));
+    setExternalMarks(cueTrackMarks(VEO.cues!()).filter(m => !state.dismissed.includes(m.id)));
     const starts = halfStarts();
     if(halvesKnown(starts)){
       rehalveEvents(starts);

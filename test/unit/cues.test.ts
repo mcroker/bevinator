@@ -1,6 +1,17 @@
 import { describe, expect, test } from 'vitest';
 import { state } from '../../src/state';
-import { halfStarts, veoHalfStarts, veoIdOf, veoTrackMarks, veoWindowMarkers } from '../../src/ext/veoMarks';
+import { veoCue } from '../../src/ext/veo';
+import { cueHalfStarts, cueTrackMarks, cueWindowMarkers, halfStarts as cueHalves, whenFrom } from '../../src/ext/cues';
+
+/* Veo's markers, read as Veo's source reads them (veoCue), then through
+   the host's generic cue code. */
+type M = {label: string; seconds: number};
+const cues = (ms: M[]) => ms.map(veoCue);
+const veoIdOf = (m: M) => veoCue(m).id;
+const veoTrackMarks = (ms: M[]) => cueTrackMarks(cues(ms));
+const veoHalfStarts = (ms: M[]) => cueHalfStarts(cues(ms));
+const halfStarts = (ms: M[]) => cueHalves(cues(ms));
+const veoWindowMarkers = (ms: M[]) => cueWindowMarkers(cues(ms));
 import { halfOf, videoLabelAt } from '../../src/session/video';
 
 const MS = [
@@ -65,5 +76,48 @@ describe('Veo markers', () => {
     expect(halfOf(4000, [60])).toBe(1);
     expect(videoLabelAt(2760, [60, 2700])).toBe('01:00');
     expect(videoLabelAt(90, [])).toBe('01:30');
+  });
+});
+
+describe('A source without Veo\'s extras', () => {
+  test('no cues: no marks, and the halves from Trace\'s own starts', () => {
+    state.veoTimes = {}; state.dismissed = [];
+    expect(cueTrackMarks([])).toEqual([]);
+    state.marks = [];
+    expect(cueHalves([])).toEqual([]);
+    const h = (id: string, half: 1 | 2, t: number) => ({id, kind: 'period' as const, value: 'start', half, t, time: '00:00'});
+    state.marks = [h('h1', 1, 40), h('h2', 2, 2650)];
+    expect(cueHalves([])).toEqual([40, 2650]);
+    state.marks = [];
+  });
+
+  test('a cue with no kind is shown to the windows but makes no mark', () => {
+    state.veoTimes = {}; state.dismissed = [];
+    const shot = veoCue({label: 'Shot', seconds: 100});
+    expect([shot.id, shot.kind]).toEqual([null, null]);
+    expect(cueTrackMarks([shot])).toEqual([]);
+    expect(cueWindowMarkers([shot])).toEqual([{label: 'Shot', seconds: 100}]);
+  });
+
+  test('marks carry their cue\'s kind', () => {
+    state.veoTimes = {}; state.dismissed = [];
+    expect(veoTrackMarks(MS).map(m => m.cue)).toEqual(['halfStart', 'lineout', 'try', 'halfStart', 'scrum']);
+  });
+});
+
+describe('Date and kick-off from the source\'s records', () => {
+  const at10 = new Date(2026, 9, 4, 10, 19, 56).getTime();
+  test('the recording\'s start plus the first half\'s', () => {
+    expect(whenFrom({recordedFrom: at10}, 2430)).toEqual({date: '2026-10-04', time: '11:00'});
+  });
+  test('no first half yet: the date only', () => {
+    expect(whenFrom({recordedFrom: at10}, undefined)).toEqual({date: '2026-10-04', time: ''});
+  });
+  test('no recording time: the source\'s own date, if any', () => {
+    expect(whenFrom({date: '2026-10-04'}, 2430)).toEqual({date: '2026-10-04', time: ''});
+    expect(whenFrom({}, 2430)).toEqual({date: '', time: ''});
+  });
+  test('past midnight, the next day', () => {
+    expect(whenFrom({recordedFrom: new Date(2026, 9, 4, 23, 50).getTime()}, 1200)).toEqual({date: '2026-10-05', time: '00:10'});
   });
 });

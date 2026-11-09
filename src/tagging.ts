@@ -11,14 +11,21 @@ import { ballLiveAt, contextAt, markLabel } from './track';
 import { copyEvent, lastUndo, noteUndo, onUndoChange, undo, type UndoEntry } from './undo';
 import { refreshObservationsIfUntouched } from './observations';
 import { newId } from './ids';
-import { cleanDate } from './sanitize';
-import { deleteEvent, deleteMapItems, deleteMark, isSharing, patchEvent, pushDismissed, pushObservations, pushDate, pushSettings, pushSummary, pushTeams, pushVeoTimes, putEvent } from './sync/sync';
+import { cleanDate, cleanTime } from './sanitize';
+import { deleteEvent, deleteMapItems, deleteMark, isSharing, patchEvent, pushDismissed, pushObservations, pushDate, pushTime, pushSettings, pushSummary, pushTeams, pushVeoTimes, putEvent } from './sync/sync';
 
 /** The team names, as typed. */
 export function setTeams(team: string, opp: string){
   state.team = team.slice(0, 80);
   state.opp = opp.slice(0, 80);
   pushTeams();
+  changed();
+}
+
+/** The match's kick-off, HH:MM ('' unknown). */
+export function setTime(t: string){
+  state.time = cleanTime(t);
+  pushTime();
   changed();
 }
 

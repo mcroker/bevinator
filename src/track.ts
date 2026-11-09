@@ -53,7 +53,7 @@ export function setExternalMarks(ms: TrackMark[]){
   state.external = ms;
   changed();
 }
-export const isExternal = (m: TrackMark) => m.id.startsWith('veo-');
+export const isExternal = (m: TrackMark) => !!m.cue || m.id.startsWith('veo-');
 /** A point of play made from an event (a try's dead ball, a set piece's restart): not a mark of Trace's. */
 export const fromEvent = (m: TrackMark) => !!m.event;
 /** A mark of Trace's own: stored, moved and removed as one. */

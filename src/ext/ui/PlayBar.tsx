@@ -121,6 +121,8 @@ export function NowBar({own}: {own?: boolean}){
 export function PlayBar(){
   useStore();
   useVideo();
+  // The speeds the source's player can do (a YouTube player stops at 2×).
+  const rates = RATES.filter(r => getVideo()?.source?.rates.includes(r) ?? true);
   const v = getVideo();
   const playing = !!v && !v.paused;
   const jump = jumpOf(state.view);
@@ -144,8 +146,8 @@ export function PlayBar(){
         aria-label={PASS_DEFS[state.view].lastAdded ? 'On to a start or the last thing tagged' : 'On to a start or how far you\'ve got'}><ToEnd/></button>
       <button data-usage="mute" className={'lt-mute'+(v?.muted ? ' active' : '')} onClick={() => command('toggleMute')} aria-label={v?.muted ? 'Unmute' : 'Mute'}
         title={v?.muted ? 'Unmute' : 'Mute'}>{v?.muted ? <Muted/> : <Sound/>}</button>
-      <button data-usage="rate" className={'lt-rate'+(rate !== 1 ? ' active' : '')} onClick={() => command('rate', RATES[(RATES.indexOf(rate) + 1) % RATES.length])}
-        title={'Speed: '+RATES.map(r => r+'×').join(' · ')+' (click for the next)'}>{rate}×</button>
+      <button data-usage="rate" className={'lt-rate'+(rate !== 1 ? ' active' : '')} onClick={() => command('rate', rates[(rates.indexOf(rate) + 1) % rates.length])}
+        title={'Speed: '+rates.map(r => r+'×').join(' · ')+' (click for the next)'}>{rate}×</button>
       {PASS_DEFS[state.view].scanRestart && canScan() && <button data-usage="scan" className={'lt-scan'+(state.scan ? ' active' : '')} onClick={scanRestart}
         title={state.scan ? 'Scanning for the restart: click to stop, back to the speed from before (Restart: seen it, back a few seconds)'
           : 'After a score: play on fast to find the restart (past Veo\'s conversion after a try)'}>⏩ Restart</button>}

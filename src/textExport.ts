@@ -12,7 +12,7 @@ export function buildExportText(): string {
   const opp = oppName() || 'Opposition';
   const events = state.events;
   let out = 'MATCH TAGGING SUMMARY\n';
-  out += team+' vs '+opp+(state.date ? ' · '+fmtDate(state.date) : '')+'\n';
+  out += team+' vs '+opp+(state.date ? ' · '+fmtDate(state.date)+(state.time ? ', '+state.time : '') : '')+'\n';
   out += '================================\n\n';
   if(state.summary.trim()) out += 'SUMMARY\n'+state.summary.trim()+'\n\n';
 

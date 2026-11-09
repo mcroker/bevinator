@@ -55,6 +55,10 @@ export type Workflow = 'full' | 'reduced';
    Each lasts until the next change of the same kind, and an event takes
    its context from whatever holds at its moment. */
 export type ZoneKey = 'opp22' | 'oppHalf' | 'ourHalf' | 'our22';
+/** The kinds of moment a video source points out (ext/source.ts Cue). */
+export const CUE_KINDS: readonly unknown[] = ['halfStart', 'halfEnd', 'try', 'conversion', 'lineout', 'scrum'];
+export type CueKind = 'halfStart' | 'halfEnd' | 'try' | 'conversion' | 'lineout' | 'scrum';
+
 export interface TrackMark {
   id: string;
   kind: 'zone' | 'ball' | 'clock' | 'period' | 'kick';
@@ -66,6 +70,7 @@ export interface TrackMark {
   t: number;            // seconds: video time against a recording, else the match clock
   label?: string;       // only on marks lifted from Veo, or made from an event ("Try"), never stored
   event?: string;       // made from this event (track.ts marksIn: a try's dead ball, a set piece's restart), never stored
+  cue?: CueKind;        // only on marks lifted from the video source's cues (ext/cues.ts), never stored
   veoT?: number;        // the same: Veo's own time (with its delay), when Confirm has corrected `t` (state.veoTimes)
   // ball dead: why, who gets the restart, how they took it. Its penalty,
   // free kick or handling error is found by time (track.ts whistleEvent);
@@ -139,6 +144,7 @@ export interface Snapshot {
   team: string;
   opp: string;
   date?: string;  // YYYY-MM-DD
+  time?: string;  // HH:MM, kick-off
   currentHalf: Half;
   pendingKickId: string | null;
   clockSeconds: number;

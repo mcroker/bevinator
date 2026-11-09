@@ -69,7 +69,7 @@ function MatchList(){
             <button onClick={() => open(m.id)}>
               <b>{(m.team || 'Team')+' v '+(m.opp || 'Opposition')}</b>
               {m.veoSlug && <span className="match-veo">Veo</span>}
-              <span className="match-when">{m.date ? fmtDate(m.date)+' · ' : ''}{when(m.createdAt)}{m.updatedAt > m.createdAt + 60_000 ? ' · last tagged '+when(m.updatedAt) : ''}</span>
+              <span className="match-when">{m.date ? fmtDate(m.date)+(m.time ? ', '+m.time : '')+' · ' : ''}{when(m.createdAt)}{m.updatedAt > m.createdAt + 60_000 ? ' · last tagged '+when(m.updatedAt) : ''}</span>
             </button>
           </li>)}</ul>}
     </div>
