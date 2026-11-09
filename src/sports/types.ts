@@ -49,6 +49,28 @@ export interface SportMaps {
   defaults: string[];
 }
 
+/** A card on one of the web build's tagging tabs (ui/TagPanels.tsx): its
+    event types' buttons (from the catalogue), each with its count. */
+export interface WebCard {
+  /** Its class, for styles.css. */
+  cls?: string;
+  title?: string;
+  /** A short label after the title (KPAO). */
+  tag?: string;
+  types: string[];
+  /** A card for one side: a type that's either side's gets only that side's buttons. */
+  side?: 'us' | 'opp';
+  tip?: string;
+  /** Headed by that side's name and points, in place of a title (Scoring). */
+  score?: 'us' | 'opp';
+}
+/** One of the web build's tagging tabs, by catalogue section. */
+export interface WebPanel {
+  cards: WebCard[];
+  /** Its cards spread side by side (Scoring's two teams). */
+  spread?: true;
+}
+
 /** How a sport reads its older files' event fields (sanitize.ts cleanEvent).
     Both are given the raw event as loaded (untrusted: what they return or
     set is still checked against the catalogue). */
@@ -74,6 +96,12 @@ export interface Sport<T extends string = string, S extends string = string> {
   measured: T[];
   /** Its words in the shared screens (src/words.ts). */
   words: Record<WordKey, string>;
+  /** The web build's tagging tabs, by section. */
+  webPanels: Partial<Record<Section, WebPanel>>;
+  /** Reads its governing body's match card (rugby: the RFU's GMS PDF, matchcard.ts). */
+  matchCard?: true;
+  /** The dev harness's fake Veo markers (src/dev/harness.tsx): Veo's labels, at video seconds. */
+  harnessMarkers: {label: string; seconds: number}[];
   /** Why the ball goes dead, and how play restarts after each by the laws,
       most likely first (Check, infer.ts deadReasons). */
   deadReasons: Record<S, DeadReason>;

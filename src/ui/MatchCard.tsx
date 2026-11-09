@@ -3,6 +3,7 @@
    Stats on the web. */
 
 import { state } from '../state';
+import { sport } from '../sports';
 import type { CardTeam } from '../types';
 import { useStore } from './hooks';
 import { Info, Msg } from './common';
@@ -17,6 +18,8 @@ function Sheet({team}: {team: CardTeam}){
 
 export function MatchCardBox(){
   useStore();
+  // Only a sport whose governing body's card it reads (rugby: the RFU's GMS PDF).
+  if(!sport().matchCard) return null;
   const c = state.card;
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];

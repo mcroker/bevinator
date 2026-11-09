@@ -6,7 +6,7 @@ import { state } from '../state';
 import { capture } from '../workflow';
 import { useStore } from './hooks';
 import { Header, Scorebar, Tabs, TimeBar, UndoBar } from './Top';
-import { AttackPanel, DefencePanel, ScoringPanel, SetPiecePanel } from './TagPanels';
+import { TagPanels } from './TagPanels';
 import { ReviewPanel } from './Review';
 import { MapsPanel } from './Maps';
 import { ReportPanel } from './Report';
@@ -29,10 +29,7 @@ export function WebApp(){
       <div className="topstrip"><Scorebar/><TimeBar/></div>
       <div className="viewnote">Match view — showing H1 and H2 combined. Tagging is disabled here because every event has to belong to a half; switch back to H1 or H2 to carry on tagging.</div>
       <Tabs/>
-      <DefencePanel active={state.tab === 'defence'}/>
-      <AttackPanel active={state.tab === 'attack'}/>
-      <SetPiecePanel active={state.tab === 'setpiece'}/>
-      <ScoringPanel active={state.tab === 'scoring'}/>
+      <TagPanels/>
       <ReviewPanel active={state.tab === 'review'}/>
       <MapsPanel active={state.tab === 'maps'}/>
       <ReportPanel active={state.tab === 'stats'} onEdit={edit} popOut={() => openWindow('stats')}/>

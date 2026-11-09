@@ -5,13 +5,14 @@
 
 import type { ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { state, type View } from '../../state';
+import { state, type Tab, type View } from '../../state';
+import { sport } from '../../sports';
 import { APP_VERSION } from '../../constants';
 import { useStore, useVideo, EnvContext, useEnv, type Env } from '../../ui/hooks';
 import { changed } from '../../store';
 import { modeClasses } from '../../ui/WebApp';
 import { HalfToggle, ResumeNote, Tabs, UndoBar } from '../../ui/Top';
-import { AttackPanel, DefencePanel, ScoringPanel, SetPiecePanel } from '../../ui/TagPanels';
+import { TagPanels } from '../../ui/TagPanels';
 import { ReportPanel } from '../../ui/Report';
 import { openReview } from '../../review';
 import { getVideo, halvesKnown } from '../../session/video';
@@ -116,11 +117,8 @@ const PASS_CARDS: Record<View, (edit: (id: string) => void) => ReactNode> = {
   tag: () => <>
     <PTagCard/>
     {/* With All buttons, the catalogue's tabs. */}
-    <Tabs only={['defence', 'attack', 'setpiece', 'scoring']}/>
-    <DefencePanel active={state.tab === 'defence'}/>
-    <AttackPanel active={state.tab === 'attack'}/>
-    <SetPiecePanel active={state.tab === 'setpiece'}/>
-    <ScoringPanel active={state.tab === 'scoring'}/>
+    <Tabs only={Object.keys(sport().webPanels) as Tab[]}/>
+    <TagPanels/>
   </>,
   review: () => <DiscreteCard view="review"/>,
   rucks: () => <DiscreteCard view="rucks"/>,

@@ -1,12 +1,13 @@
-/* The tagging tabs: Defence, Attack, Set Piece & Kicking, Scoring. Each
-   card names its event types; its buttons come from the catalogue
+/* The tagging tabs: the sport's, one per catalogue section (rugby's:
+   Defence, Attack, Set Piece & Kicking, Scoring). Each card names its event types; its buttons come from the catalogue
    (tagging.ts tagButtons), each with how many are tagged in the half. */
 
 import { state } from '../state';
 import type { EventType, KickOutcomeKey } from '../types';
 import { useStore } from './hooks';
 import { Info } from './common';
-import { fits, isEventType, isSuggested, needsReview, roleKey } from '../catalogue';
+import { def, fits, isEventType, isSuggested, needsReview, roleKey, type Section } from '../catalogue';
+import { sport } from '../sports';
 import { logArg, startKick, resolveKick, dismissKick, tagButtons, type TagButton } from '../tagging';
 import { computeStats } from '../stats';
 import { KICK_OUTCOMES } from '../constants';
@@ -62,53 +63,24 @@ function KickOutcome(){
   </div>;
 }
 
-export function DefencePanel({active}: {active: boolean}){
+/* One tagging tab: the sport's cards for a section (sports/rugby/webPanels.ts). */
+export function TagPanel({section, active}: {section: Section; active: boolean}){
   useStore();
-  return <div className={'panel'+(active ? ' active' : '')} id="panel-defence">
-    <TagCard cls="d-tackle" title="Tackles" types="tackle"/>
-    <TagCard cls="d-oppatt" title="Opposition Attack" types="oppCarry oppLineBreak entry22" side="opp"
-      tip="Gainline Conceded — the opposition carrier gets past the point of contact. No Gainline — the opposition carrier is stopped at or behind it; tag one or the other on every opposition carry so the percentage has a proper denominator. Opposition Line Break — they breach the defensive line entirely, usually 5m+ beyond it in open space; tag this in addition to Gainline Conceded. Their 22m Entry — the opposition brings the ball into the team's 22."/>
-    <TagCard cls="d-papda" title="PAPDA Input — Defensive" types="oppPass"
-      tip="Opposition PAPDA = opposition passes ÷ team tackle attempts. Measures how aggressive the team's defence is."/>
-    <TagCard cls="d-turn" title="Turnovers" types="turnover"/>
-    <TagCard cls="d-disc" title="Discipline" types="penalty freeKick"/>
-  </div>;
-}
-
-export function AttackPanel({active}: {active: boolean}){
-  useStore();
-  return <div className={'panel'+(active ? ' active' : '')} id="panel-attack">
-    <TagCard cls="a-carry" title="Carries & Gainline" types="carry"/>
-    <TagCard cls="a-break" title="Line Breaks" types="lineBreak"
-      tip="Ball carrier breaches the defensive line entirely — usually 5m+ beyond it in open space. Tag in addition to Gainline Made, not instead of it."/>
-    <TagCard cls="a-hand" title="Handling Errors" types="handlingError"
-      tip="Knock-ons and forward passes — ball lost through handling rather than contact or turnover."/>
-    <TagCard cls="a-entry" title="22m Entries" types="entry22" side="us"
-      tip="Tag an entry here when the ball is carried into the opposition 22. Entries made by kicking are tagged as an outcome under Kick from Hand, so the two routes stay separate. Points per 22m entry is calculated on the two combined."/>
-    <TagCard cls="a-papda" title="PAPDA Input — Attacking" types="ourPass oppTackleAttempt"
-      tip="Team PAPDA = team passes ÷ opposition tackle attempts. Measures how much time the team gets on the ball."/>
-  </div>;
-}
-
-export function SetPiecePanel({active}: {active: boolean}){
-  useStore();
-  return <div className={'panel'+(active ? ' active' : '')} id="panel-setpiece">
-    <TagCard cls="sp-lineout" title="Lineout" types="lineout"/>
-    <TagCard cls="sp-scrum" title="Scrum" types="scrum"/>
-    <TagCard cls="sp-ko" title="Kick-offs & Drop-outs" types="kickOff dropOut"
-      tip="A kick-off puts the ball live for ball-in-play time, so there's no need to mark it live as well."/>
-    <TagCard cls="sp-kick" title={<>Kick from Hand — <span className="tag">KPAO</span></>} types="kick"
-      tip="Kicks from hand only — punts, box kicks, grubbers, chips and territorial clearances in open play. Place kicks and restarts are not tagged here; goal kicks are recorded under Scoring.">
-      <KickOutcome/>
-    </TagCard>
-  </div>;
-}
-
-export function ScoringPanel({active}: {active: boolean}){
-  useStore();
+  const panel = sport().webPanels[section];
+  if(!panel) return null;
   const s = computeStats(state.currentHalf);
-  return <div className={'panel spread'+(active ? ' active' : '')} id="panel-scoring">
-    <TagCard title={<><span>{state.team || 'Your team'}</span> — <span>{s.ourPoints}</span> pts</>} types="try conversion ourPen" side="us"/>
-    <TagCard title={<><span>{state.opp || 'Opposition'}</span> — <span>{s.oppPoints}</span> pts</>} types="try conversion oppPen" side="opp"/>
+  // The kick prompt goes with a type whose Quick button opens it.
+  const prompts = (types: string[]) => types.some(t => isEventType(t) && def(t).quick?.some(q => q.action === 'startKick'));
+  return <div className={'panel'+(panel.spread ? ' spread' : '')+(active ? ' active' : '')} id={'panel-'+section}>
+    {panel.cards.map((c, i) => <TagCard key={i} cls={c.cls} tip={c.tip} types={c.types.join(' ')} side={c.side}
+      title={c.score ? <><span>{(c.score === 'us' ? state.team : state.opp) || (c.score === 'us' ? 'Your team' : 'Opposition')}</span> — <span>{c.score === 'us' ? s.ourPoints : s.oppPoints}</span> pts</>
+        : c.tag ? <>{c.title} — <span className="tag">{c.tag}</span></> : c.title}>
+      {prompts(c.types) && <KickOutcome/>}
+    </TagCard>)}
   </div>;
+}
+
+/** Every tagging tab the sport has, the one on show active. */
+export function TagPanels(){
+  return <>{(Object.keys(sport().webPanels) as Section[]).map(sec => <TagPanel key={sec} section={sec} active={state.tab === sec}/>)}</>;
 }

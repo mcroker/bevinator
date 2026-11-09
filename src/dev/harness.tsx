@@ -24,6 +24,7 @@ import { fixTagMode } from '../tagging';
 import { padSocket } from '../padLink';
 import { mountRecording } from '../ext/host';
 import { veoCue } from '../ext/veo';
+import { sport } from '../sports';
 import type { Player, VideoSource } from '../ext/source';
 
 const params = new URLSearchParams(location.search);
@@ -49,12 +50,10 @@ const fakePlayer: Player = {
   watch: fn => { watchers.add(fn); return () => { watchers.delete(fn); }; },
 };
 
-/* Veo's page, as far as a source goes: its markers through Veo's own
-   reading of them (veoCue: kinds, ids and delays as Veo's). */
-const MARKERS = [
-  {label: 'Half start', seconds: 60}, {label: 'Lineout', seconds: 300}, {label: 'Scrum', seconds: 420},
-  {label: 'Try', seconds: 500}, {label: 'Conversion', seconds: 560}, {label: 'Half start', seconds: 2700},
-];
+/* Veo's page, as far as a source goes: the sport's sample markers
+   (sports/rugby/index.ts) through Veo's own reading of them (veoCue:
+   kinds, ids and delays as Veo's). */
+const MARKERS = sport().harnessMarkers;
 const today = new Date();
 const FAKE: VideoSource = {
   id: 'veo', name: 'Veo',
