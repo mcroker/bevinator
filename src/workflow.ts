@@ -18,9 +18,14 @@ import type { Capture, Preset, Workflow } from './types';
 
 export const WORKFLOW_NAMES: [Workflow, string][] = [['simple', 'Simple'], ['full', 'Full'], ['custom', 'Custom']];
 
-const presets: Partial<Record<Preset, Capture>> = {};
-/** A preset's settings, made once. */
-export const preset = (id: Preset): Capture => presets[id] ??= sport().workflows[id]();
+const presets = new Map<string, Capture>();
+/** A preset's settings, made once per sport. */
+export function preset(id: Preset): Capture {
+  const k = sport().key+':'+id;
+  let c = presets.get(k);
+  if(!c) presets.set(k, c = sport().workflows[id]());
+  return c;
+}
 
 /** What the match captures just now. */
 export const capture = (): Capture =>
