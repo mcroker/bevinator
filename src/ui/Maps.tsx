@@ -9,6 +9,7 @@ import { activeMap, pitchSvg, PITCH_VIEWBOX } from '../maps/pitch';
 import { generatedMaps, isGenerated } from '../maps/generated';
 import { addMap, deleteMap, renameMap, selectMap, setMapInDeck } from '../maps/list';
 import { clearMap, onPitchDown, onPitchLeave, onPitchUp, setMapColour, setMapTool, toolHint, undoMapItem } from '../maps/interaction';
+import { word } from '../words';
 
 type PaletteTool = {key: string; name: string; short?: string; colour?: string; shape?: (typeof MARKER_TOOLS)[number]['shape']; dash?: string};
 
@@ -28,7 +29,7 @@ export function MapsPanel({active, children}: {active: boolean; children?: React
   const gen = isGenerated(state.activeMapId);
   return <div className={'panel'+(active ? ' active' : '')} id="panel-maps">
     <div className={'card'+(gen ? ' gen-map' : '')}>
-      <h3>Pitch Maps <Info tip="Draw try origination and any other pitch map by hand, after the match. Maps save inside the match file and go into the deck two to a slide."/></h3>
+      <h3>Pitch Maps <Info tip={word('maps.tip')}/></h3>
       <div className="map-bar">
         {state.maps.map(m => <div key={m.id} className={'map-chip'+(m.id === state.activeMapId ? ' active' : '')} onClick={() => selectMap(m.id)}>
           {m.name+(m.items.length ? ' · '+m.items.length : '')}</div>)}

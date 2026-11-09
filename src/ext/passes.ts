@@ -17,6 +17,7 @@ import { removeEvent, setHalf, tagPlay } from '../tagging';
 import { capture, namesPlayersOn, playerTypes, setWorkflow } from '../workflow';
 import { REVIEW_KEYS, chooseOn, detailsSpec, reviewAccept, reviewClipOf, reviewItems, reviewOpenEvent, reviewStep } from '../review';
 import { acceptSuggestion } from '../engines';
+import { word } from '../words';
 import { DIGITS, KEY, bind, dirOf, findBinding, keyFor, pressOf, runKey, type Binding, type KeyAction, type KeyIn } from '../keys';
 import { pushDismissed, pushVeoTimes } from '../sync/sync';
 import { undoGroup } from '../undo';
@@ -511,7 +512,7 @@ export function scanRestart(){
   command('rate', sc.rate);
   playVideo();
   say('track', 'Scanning for the restart at '+sc.rate+'×'
-    +(centred != null ? ', from where the camera is back at halfway' : conv ? ', from after the conversion' : '')+': press Restart when you see it.');
+    +(centred != null ? word('scan.fromCentre') : conv ? word('scan.fromConversion') : '')+': press Restart when you see it.');
   changed();
 }
 onCommand('scanRestart', () => scanRestart());
@@ -795,16 +796,16 @@ function trackAdds(): AddBtn[] {
   const dead = c.ball === 'dead';
   return [
     {id: 'dead', label: dead ? 'Ball dead' : 'Ball live', on: dead, hint: keyFor('dead'), run: track(markDead),
-      title: 'The ball is dead (on a dead ball: restart where it was). Click the ball (or Veo\'s lineout / scrum) to restart.'},
+      title: word('track.deadTitle')},
     {id: 'clock', label: c.clock === 'off' ? 'Clock stopped' : 'Clock running', on: c.clock === 'off', hint: keyFor('clock'), run: track(toggleMatchClock),
       title: 'Stops and starts the clock (the whistle)'},
     {id: 'kick', label: 'Kick', hint: keyFor('kick'), run: () => ptag(ptagFor('kick')),
-      title: 'A kick: from hand while the ball is live (as in Tag); while it\'s dead, a penalty to touch or a shot at goal, which Tag plays.'},
+      title: word('track.kickTitle')},
     {id: 'restart', label: state.scan ? 'Restart seen' : 'Restart', on: !!state.scan, hint: keyFor('restart'), disabled: !dead, run: restartKey,
       title: state.scan ? 'Seen the restart: back a few seconds at the speed from before, to press Restart on the kick'
-        : 'The restart kick (after a conversion or penalty goal, a drop-out). Ball live; click whose after.'},
+        : word('track.restartTitle')},
     {id: 'advantage', label: 'Advantage', hint: keyFor('advantage'), disabled: dead, run: () => ptag(ptagFor('advantage')),
-      title: 'The referee is playing advantage: to the side with the ball (as in Tag)'},
+      title: word('track.advantageTitle')},
     halfButton(half, 'track'),
   ];
 }
@@ -872,9 +873,9 @@ const halfAdds = (msg: MsgKey) => () => [halfButton(halfNow(), msg)];
 export function rucksChoices(): AddBtn[] {
   const open = !!state.measureId && ruckList().some(e => e.id === state.measureId);
   return [
-    {id: 'ballOut', label: 'Ball out', hint: keyFor('ballOut'), disabled: !open, run: () => say('ruck', timeRuck(false)), title: 'The ball comes out of the ruck'},
-    {id: 'formed', label: 'Ruck formed', hint: '⇧'+keyFor('ballOut'), disabled: !open, run: () => say('ruck', timeRuck(true)), title: 'The ruck formed, if well after the tackle (before Ball out)'},
-    {id: 'noRuck', label: 'No ruck', hint: keyFor('noRuck'), disabled: !open, run: () => say('ruck', noRuck()), title: 'No ruck after this tackle'},
+    {id: 'ballOut', label: word('timing.ballOut'), hint: keyFor('ballOut'), disabled: !open, run: () => say('ruck', timeRuck(false)), title: word('timing.ballOutTitle')},
+    {id: 'formed', label: word('timing.formed'), hint: '⇧'+keyFor('ballOut'), disabled: !open, run: () => say('ruck', timeRuck(true)), title: word('timing.formedTitle')},
+    {id: 'noRuck', label: word('timing.none'), hint: keyFor('noRuck'), disabled: !open, run: () => say('ruck', noRuck()), title: word('timing.noneTitle')},
   ];
 }
 
@@ -1127,7 +1128,7 @@ function add(id: string): AddBtn | null {
 function kickKey(): PadKey {
   if(!canScan()) return add('kick');
   return {id: 'scan', label: state.scan ? 'Scanning '+(scanDef()?.rate ?? '')+'×' : 'Scan for restart', on: !!state.scan, run: scanRestart,
-    title: state.scan ? 'Stop scanning, back to the speed from before' : 'Play on fast to find the restart (past the conversion after a try)'};
+    title: state.scan ? 'Stop scanning, back to the speed from before' : word('scan.padTitle')};
 }
 
 /** While the pop-up is open (Add event, or a continuous pass's More…; the
@@ -1603,7 +1604,7 @@ const DEFS: Record<View, PassSpec> = {
   /* Veo's markers, one at a time, in the panel: nothing over the video
      but the click for where a set piece was. */
   confirm: {kind: 'discrete', n: '1', name: 'Confirm',
-    title: 'Pass 1 · set pieces and scores, from Veo or tagged: each one\'s put-in, winner and where, who scored; Veo\'s half start and end',
+    title: word('confirm.title'),
     // The set pieces and scores it asks about, and the half starts and ends.
     listKeys: {marks: ['veo:half', 'period'], types: {asks: 'confirm'}, engines: ['veo']},
     discrete: {noun: 'item', stage: 'confirm', list: 'confirm', markTodo: confirmMarkTodo, own: confirmOwn,
@@ -1623,7 +1624,7 @@ const DEFS: Record<View, PassSpec> = {
       bind('accept', {label: 'Accept: Veo\'s half marker, then on to the next still to do', group: 'The open half marker', when: () => !placing() && !!confirmOpen(),
         run: () => { const m = confirmOpen()!; if(veoPending(m)) confirmDecide(m, true); else nextToDo('confirm'); }}),
       bind('reject', {label: 'Reject: Veo\'s half marker, gone for good', group: 'The open half marker', when: () => !placing() && !!confirmOpen(), run: () => confirmDecide(confirmOpen(), false)}),
-      click('Click', 'On the video: where the set piece was', 'Where'),
+      click('Click', word('confirm.click'), 'Where'),
       bind('reject', {label: 'Later: leave where it was for Details', group: 'Where', when: placing, run: skipPlace}),
     ],
     add: halfAdds('confirm')},
@@ -1656,7 +1657,7 @@ const DEFS: Record<View, PassSpec> = {
 
   /* What Trace gave, one at a time: dead balls' why, and the turnovers,
      22m entries and knock-ons made from its clicks. Nothing over the video. */
-  check: {kind: 'discrete', n: '3', name: 'Check', title: 'Pass 3 · what Trace gave: why each dead ball, turnovers, 22m entries, knock-ons',
+  check: {kind: 'discrete', n: '3', name: 'Check', title: word('check.title'),
     // What Trace gave: its dead balls and the events the rules make from its clicks.
     listKeys: {marks: ['dead'], types: {types: ['turnover', 'entry22', 'handlingError']}, engines: ['rugby']},
     discrete: {noun: 'item', stage: 'check', list: 'check', markTodo: checkMarkTodo, own: x => isMark(x) && isCheckItem(x),
@@ -1674,7 +1675,7 @@ const DEFS: Record<View, PassSpec> = {
         run: e => { const m = checkOpen() as TrackMark, c = whyChoices(m)[Number(e.key) - 1]; if(c) checkWhy(m, c.r); }},
       bind('accept', {label: 'Accept: the guess, lit; once answered, what\'s suggested for its offence', group: 'Ball dead: why?', when: checkDeadOpen, run: () => checkAccept(checkOpen() as TrackMark)}),
       bind('reject', {label: 'Later: on to the next still to do', group: 'Ball dead: why?', when: () => checkDeadOpen() && !placing(), run: () => nextToDo('check')}),
-      click('Click', 'On the video, after Locate: where the penalty or free kick was given', 'Where'),
+      click('Click', word('check.click'), 'Where'),
     ]},
 
   tag: {kind: 'continuous', n: '4', name: 'Tag', title: 'Pass 4 · live time only: tap what happens',
@@ -1705,19 +1706,19 @@ const DEFS: Record<View, PassSpec> = {
     video: {clicks: detailsClick, clicksWhen: () => !!currentStep()}},
 
   // `rucks` in code.
-  rucks: {kind: 'discrete', n: '6', name: 'Timing', title: 'Pass 6 · ruck speed: '+keyFor('ballOut')+' when the ball comes out',
+  rucks: {kind: 'discrete', n: '6', name: 'Timing', title: word('timing.title'),
     listKeys: {marks: [], types: {flags: ['timed']}},
-    discrete: {noun: 'tackle', stage: 'timing', list: 'rucks', own: timedOwn,
+    discrete: {noun: word('timing.noun'), stage: 'timing', list: 'rucks', own: timedOwn,
       openId: () => state.measureId, open: openMeasured('rucks', selectRuck, timedOwn), clip: x => ruckClip(asEvent(x)),
       // The open tackle's ruck: in its box, not the tag pad (they add nothing).
       choices: rucksChoices,
-      row: {label: 'Ruck', note: x => { const e = x as TagEvent; return e.dur != null ? e.dur.toFixed(1)+' s' : e.attrs?.ruck === 'none' ? 'No ruck' : undefined; }}},
+      row: {label: word('timing.row'), note: x => { const e = x as TagEvent; return e.dur != null ? e.dur.toFixed(1)+' s' : e.attrs?.ruck === 'none' ? word('timing.none') : undefined; }}},
     bigTags: () => ['tackle'],
     keys: [
-      bind('ballOut', {show: keyFor('ballOut')+'  ⇧'+keyFor('ballOut'), label: 'Ball out (⇧: the ruck formed, if later than the tackle)', group: 'Timing', run: e => say('ruck', timeRuck(e.shift))}),
-      bind('noRuck', {label: 'No ruck', group: 'Timing', run: () => say('ruck', noRuck())}),
+      bind('ballOut', {show: keyFor('ballOut')+'  ⇧'+keyFor('ballOut'), label: word('timing.ballOutKeys'), group: 'Timing', run: e => say('ruck', timeRuck(e.shift))}),
+      bind('noRuck', {label: word('timing.none'), group: 'Timing', run: () => say('ruck', noRuck())}),
       // Its answers move on by themselves; Accept moves on as everywhere, leaving it to time later.
-      bind('accept', {label: 'Accept: on to the next tackle still to time', group: 'Timing', when: () => { const e = state.events.find(x => x.id === state.measureId); return !!e && timedOwn(e); }, run: () => nextToDo('rucks')}),
+      bind('accept', {label: word('timing.accept'), group: 'Timing', when: () => { const e = state.events.find(x => x.id === state.measureId); return !!e && timedOwn(e); }, run: () => nextToDo('rucks')}),
     ]},
 
   players: {kind: 'discrete', n: '7', name: 'Players', title: 'Pass 7 · who was involved',

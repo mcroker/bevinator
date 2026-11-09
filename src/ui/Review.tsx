@@ -12,7 +12,6 @@ import { Msg } from './common';
 import { PassCard } from './PassCard';
 import { type LogRow } from './LogList';
 import { FilterBox, ListFilter, MatchList, type Source } from './MatchList';
-import { keyFor } from '../keys';
 import {
   CATALOGUE, EVENT_TYPES, def, needsInfo, toneOf,
 } from '../catalogue';
@@ -24,6 +23,7 @@ import {
 } from '../review';
 import { videoNow } from '../session/video';
 import { DiscreteBox, ItemCard } from './ItemCard';
+import { word } from '../words';
 
 /** Change an event's type, for a mis-tap: another from the same tab (a
     follow-up flag can become anything). Every box has it. */
@@ -76,7 +76,7 @@ export function detailsDecorate(){
 
 /** Details' list buttons: work the suggestions out again, take them all. */
 export const DetailsActions = () => <div className="rv-suggest rv-follow">
-  <button onClick={reviewSuggest} title="Work out lineout, scrum and kick outcomes, penalty options and turnovers from Track's possession">Suggest from Track</button>
+  <button onClick={reviewSuggest} title={word('review.suggestTitle')}>Suggest from Track</button>
   <button onClick={reviewAcceptAll} title="Take every suggestion as it stands">Accept all</button>
   <Msg k="review"/>
 </div>;
@@ -122,4 +122,4 @@ function ReviewCard({root}: {root: React.RefObject<HTMLElement | null>}){
     list={<><DetailsActions/><ReviewList/></>}/>;
 }
 
-export const REVIEW_TIP = `One event at a time. The card at the top is the open event, with everything about it; what it still needs is marked, and against a video where it was (a penalty, a kick, a goal kick, a restart, a set piece): click it on the video while it's open, as its Where row says. Answering the last of it saves it and opens the next to review. ‹ Prev and Next › (or ${keyFor('prevItem')} ${keyFor('nextItem')}, ${keyFor('up')} ${keyFor('down')}) step through the list (as the list's filter has them; Only to do, just those), 1–9 pick the outcome. Under it is every event in match order, with Track's changes between them: tap one to open it. Against a video, opening an event plays it from just before, and with Follow video on, the event the video reaches opens as it plays, jumping over the dead-ball spans marked in Track.`;
+export const REVIEW_TIP = word('review.tip');

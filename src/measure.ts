@@ -18,6 +18,7 @@ import { createEvent, log, removeEvent, saveEdit } from './tagging';
 import { patchEvent } from './sync/sync';
 import { contextAt, eventSeconds } from './track';
 import { playClip } from './clip';
+import { word } from './words';
 
 export type { Step };
 /** What each kind of moment asks for, in order: the catalogue's `locate`. */
@@ -137,30 +138,30 @@ function nextRuck(e: TagEvent): boolean {
     tackle), then U for the ball out. */
 export function timeRuck(reset: boolean): string {
   const e = openRuck();
-  if(!e) return 'Pick a tackle from the list.';
+  if(!e) return word('timing.pick');
   const now = currentSeconds();
   if(reset){
     ruckStart = now;
-    return 'Ruck formed. U when the ball is out.';
+    return word('timing.formedSaid');
   }
   const dur = Math.max(0, Math.round((now - (ruckStart ?? e.videoTime!)) * 10) / 10);
   e.dur = dur;
   patchEvent(e.id, {dur});
   if(e.attrs?.ruck){ delete e.attrs.ruck; saveEdit(e); }
-  return 'Ruck: '+dur.toFixed(1)+' s'+(nextRuck(e) ? '' : '. All done.');
+  return word('timing.timedSaid', {secs: dur.toFixed(1)})+(nextRuck(e) ? '' : '. All done.');
 }
 
 /** N: no ruck after this tackle. */
 export function noRuck(): string {
   const e = openRuck();
-  if(!e) return 'Pick a tackle from the list.';
+  if(!e) return word('timing.pick');
   // Where the type has the detail (a tackle; older builds' ruck events don't).
   if(def(e.type).attrs.some(a => a.key === 'ruck')){
     e.attrs = {...e.attrs, ruck: 'none'};
     saveEdit(e);
   }
   if(e.dur != null){ delete e.dur; patchEvent(e.id, {dur: null}); }
-  return 'No ruck'+(nextRuck(e) ? '' : '. All done.');
+  return word('timing.noneSaid')+(nextRuck(e) ? '' : '. All done.');
 }
 
 /* Ruck timing: one key at the ruck, again at the ball out. Whose ruck it
@@ -173,12 +174,12 @@ export function ruckToggle(): string {
     patchEvent(open.id, {dur});
     state.openRuckId = null;
     changed();
-    return 'Ruck: '+dur.toFixed(1)+' s';
+    return word('timing.timedSaid', {secs: dur.toFixed(1)});
   }
   const half = state.currentHalf === 'all' ? 1 : state.currentHalf;
   const side = contextAt(currentSeconds(), half).poss === 'opp' ? 'opp' : 'us';
   const e = log('ruck', undefined, {side});
   if(!e) return '';
   state.openRuckId = e.id;
-  return 'Ruck started ('+(side === 'us' ? 'our' : 'their')+' ball). R again when the ball is out.';
+  return word('timing.startedSaid', {whose: side === 'us' ? 'our' : 'their'});
 }

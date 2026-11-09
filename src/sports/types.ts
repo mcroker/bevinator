@@ -4,6 +4,7 @@
    (sports/index.ts). One module per sport (sports/rugby/, …). */
 
 import type { DeadReason, Def, RestartHow, Section } from '../catalogue';
+import type { WordKey } from '../words';
 import type { Capture, Preset, ZoneKey } from '../types';
 import type { MarkerTool } from '../maps/tools';
 
@@ -71,6 +72,8 @@ export interface Sport<T extends string = string, S extends string = string> {
   sections: Record<Section, string>;
   /** Types whose start and end are placed, for distances. */
   measured: T[];
+  /** Its words in the shared screens (src/words.ts). */
+  words: Record<WordKey, string>;
   /** Why the ball goes dead, and how play restarts after each by the laws,
       most likely first (Check, infer.ts deadReasons). */
   deadReasons: Record<S, DeadReason>;

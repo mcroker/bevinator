@@ -26,6 +26,7 @@ import { STOPPAGES, isExternal, markLabel, removeAllMarks, removeMark } from '..
 import { isSharing } from '../../sync/sync';
 import { say } from '../../flash';
 import { keyFor } from '../../keys';
+import { word } from '../../words';
 import {
   PASS_DEFS, passesShown, needsWhy, nudgeLabel, nudgePoss, nudgeRange, nudgeTo,
   closeNudge, openNudge, setView, suggestedLabel, tagAccept, toggleHideType, toggleOverlay, toggleTagNames,
@@ -100,8 +101,8 @@ export function SetupCard(){
         <input type="time" className="lt-date" value={state.time} onChange={e => setTime(e.target.value)} title="Kick-off. Taken from when the recording started plus the first half's start; change it if it's wrong."/></Check>
       <li className="lt-chk-video"><button className={'lt-setup-video'+(cam?.calibrating ? ' active' : cam && (!cam.calibrated || !cam.attack) ? ' needed' : '')} disabled={!cam} onClick={() => command('calibrate')}>
         {cam?.calibrating ? 'Close video setup' : 'Setup video'}</button>
-        <Info tip="Steps through the video: shows a view of halfway (near and far side), each 22 and the near touchline for you to click on, then asks which way we attack. Each click is a marker you can drag, or clear, later; open it again any time."/></li>
-      <Check ok={!!cam?.calibrated} title="Pitch calibration" text={cam?.calibrated ? 'Done'+(cam.points ? ' · '+cam.points+' of 5 points' : '') : cam ? 'Setup video: halfway, a 22, the touchline' : noCam ? 'Not available: Veo gives no camera data for this recording' : 'Waiting for Veo\'s camera data…'}/>
+        <Info tip={word('setup.videoTip')}/></li>
+      <Check ok={!!cam?.calibrated} title="Pitch calibration" text={cam?.calibrated ? 'Done'+(cam.points ? ' · '+cam.points+' of 5 points' : '') : cam ? word('setup.calibrationTodo') : noCam ? 'Not available: Veo gives no camera data for this recording' : 'Waiting for Veo\'s camera data…'}/>
       <Check ok={!!cam?.attack} title="H1 attack direction" text={cam?.attack ? 'Towards the camera\'s '+cam.attack : cam ? 'Not set' : 'Needs Veo\'s camera data'}>
         <button disabled={!cam} onClick={() => command('toggleAttack')}>Swap</button></Check>
       <li className="lt-chk-mode"><span className="ck">·</span><span className="ct">Workflow</span>
@@ -148,16 +149,16 @@ function reset(){
    scorer, a conversion's kicker and result), ‹ Prev / Next › to step,
    Reject / Accept and move to next. The video reaching one opens it.
    Veo's half starts and ends are its own rows. */
-const CONFIRM_TIP = `Pass 1: every set piece and score, before anything else, whether Veo suggested it (dashed) or it was tagged. The box at the top is the open one; ‹ Prev / Next › (or ${keyFor('prevItem')} ${keyFor('nextItem')}) step through them, each playing from just before, and the one the video reaches opens by itself. A lineout or scrum: pick whose throw or feed it was and who won it, then Accept (${keyFor('accept')}); with where it was still to give, Accept asks for a click on the video (Later, or ${keyFor('reject')}, leaves that for Details). A try: who scored it; a conversion: who kicked it and whether it went over. Reject (${keyFor('reject')}) drops one Veo suggested, for good. Veo's half start and end: Accept or Reject, and Set to video time if Veo has it late. A set piece's winner is who has the ball afterwards in Trace, until your next click. ${keyFor('playPause')} plays and pauses.`;
+const CONFIRM_TIP = word('confirm.tip');
 
 /* ---- Check (pass 3) ---- */
 
 /* What Trace gave, one at a time: the open item in the box (a dead ball
    and why, or a turnover, 22m entry or knock-on made from Trace's clicks,
    with what the catalogue asks of it), every one in the list. */
-const CHECK_TIP = `Pass 3, after Trace: what it gave, one at a time. A dead ball: why it went dead. What fits how play restarted, and by whom, comes first (the likeliest lit), then every other reason; 1–9 pick in that order, or Tag's letter for the same thing (${STOPPAGE_KEYS.filter(r => STOPPAGES[r].key).map(r => (STOPPAGES[r].chip ?? STOPPAGES[r].name)+' '+keyFor(STOPPAGES[r].key!)).join(', ')}); ${keyFor('accept')} takes the guess, lit; ${keyFor('reject')} leaves it for now. A turnover, 22m entry or knock-on Live Tag worked out from Trace's clicks: answer what's marked needed, then Accept (${keyFor('accept')}) or Reject (${keyFor('reject')}). Each plays from just before and stops; Accept goes on to the next still to do.`;
+const CHECK_TIP = word('check.tip', {whyKeys: STOPPAGE_KEYS.filter(r => STOPPAGES[r].key).map(r => (STOPPAGES[r].chip ?? STOPPAGES[r].name)+' '+keyFor(STOPPAGES[r].key!)).join(', ')});
 
-const TIMING_TIP = `A ruck may follow any tackle, so each tackle made plays from a second before it to 8 s after, then pauses. Press ${keyFor('ballOut')} when the ball comes out of the ruck, or ${keyFor('noRuck')} if there was no ruck; the next tackle follows. Shift+${keyFor('ballOut')} first if the ruck formed well after the tackle. ${keyFor('playPause')} plays on, ${keyFor('back5')} ${keyFor('on5')} skip 5 s, ‹ Prev / Next › (${keyFor('prevItem')} ${keyFor('nextItem')}) the previous / next still to time.`;
+const TIMING_TIP = word('timing.tip');
 
 const PLAYERS_TIP = `Each event of the kinds chosen in Setup plays from 2 s before to 4 s after, then pauses. Type the shirt number and press ${keyFor('accept')} (another number adds a second player). ${keyFor('accept')} with nothing typed moves on; ${keyFor('reject')} skips. ${keyFor('playPause')} plays on, ${keyFor('back5')} ${keyFor('on5')} skip 5 s, ‹ Prev / Next › (${keyFor('prevItem')} ${keyFor('nextItem')}) the previous / next still to name.`;
 
@@ -235,15 +236,15 @@ type DiscreteUi = {
 };
 
 const DISCRETE_UI: Record<DiscreteView, DiscreteUi> = {
-  confirm: {className: 'lt-confirm', tip: CONFIRM_TIP, what: 'no set pieces or scores yet', own: () => confirmRow, Actions: ConfirmActions, msg: 'confirm', Head: HalvesHead,
-    listTitle: 'Set pieces and scores', empty: 'Lineouts, scrums, tries and conversions show here: Veo\'s once it has drawn its markers, and any tagged.'},
+  confirm: {className: 'lt-confirm', tip: CONFIRM_TIP, what: word('confirm.what'), own: () => confirmRow, Actions: ConfirmActions, msg: 'confirm', Head: HalvesHead,
+    listTitle: word('confirm.listTitle'), empty: word('confirm.empty')},
   check: {className: 'lt-checkpass', tip: CHECK_TIP, what: 'what Trace gave', own: () => x => ({badge: needsWhy(x as TrackMark) ? 'why?' : ''}),
-    listTitle: 'From Trace', empty: 'Nothing from Trace yet: its dead balls, and the turnovers and 22m entries worked out from its clicks, show here.'},
+    listTitle: 'From Trace', empty: word('check.empty')},
   review: {className: 'review', tip: REVIEW_TIP, what: 'nothing tagged yet', own: detailsDecorate,
     Above: DetailsActions, follow: true, listTitle: 'Every event', empty: 'Nothing tagged yet.'},
-  rucks: {className: 'lt-rucks', tip: TIMING_TIP, what: 'ruck speed', msg: 'ruck',
+  rucks: {className: 'lt-rucks', tip: TIMING_TIP, what: word('timing.what'), msg: 'ruck',
     own: () => x => { const e = x as TagEvent; return {badge: e.dur != null ? e.dur.toFixed(1)+' s' : '', buttons: <button onClick={() => removeEvent(e.id)} title="Remove">✕</button>}; },
-    listTitle: 'Tackles', empty: 'No tackles tagged against the video yet.'},
+    listTitle: word('timing.listTitle'), empty: word('timing.empty')},
   players: {className: 'lt-players', tip: PLAYERS_TIP, what: 'who was involved', msg: 'players',
     own: () => x => ({buttons: playerChips(x as TagEvent)}),
     listTitle: 'To name', empty: 'Nothing to name yet: events of the kinds chosen in Setup show here.'},
@@ -256,7 +257,7 @@ function HalvesHead(){
   const ws = halfWhistles();
   if(!halvesMissing() && !ws.some(w => w.mark && veoPending(w.mark))) return null;
   return <div className="lt-halves">
-    <h4>Halves first <Info tip={'Which half a moment is in says which way we attack, so whose every try, conversion and set piece is. Veo hasn\'t marked them all: find each missing one on the video (Go near jumps to roughly where it should be) and press Mark here at the kick-off or the final whistle. Veo\'s own are confirmed first.'}/></h4>
+    <h4>Halves first <Info tip={word('confirm.halvesTip')}/></h4>
     <ul className="lt-check">{ws.map(w => {
       const m = w.mark, pending = !!m && veoPending(m);
       return <Check key={w.name} ok={!!m && !pending} title={w.name}
@@ -311,7 +312,7 @@ function DiscreteList({view}: {view: DiscreteView}){
 
 /* Clicks go on the video itself, which keeps playing; the panel shows
    what holds now and the latest changes, to undo a slip. */
-const TRACK_TIP = `Pass 2, at speed. Click where the ball is: a plain click for our ball, Shift+click for theirs, Ctrl+click for nobody's (a loose ball, a contest). That is the ball live: it starts the half if needed and restarts the clock. When the ball goes dead press ${keyFor('dead')} (or Ball dead in the panel); while it's dead, ${keyFor('kick')} (or Kick in the panel) marks a penalty kicked to touch or a shot at goal, so Tag plays it; ${keyFor('restart')} (or Restart) is the restart kick after a conversion or penalty goal. ${keyFor('clock')} stops and starts the clock (the whistle); Half start and Half-time are under them. ${keyFor('playPause')} plays and pauses; ${keyFor('nextItem')} jumps to Veo's next event (the scrum, lineout, try…), ${keyFor('prevItem')} back to the one before. Veo's lineouts and scrums restart play by themselves; otherwise your next click does. The zone shades on the video: blue our ball, red theirs, yellow nobody's or clock stopped, grey dead. ${keyFor('back5')} ${keyFor('on5')} skip 5 s.`;
+const TRACK_TIP = word('track.tip');
 
 function Nudge(){
   const n = state.nudge;
@@ -410,7 +411,7 @@ function tagRow(x: Item): Partial<LogRow> {
 function TagList(){
   useStore();
   return <MatchList list="tag" todo={tagTodo} decorate={tagRow} className="lt-track-log" empty="Nothing tagged against the video yet."
-    title={<>Tagged so far <Info tip="Tap a row to play from it. Dashed rows still want something, however they were tagged: a suggestion Live Tag worked out (✓ takes it), or a question such as whose penalty it was. Each says which pass will ask it. ⇆ moves a suggestion's time; once moved, it stays put when Track changes."/></>}
+    title={<>Tagged so far <Info tip={word('tag.taggedTip')}/></>}
     above={<><Nudge/><p className="lt-vidmap-msg"><Msg k="nudge"/></p></>}/>;
 }
 

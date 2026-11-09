@@ -20,6 +20,7 @@ import { PASS_DEFS, canScan, halfNow, itemNav, jumpItem, jumpOf, nextToDo, passN
 import { PLAY_FILTERS, filterSpans, passProgress, playFilter, setPlayFilter, spanLength } from '../play';
 import { ZONES, attacksLeft, contextAt, gameSpans, zoneName } from '../../track';
 import { windowOpen } from '../../windows';
+import { word } from '../../words';
 
 const RATES = [1, 1.5, 2, 3];
 
@@ -150,7 +151,7 @@ export function PlayBar(){
         title={'Speed: '+rates.map(r => r+'×').join(' · ')+' (click for the next)'}>{rate}×</button>
       {PASS_DEFS[state.view].scanRestart && canScan() && <button data-usage="scan" className={'lt-scan'+(state.scan ? ' active' : '')} onClick={scanRestart}
         title={state.scan ? 'Scanning for the restart: click to stop, back to the speed from before (Restart: seen it, back a few seconds)'
-          : 'After a score: play on fast to find the restart (past Veo\'s conversion after a try)'}>⏩ Restart</button>}
+          : word('scan.buttonTitle')}>⏩ Restart</button>}
     </div>
   </div>;
 }

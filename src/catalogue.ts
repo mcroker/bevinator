@@ -160,7 +160,9 @@ export interface Def {
   /** Placed on the pitch: in Details (pass 4), or Confirm for a set piece. */
   locate?: {steps: Step[]; when?: When};
   /** Its ruck timed in Timing (pass 5). */
-  timed?: {when?: When};
+  /** `name`: what's timed after it, when it isn't the event itself (a
+      tackle's ruck), for its label ("ruck 2.4 s"). */
+  timed?: {when?: When; name?: string};
   /** Players (pass 7) can name who was involved: 'always' in every
       workflow (the scores), 'on' in Default too, 'offered' only in Full
       (and each a chip in Custom's settings). */
@@ -485,8 +487,12 @@ export const metresGained = (e: TagEvent) => e.pos && e.end ? (e.pos.y - e.end.y
 export const metresLong = (e: TagEvent) => e.pos && e.end ? Math.hypot(e.end.x - e.pos.x, e.end.y - e.pos.y) / 10 : null;
 
 function measureLabel(e: TagEvent): string {
-  if(e.type === 'ruck') return e.dur != null ? e.dur.toFixed(1)+' s' : 'timing…';
-  if(e.type === 'tackle') return e.dur != null ? 'ruck '+e.dur.toFixed(1)+' s' : '';
+  // Timed: on itself (an older build's ruck), or what follows it (a tackle's ruck).
+  const timed = def(e.type).timed;
+  if(timed){
+    if(e.dur != null) return (timed.name ? timed.name.toLowerCase()+' ' : '')+e.dur.toFixed(1)+' s';
+    return timed.name ? '' : 'timing…';
+  }
   const gain = metresGained(e);
   if(gain === null) return '';
   if(e.type === 'kick') return Math.round(metresLong(e)!)+' m, '+(gain >= 0 ? '+' : '')+Math.round(gain)+' m territory';
