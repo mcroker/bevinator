@@ -96,8 +96,8 @@ describe('Confirm', () => {
   });
 
   // Veo's markers are re-read every 2 s: until then a half marker just
-  // rejected is still among them, and Accept all takes it back.
-  test.fails('a half marker just rejected stays rejected through Accept all', async () => {
+  // rejected is still among them, and Accept all once took it back.
+  test('a half marker just rejected stays rejected through Accept all', async () => {
     const v = await simVeo(HALVES);
     v.view('confirm');
     nextToDo('confirm');

@@ -13,6 +13,9 @@ type Raw = Record<string, unknown>;
 const isObj = (v: unknown): v is Raw => !!v && typeof v === 'object';
 const num = (v: unknown, lo: number, hi: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null;
+/** A shirt number, 1 to 99, or null: one out of range is dropped, not
+    clamped onto another player's (0 isn't a second 1). */
+const shirt = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 99 ? v : null;
 const word = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9]{1,40}$/.test(v) ? v : null;
 const colour = (v: unknown) => typeof v === 'string' && /^#[0-9A-Fa-f]{6}$/.test(v) ? v : '#E8452C';
 const SHAPES: MarkerShape[] = ['triangle','diamond','rect','hept','cross','circle'];
@@ -220,8 +223,8 @@ export function cleanCamera(v: unknown): CameraSetup {
 export function cleanSquad(v: unknown): {num: number; name: string}[] {
   if(!Array.isArray(v)) return [];
   return v.flatMap(p => {
-    const n = isObj(p) ? num(p.num, 1, 99) : null;
-    if(n === null || !Number.isInteger(n)) return [];
+    const n = isObj(p) ? shirt(p.num) : null;
+    if(n === null) return [];
     return [{num: n, name: isObj(p) && typeof p.name === 'string' ? p.name.slice(0, 40) : ''}];
   }).slice(0, 60);
 }
@@ -232,8 +235,8 @@ const count = (v: unknown) => { const n = num(v, 0, 999); return n === null ? nu
 function cleanCardTeam(v: unknown): CardTeam {
   const t = isObj(v) ? v : {};
   const players = Array.isArray(t.players) ? t.players.flatMap(p => {
-    const n = isObj(p) ? num(p.num, 1, 99) : null;
-    if(n === null || !Number.isInteger(n)) return [];
+    const n = isObj(p) ? shirt(p.num) : null;
+    if(n === null) return [];
     return [{num: n, name: text((p as Raw).name, 40), ...((p as Raw).fr === true ? {fr: true} : {})}];
   }).slice(0, 40) : [];
   return {name: text(t.name, 80), pts: count(t.pts), tries: count(t.tries), players};

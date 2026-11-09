@@ -112,7 +112,9 @@ export const track = (fn: () => TrackMark | null) => () => trackSay(fn());
    each is the evidence for an event (infer.ts veoEvents), and Confirm asks
    about the event, as of one tagged by hand. */
 export const veoChoice = (m: TrackMark) => /^veo-half-/.test(m.id);
-export const veoPending = (m: TrackMark) => veoChoice(m) && !state.accepted.includes(m.id);
+/* Rejected is decided too: until Veo's markers are next read (every 2 s)
+   a half marker just rejected is still in state.external. */
+export const veoPending = (m: TrackMark) => veoChoice(m) && !state.accepted.includes(m.id) && !state.dismissed.includes(m.id);
 export function veoConfirm(ms: TrackMark[], ok: boolean){
   for(const id of ms.filter(veoChoice).map(m => m.id)){
     state.accepted = state.accepted.filter(x => x !== id);

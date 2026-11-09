@@ -107,9 +107,9 @@ describe('the match\'s own fields', () => {
     expect(cleanCard(null)).toBeNull();
   });
 
-  // A shirt number out of range is clamped (num(v, 1, 99)), not dropped as
-  // an event's players' are: shirt 0 becomes a second number 1, 100 a 99.
-  test.fails('a shirt number out of range is dropped, not made another player\'s', () => {
+  // A shirt number out of range is dropped, as an event's players' are
+  // (it was once clamped: shirt 0 a second number 1, 100 a 99).
+  test('a shirt number out of range is dropped, not made another player\'s', () => {
     expect(cleanSquad([{num: 1, name: 'A'}, {num: 0, name: 'B'}, {num: 100, name: 'C'}])).toEqual([{num: 1, name: 'A'}]);
   });
 
