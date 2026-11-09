@@ -275,8 +275,18 @@ export function deadSpans(half: Half): {half: HalfNum; start: number; end: numbe
     every position or ball-live. Padded a little (2 s before the restart,
     1 s after the whistle) so nothing is clipped. Untracked, it's all live. */
 export function liveSpans(duration: number): {start: number; end: number}[] {
-  const ms = marksIn('all').slice().sort((a, b) => a.t - b.t);
-  if(!ms.length) return [{start: 0, end: duration}];
+  const marks = marksIn('all');
+  if(!marks.length) return [{start: 0, end: duration}];
+  // A penalty or free kick (its type's `deadBall`) is a whistle here even
+  // when Trace has none for it (tagged in Tag alone): Live goes from it
+  // straight on to the tap or the restart, Trace's next click. Here only,
+  // not in Trace's play, as Trace may yet mark the whistle itself.
+  const whistles: TrackMark[] = state.events.flatMap(e => {
+    const t = def(e.type)?.deadBall && !isSuggested(e) ? eventSeconds(e) : null;
+    return t === null ? [] : [{id: e.id, event: e.id, t, half: e.half, time: e.time, kind: 'ball' as const, value: 'dead'}];
+  });
+  // A whistle before a click at the same moment, so the click restarts play.
+  const ms = [...marks, ...whistles].sort((a, b) => a.t - b.t || (b.kind === 'ball' && b.value === 'dead' ? 1 : 0) - (a.kind === 'ball' && a.value === 'dead' ? 1 : 0));
   const out: {start: number; end: number}[] = [];
   let from: number | null = null;
   for(const m of ms){
