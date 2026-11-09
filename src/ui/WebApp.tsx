@@ -3,6 +3,7 @@
    windows can be open on one match (session/web.ts). */
 
 import { state } from '../state';
+import { capture } from '../workflow';
 import { useStore } from './hooks';
 import { Header, Scorebar, Tabs, TimeBar, UndoBar } from './Top';
 import { AttackPanel, DefencePanel, ScoringPanel, SetPiecePanel } from './TagPanels';
@@ -16,7 +17,7 @@ import { MatchBar } from './Matches';
 
 /** The mode classes the stylesheet keys off. */
 export const modeClasses = () =>
-  (state.tagMode === 'detailed' ? ' detailed' : '')+(state.workflow === 'reduced' ? ' reduced-flow' : '')+(state.currentHalf === 'all' ? ' viewonly' : '');
+  (state.tagMode === 'detailed' ? ' detailed' : '')+(capture().passes.includes('track') ? '' : ' no-trace')+(state.currentHalf === 'all' ? ' viewonly' : '');
 
 export function WebApp(){
   useStore();

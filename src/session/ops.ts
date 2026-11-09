@@ -5,15 +5,15 @@
    receives through the sanitiser, as it would a file. */
 
 import { state } from '../state';
-import type { CameraSetup, MapItem, MatchCard, Observations, Player, Snapshot, TagEvent, TrackMark, Workflow } from '../types';
+import type { CameraSetup, Capture, MapItem, MatchCard, Observations, Player, Snapshot, TagEvent, TrackMark, Workflow } from '../types';
 import {
-  cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanName, cleanSquad, cleanSummary, cleanTypes, cleanVeoTimes, cleanDate, cleanTime,
+  cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanName, cleanSquad, cleanSummary, cleanVeoTimes, cleanWorkflow, cleanCapture, cleanDate, cleanTime,
 } from '../sanitize';
 import { applySharedClock, type SharedClock } from '../clock';
 import { validId } from '../ids';
 
 /** Fields of the match itself (the match document, on a shared match).
-    workflow, genInDeck and playerTypes stay on this device. */
+    genInDeck stays on this device. */
 export interface MatchFields {
   team?: string; opp?: string;
   squad?: Player[];
@@ -22,8 +22,8 @@ export interface MatchFields {
   observations?: Observations; observationsTouched?: boolean;
   clock?: SharedClock;
   workflow?: Workflow;
+  custom?: Capture | null;
   genInDeck?: Record<string, boolean>;
-  playerTypes?: string[];
   camera?: CameraSetup;
   card?: MatchCard | null;
   summary?: string;
@@ -142,7 +142,7 @@ export function applyMatchFields(f: MatchFields){
     state.observations = {defence: cleanLines(o.defence), attack: cleanLines(o.attack), setpiece: cleanLines(o.setpiece), kicking: cleanLines(o.kicking)};
   }
   if(f.clock && typeof f.clock === 'object') applySharedClock(f.clock);
-  if(f.workflow === 'full' || f.workflow === 'reduced') state.workflow = f.workflow;
+  if('workflow' in f){ const w = cleanWorkflow(f.workflow); if(w) state.workflow = w; }
+  if('custom' in f) state.custom = cleanCapture(f.custom);
   if('genInDeck' in f) state.genInDeck = cleanGenInDeck(f.genInDeck);
-  if('playerTypes' in f){ const t = cleanTypes(f.playerTypes); if(t) state.playerTypes = t; }
 }

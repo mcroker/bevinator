@@ -1,8 +1,7 @@
 import type { UndoEntry } from './undo';
 import type { WinKind } from './windowDefs';
-import type { CameraSetup, EventType, Half, MatchCard, Observations, PitchMap, Player, TagEvent, TagMode, TrackMark, Workflow, ZoneKey } from './types';
+import type { CameraSetup, Capture, EventType, Half, MatchCard, Observations, PitchMap, Player, TagEvent, TagMode, TrackMark, Workflow, ZoneKey } from './types';
 import { MAP_COLOURS } from './maps/tools';
-import { EVENT_TYPES, def } from './catalogue';
 
 /** The extension's passes (views), in order. */
 /* The extension's passes (ext/passes.ts PASSES), by their keys in code:
@@ -40,7 +39,8 @@ function initialState(){ return {
   opp: '',
   date: '',     // the match's date, YYYY-MM-DD ('' unknown; the extension takes it from the video source) (shared)
   time: '',     // its kick-off, HH:MM local ('' unknown; the extension takes it from the video source at H1 start) (shared)
-  workflow: 'full' as Workflow, // 'reduced' (Simplified) skips Track (1), Locate (4), Rucks (5) and Players (6)
+  workflow: 'full' as Workflow, // what the match captures: a preset of the sport's, or Custom (workflow.ts; shared)
+  custom: null as Capture | null, // Custom's settings, kept while another is chosen (shared)
   clockSeconds: 0,
   clockRunning: false,
   maps: [] as PitchMap[],
@@ -54,8 +54,6 @@ function initialState(){ return {
   camera: {} as CameraSetup,     // the extension's calibration and H1 attack (shared)
   squad: [] as Player[],          // pass 6: numbers and names for this match (shared)
   card: null as MatchCard | null,  // the RFU match card, if one was imported (matchcard.ts; shared)
-  // Pass 6 asks who for these; a new match ticks the catalogue's players: 'on'.
-  playerTypes: EVENT_TYPES.filter(t => def(t).players === 'on') as string[],
   observations: {defence:[], attack:[], setpiece:[], kicking:[]} as Observations,
   observationsTouched: false,
   summary: '',  // the Report's key messages, typed by hand (shared)
@@ -134,6 +132,7 @@ function initialState(){ return {
   filtersOpen: false,   // the filters (what plays, what's listed), behind their button
   viewOpen: false,      // the view options (what's drawn over the video), a pop-over in the panel's top bar
   windowsMenu: false,   // Windows ▾ in the panel's top bar: every window beside the panel
+  workflowOpen: false,  // Custom workflow's settings, a pop-up from Setup (or the web's header)
   listTime: {track: 3} as Partial<Record<ListId, number>>, // each list spaced by time: px per second, 0 or unset stacked (ui/timeLayout.tsx); Trace starts in Time
   activeMapId: null as string | null,
   mapTool: 'ruck',

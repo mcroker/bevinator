@@ -47,9 +47,22 @@ export interface TagEvent {
 
 export type TagMode = 'quick' | 'detailed';
 /** The lists that can be spaced by time (ui/timeLayout.tsx). */
-/** Full: passes 1–5 (Track, Tag, Review, Measure, Players). Simplified,
-    stored as 'reduced': passes 2 and 3 (Tag, Review). */
-export type Workflow = 'full' | 'reduced';
+/** The match's workflow (workflow.ts): one of the sport's presets
+    (`sport().workflows`), or Custom, its own Capture (`state.custom`).
+    Older builds stored Simple as 'reduced' (read as 'simple'). */
+export type Workflow = 'simple' | 'full' | 'custom';
+export type Preset = Exclude<Workflow, 'custom'>;
+
+/** What a workflow captures: the tabs shown (view keys; Setup and Report
+    always), the types Locate places (of those with the catalogue's
+    `locate`), the types Players names (of PLAYER_TYPES), and the details
+    not asked ('type.key', e.g. 'penalty.reason'). */
+export interface Capture {
+  passes: string[];
+  locate: string[];
+  players: string[];
+  off: string[];
+}
 
 /* Pass 1 (track.ts): the state of play, as the points where it changes.
    Each lasts until the next change of the same kind, and an event takes
@@ -155,12 +168,15 @@ export interface Snapshot {
   observations: Observations;
   observationsTouched: boolean;
   tagMode?: TagMode;
-  workflow?: Workflow;
+  workflow?: Workflow | 'reduced';
+  /** Custom's settings (workflow 'custom'). */
+  custom?: Capture | null;
   genInDeck?: Record<string, boolean>;
   squad?: Player[];
   dismissed?: string[];
   accepted?: string[];
   veoTimes?: Record<string, number>;
+  /** Older builds: the types Players asked about (now the workflow's `players`). */
   playerTypes?: string[];
   camera?: CameraSetup;
   card?: MatchCard | null;

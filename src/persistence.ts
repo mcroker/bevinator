@@ -2,11 +2,12 @@ import { oppName, state, teamName } from './state';
 import { changed, subscribe } from './store';
 import { FILE_FORMAT, FILE_FORMATS_ACCEPTED, FILE_VERSION, STORAGE_KEY } from './constants';
 import type { PitchMap, Snapshot, TagEvent, TrackMark } from './types';
-import { cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanProgress, cleanSquad, cleanSummary, cleanTypes, cleanVeoTimes, cleanDate, cleanTime } from './sanitize';
+import { cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanProgress, cleanSquad, cleanSummary, cleanVeoTimes, cleanDate, cleanTime } from './sanitize';
 import { validId } from './ids';
 import { toggleClock } from './clock';
 import { keepTagMode, setHalf } from './tagging';
 import { defaultMaps } from './maps/tools';
+import { readWorkflow } from './workflow';
 import { isSharing, sharedCode } from './sync/sync';
 import { isHost, publish, syncAll } from './session/link';
 import { flash } from './flash';
@@ -35,12 +36,12 @@ export function snapshot(): Snapshot {
     observationsTouched: state.observationsTouched,
     tagMode: state.tagMode,
     workflow: state.workflow,
+    custom: state.custom,
     genInDeck: state.genInDeck,
     squad: state.squad,
     dismissed: state.dismissed,
     accepted: state.accepted,
     veoTimes: state.veoTimes,
-    playerTypes: state.playerTypes,
     camera: state.camera,
     card: state.card,
     summary: state.summary,
@@ -64,7 +65,7 @@ export function applySnapshot(st: Partial<Snapshot>){
   state.opp = cleanName(st.opp);
   setHalf(st.currentHalf === 'all' ? 'all' : st.currentHalf === 2 ? 2 : 1, true);
   state.tagMode = st.tagMode === 'detailed' ? 'detailed' : 'quick';
-  state.workflow = st.workflow === 'reduced' ? 'reduced' : 'full';
+  ({workflow: state.workflow, custom: state.custom} = readWorkflow(st.workflow, st.custom, st.playerTypes));
   state.genInDeck = cleanGenInDeck(st.genInDeck);
   state.measureId = state.openRuckId = null;
   state.reviewId = null;
@@ -93,8 +94,6 @@ export function applySnapshot(st: Partial<Snapshot>){
   state.date = cleanDate(st.date);
   state.time = cleanTime(st.time);
   state.progress = cleanProgress(st.progress);
-  const types = cleanTypes(st.playerTypes);
-  if(types) state.playerTypes = types;
   changed();
 }
 

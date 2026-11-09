@@ -1,0 +1,142 @@
+MATCH TAGGING SUMMARY
+Team vs Opposition
+================================
+
+-- HALF 1 --
+
+SCORING
+  Score: 0 — 0
+  Team: 0 tries, 0 conversions, 0 penalties
+  Opposition: 0 tries, 0 conversions, 0 penalties
+  Our penalties taken as: 1 kick to touch
+
+DEFENCE
+  Tackle success: n/a
+  Opposition PAPDA: n/a
+  Penalties conceded: 0
+  Turnovers won/lost: 0/0
+  Opposition carries: 0
+  Gainline conceded: n/a
+  Opposition line breaks: 0
+  Opposition 22m entries: 0
+
+ATTACK
+  Gainline success: 0% (0 of 0 carries)
+  Carries: 0
+  Line break %: n/a
+  Handling errors: 0
+  22m entries: 0
+  Points per 22m entry: n/a
+  Team PAPDA: n/a
+
+SET PIECE
+  Lineouts won/lost: 0/0
+  Scrums won/lost: 0/0 (won against head: 0)
+
+KICKING (from hand)
+  KPAO % (Kick with Positive Attacking Outcome): n/a
+  Kicks from hand: 0
+  No advantage: 0
+  Outcomes
+    22m Entry: 0
+    Territorial Gain: 0
+    Turnover Won: 0
+    Points: 0
+    Penalty For: 0
+    Opposition Error: 0
+    Ball Retained: 0
+
+-- HALF 2 --
+
+SCORING
+  Score: 0 — 0
+  Team: 0 tries, 0 conversions, 0 penalties
+  Opposition: 0 tries, 0 conversions, 0 penalties
+
+DEFENCE
+  Tackle success: n/a
+  Opposition PAPDA: n/a
+  Penalties conceded: 1
+  Turnovers won/lost: 0/0
+  Opposition carries: 0
+  Gainline conceded: n/a
+  Opposition line breaks: 0
+  Opposition 22m entries: 0
+
+ATTACK
+  Gainline success: 0% (0 of 0 carries)
+  Carries: 0
+  Line break %: n/a
+  Handling errors: 0
+  22m entries: 0
+  Points per 22m entry: n/a
+  Team PAPDA: n/a
+
+SET PIECE
+  Lineouts won/lost: 0/0
+  Scrums won/lost: 0/0 (won against head: 0)
+
+KICKING (from hand)
+  KPAO % (Kick with Positive Attacking Outcome): n/a
+  Kicks from hand: 0
+  No advantage: 0
+  Outcomes
+    22m Entry: 0
+    Territorial Gain: 0
+    Turnover Won: 0
+    Points: 0
+    Penalty For: 0
+    Opposition Error: 0
+    Ball Retained: 0
+
+-- FULL MATCH --
+
+SCORING
+  Score: 0 — 0
+  Team: 0 tries, 0 conversions, 0 penalties
+  Opposition: 0 tries, 0 conversions, 0 penalties
+  Our penalties taken as: 1 kick to touch
+
+DEFENCE
+  Tackle success: n/a
+  Opposition PAPDA: n/a
+  Penalties conceded: 1
+  Turnovers won/lost: 0/0
+  Opposition carries: 0
+  Gainline conceded: n/a
+  Opposition line breaks: 0
+  Opposition 22m entries: 0
+
+ATTACK
+  Gainline success: 0% (0 of 0 carries)
+  Carries: 0
+  Line break %: n/a
+  Handling errors: 0
+  22m entries: 0
+  Points per 22m entry: n/a
+  Team PAPDA: n/a
+
+SET PIECE
+  Lineouts won/lost: 0/0
+  Scrums won/lost: 0/0 (won against head: 0)
+
+KICKING (from hand)
+  KPAO % (Kick with Positive Attacking Outcome): n/a
+  Kicks from hand: 0
+  No advantage: 0
+  Outcomes
+    22m Entry: 0
+    Territorial Gain: 0
+    Turnover Won: 0
+    Points: 0
+    Penalty For: 0
+    Opposition Error: 0
+    Ball Retained: 0
+
+-- EVENT LOG --
+[04:03] H1 — Lineout · to review
+[00:20] H1 — Tackle · Made
+[00:35] H1 — Team Pass
+[00:50] H1 — Penalty · conceded by them · Kick to touch
+[01:30] H1 — Handling Error
+[01:00] H2 — Penalty · conceded by us · Tap

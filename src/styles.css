@@ -167,7 +167,7 @@ header{
 .app.detailed .q-only, .app:not(.detailed) .d-only{display:none;}
 /* Pass 1's ball live / dead, beside the clock. */
 .clockbtn.ball-tog{color:var(--positive);}
-.reduced-flow .ball-tog{display:none;}
+.no-trace .ball-tog{display:none;}
 .clockbtn.ball-tog.off{color:var(--negative); border-color:rgba(232,69,44,0.5);}
 .timebar .info.hint{margin-left:auto;}
 
@@ -446,6 +446,28 @@ details.note p{margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1
   font-family: 'Barlow'; font-size: 11.5px; padding: 1px 8px; cursor: pointer;
 }
 .lt-ltype.off{ color: var(--muted); opacity: 0.6; }
+/* A pop-up (ui/common.tsx Popup): over the panel in the extension, by
+   its parent; Custom's settings over the page on the web. */
+.lt-pop-shade{ position: fixed; inset: 0; z-index: 40; }
+.lt-pop{
+  position: absolute; top: calc(100% + 6px); left: 12px; right: 12px; z-index: 41;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-alt);
+  box-shadow: 0 6px 20px rgba(0,0,0,.4);
+  font: 500 12.5px Barlow, sans-serif; letter-spacing: normal; text-transform: none;
+}
+.lt-addpop-head{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;
+  font: 700 12px 'Barlow Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+.lt-addpop-head button{ background: none; border: 1px solid var(--line); color: var(--text); font: 600 12px Barlow, sans-serif; padding: 4px 12px; border-radius: 6px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.lt-pop.lt-wfpop{ position: fixed; top: 60px; left: 50%; right: auto; transform: translateX(-50%);
+  width: min(680px, calc(100vw - 32px)); max-height: calc(100vh - 100px); overflow-y: auto; }
+/* Custom workflow's settings (ui/WorkflowPopup.tsx): chips, as the type filters. */
+.wf-from{ display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.wf-from button{ background: none; border: 1px solid var(--line); color: var(--text); border-radius: 6px; font: 600 12px Barlow, sans-serif; padding: 3px 10px; cursor: pointer; }
+.wf-type{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; padding: 4px 0; border-top: 1px solid var(--line); }
+.wf-type > b{ flex: 0 0 120px; font: 600 12.5px Barlow, sans-serif; color: var(--text); }
+.lt-ltype.fixed{ cursor: default; }
+.wf-pick{ display: inline-flex; gap: 6px; align-items: center; }
+.wf-edit{ background: none; border: 1px solid var(--line); color: var(--text); border-radius: 6px; font: 600 12px Barlow, sans-serif; padding: 3px 10px; cursor: pointer; }
 /* A list's filter: its type chips, then All / None / Default and Only to do. */
 .lt-listfilter{ margin: 0 0 6px; }
 .lt-listfilter-row{ display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; font-size: 12.5px; color: var(--muted); }

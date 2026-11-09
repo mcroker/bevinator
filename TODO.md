@@ -2,6 +2,14 @@
 
 ## Needs doing
 
+- [ ] **Workflows per sport: Simple / Full / Custom** (9 Nov 2026; `src/workflow.ts`, `sports/rugby/workflows.ts`, `ui/WorkflowPopup.tsx`; plan `~/.claude/plans/crispy-yawning-pelican.md`). A workflow says which tabs show, which types are placed and named, and which details are asked (Simple drops a penalty's offence and a handling error's kind). Custom is a pop-up of chips, which replaces Setup's "Players asks who for". It's on the match, shared. Typechecked, tests pass (`test/unit/workflow.test.ts`, the `sim-simple` match), other snapshots unchanged. Checked in the harness: Simple's four tabs; Custom from Simple with the Players tab and Penalty › Players on; a follower window follows. **Still to do:**
+  - ~~Deploy `firestore.rules`~~ (deployed 9 Nov 2026: `workflow` and `custom` on the match doc).
+  - Check a second device on a club match follows a change.
+  - Look at the web build's header toggle and pop-up (needs signing in), and Review following the details.
+  - Check the StreamDock pad drops a detail that's off.
+  - A workflow changed on another device doesn't move this window off a pass it no longer shows (`keepShownPass` runs only where it's chosen).
+  - The web build has no Players pass, but the pop-up still offers the Players chips and tabs there.
+
 - [ ] **Video sources: Veo behind `VideoSource` / `Player`; the match's kick-off time** (9 Nov 2026; `ext/source.ts`, `ext/host.ts`, `ext/cues.ts` (was `veoMarks.ts`), `ext/veoCamera.ts`, `VEO` in `ext/veo.ts`; plan `~/.claude/plans/gogo-encapsulated-feigenbaum.md`). The host runs any source through one interface, with capabilities for cues, match info, camera and page layout. `content.ts` keeps only the extension's wiring, and the harness is a second source (`FAKE`) through the same host. A new match field `time` (HH:MM) beside `date`. Both are defaulted from the source's records: Veo's recording start (`end − duration` from its match API) plus H1 start. They follow a corrected H1 start, but never overwrite a typed value.
   - Done: 51 tests pass. Snapshots changed only by the new `cue` field on Veo's marks. Typecheck and all three builds pass.
   - Checked in the harness: opens on Confirm with Setup done; kick-off 10:01, moved to 10:02 by Set to video time on H1 start; a typed time kept when H1 moved back; the follower window has the same date, time and clock.

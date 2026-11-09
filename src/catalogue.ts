@@ -12,7 +12,7 @@
    sport()); this file is what it means and the code that reads it.
 ---------------------------------------------------------------- */
 
-import type { KickOutcomeKey, TagEvent } from './types';
+import type { Capture, KickOutcomeKey, TagEvent } from './types';
 import type { KeyAction } from './keys';
 import { KICK_OUTCOMES } from './constants';
 import { sport, type RugbyStoppage, type RugbyType } from './sports';
@@ -295,9 +295,35 @@ export function winnerOf(t: EventType, outcome: string | undefined): Side | 'non
 }
 /** The outcome saying this side came away with the ball. */
 export const winnerOutcome = (t: EventType, side: Side | 'none') => def(t).winner?.[side];
+/* ---- what the match's workflow captures (workflow.ts) ----
+   The workflow lives on state, which this file can't read (state reads
+   the catalogue), so workflow.ts hands it in as a getter. Without one,
+   everything the catalogue asks is captured (Full). */
+let captureOf: () => Capture | undefined = () => undefined;
+export const setCaptureSource = (f: () => Capture) => { captureOf = f; };
+const capSets = new WeakMap<Capture, {off: Set<string>; locate: Set<string>}>();
+function captured(){
+  const c = captureOf();
+  if(!c) return undefined;
+  let s = capSets.get(c);
+  if(!s) capSets.set(c, s = {off: new Set(c.off), locate: new Set(c.locate)});
+  return s;
+}
+/** This detail is asked in the match's workflow. */
+export const attrOn = (t: EventType, key: string) => !captured()?.off.has(t+'.'+key);
+/** This type is placed (Locate) in the match's workflow. */
+export const locates = (t: EventType) => { const s = captured(); return !s || s.locate.has(t); };
+/** The type's Locate, if the workflow places it. Its `option` step goes
+    with the detail it fills. */
+export function locateOf(t: EventType): {steps: Step[]; when?: When} | undefined {
+  const l = def(t).locate;
+  if(!l || !locates(t)) return undefined;
+  return l.steps.includes('option') && !attrOn(t, 'option') ? {...l, steps: l.steps.filter(s => s !== 'option')} : l;
+}
+
 /** What Locate asks of this event; none if it isn't placed. */
 export function locateSteps(e: TagEvent): Step[] {
-  const l = def(e.type).locate;
+  const l = locateOf(e.type);
   return l && meets(e, l.when) ? l.steps : [];
 }
 /** Timing (pass 5) times a ruck on this event. */
@@ -320,7 +346,8 @@ export const needsReview = (e: TagEvent) => hasOutcomes(e.type) && !e.outcome;
 export const openQuestions = (e: TagEvent) => liveAttrs(e).filter(a => (a.required || e.needs?.includes(a.key) || def(e.type).ask?.details?.includes(a.key)) && !e.attrs?.[a.key]);
 
 /** What a pass asks of a type, in order (the catalogue's `ask`). */
-export const asks = (t: EventType, pass: 'confirm' | 'check' | 'details'): AskField[] => def(t).ask?.[pass] ?? [];
+export const asks = (t: EventType, pass: 'confirm' | 'check' | 'details'): AskField[] => (def(t).ask?.[pass] ?? [])
+  .filter(f => f === 'outcome' || (f === 'pos' ? locates(t) : attrOn(t, f)));
 /** Anything Review still wants: a suggestion to take or reject (an app-made
     event, or a guessed outcome), the outcome, or a question it raised. */
 export const needsInfo = (e: TagEvent) => !isRejected(e) && (!!e.auto || needsReview(e) || openQuestions(e).length > 0);
@@ -382,8 +409,9 @@ export const optionName = (t: EventType, key: string, v: string) => {
 };
 
 /** The details that apply to the event as it stands: its outcome (`when`),
-    and anything else they depend on (`if`). */
-export const liveAttrs = (e: TagEvent) => def(e.type).attrs.filter(a =>
+    and anything else they depend on (`if`); not those the match's
+    workflow leaves out. */
+export const liveAttrs = (e: TagEvent) => def(e.type).attrs.filter(a => attrOn(e.type, a.key) &&
   (!a.when || valuesOf(e.outcome).some(o => a.when!.includes(o))) && (!a.if || meets(e, a.if)));
 
 /** Does the event fit a Quick button (or a stats bucket)? */

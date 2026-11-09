@@ -7,9 +7,9 @@
    or `pos` (where it was: the Where row). Which fields a pass shows is
    the catalogue's `ask` (Confirm, Check), or all of an event's (Details). */
 
-import { state } from './state';
+import { namesPlayers } from './workflow';
 import type { EventType, TagEvent } from './types';
-import { asks, attrOpts, def, pickValue, valuesOf, US_THEM, isRejected, isSuggested, isTimed, liveAttrs, needsReview, openQuestions, roleKey, winnerOf, winnerOutcome, type AskField, type Tone } from './catalogue';
+import { asks, attrOpts, def, pickValue, valuesOf, US_THEM, isRejected, isSuggested, attrOn, isTimed, liveAttrs, locateOf, needsReview, openQuestions, roleKey, winnerOf, winnerOutcome, type AskField, type Tone } from './catalogue';
 import { offenderAtAdvantage } from './track';
 import { pendingStep, ruckDone } from './measure';
 import { getVideo } from './session/video';
@@ -66,7 +66,7 @@ export function detailFields(e: TagEvent): AskField[] {
    Queue and the count in the tab's title go by. What a type is asked at
    each stage is the catalogue's (`ask.confirm` / `ask.check`, its
    outcomes, required details and `locate` for Details, `timed` for
-   Timing); Players asks the types chosen in Setup. A new stage, or a type
+   Timing); Players asks the types the match's workflow names (workflow.ts). A new stage, or a type
    asked something new, is an entry there, not a branch in a pass. */
 
 export type Stage = 'confirm' | 'check' | 'details' | 'timing' | 'players';
@@ -78,7 +78,7 @@ const canPlace = () => !!getVideo()?.cam;
     (Locate's click: wanted only once it can be given); a detail only
     while it applies. */
 export function missing(e: TagEvent, f: AskField): boolean {
-  if(f === 'pos') return canPlace() && !!def(e.type).locate?.steps.includes('pos') && !e.pos;
+  if(f === 'pos') return canPlace() && !!locateOf(e.type)?.steps.includes('pos') && !e.pos;
   if(f === 'outcome') return !e.outcome;
   if(f === 'ruck') return !ruckDone(e);
   if(f === 'players') return !e.players?.length;
@@ -106,8 +106,8 @@ const STAGES: Record<Stage, StageDef> = {
   }},
   // A tackle's ruck, timed (a suggestion isn't, until taken).
   timing: {fields: e => isTimed(e) && !isSuggested(e) ? ['ruck'] : [], needs: e => isTimed(e) && !isSuggested(e) && !ruckDone(e) ? ['ruck'] : []},
-  players: {fields: e => state.playerTypes.includes(e.type) ? ['players'] : [],
-    needs: e => state.playerTypes.includes(e.type) && !e.players?.length ? ['players'] : []},
+  players: {fields: e => namesPlayers(e.type) ? ['players'] : [],
+    needs: e => namesPlayers(e.type) && !e.players?.length ? ['players'] : []},
 };
 
 /** What a stage's box shows of an event. */
@@ -149,7 +149,7 @@ export function fieldRows(type: EventType, e: TagEvent | undefined, fields: AskF
       continue;
     }
     const a = d.attrs.find(x => x.key === f);
-    if(!a || (live && !live.has(f))) continue;
+    if(!a || (live ? !live.has(f) : !attrOn(type, f))) continue;
     const cur = e?.attrs?.[f], sug = e ? e.auto?.attrs?.[f] : guess(f);
     // Ours green, theirs red; swapped where it's bad for whoever it's by
     // (a penalty conceded, a handling error: the type's negative tone).

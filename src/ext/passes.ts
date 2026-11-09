@@ -10,10 +10,11 @@ import { changed } from '../store';
 import { say } from '../flash';
 import type { EventType, HalfNum, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
 import { fmtClock, pauseVideo, playVideo, seekVideo, timeLabelAt, videoHalf, videoPlaying, videoSeconds } from '../clock';
-import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected, isOpenPlay, suggestedLabel } from '../catalogue';
+import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateOf, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected, isOpenPlay, suggestedLabel } from '../catalogue';
 import { sportLogic } from '../sports/logic';
 import { cameraCentredAfter, rejectSuggestion, suggestionReason } from '../engines';
-import { removeEvent, setHalf, setWorkflow, tagPlay } from '../tagging';
+import { removeEvent, setHalf, tagPlay } from '../tagging';
+import { capture, namesPlayers, playerTypes, setWorkflow } from '../workflow';
 import { REVIEW_KEYS, chooseOn, detailsSpec, reviewAccept, reviewClipOf, reviewItems, reviewOpenEvent, reviewStep } from '../review';
 import { acceptSuggestion } from '../engines';
 import { DIGITS, KEY, bind, dirOf, findBinding, keyFor, pressOf, runKey, type Binding, type KeyAction, type KeyIn } from '../keys';
@@ -79,13 +80,20 @@ export function openingPass(setupDone: boolean){
   setView('tag');
 }
 
-/** The passes on show in this workflow, in order. */
-export const passesShown = (): View[] => PASS_ORDER.filter(v => state.workflow === 'full' || !PASS_DEFS[v].full);
+/** The passes on show in the match's workflow, in order: Setup and
+    Report (no video work) always. */
+export const passesShown = (): View[] => PASS_ORDER.filter(v => PASS_DEFS[v].kind === 'special' || capture().passes.includes(v));
 
-/** Leaving Simplified for Full, or back: the Full-only passes come and go. */
+/** Leave a pass the workflow no longer shows (for Tag, which every one has). */
+export function keepShownPass(){
+  if(!passesShown().includes(state.view)) setView(passesShown().includes('tag') ? 'tag' : 'setup');
+}
+/** Choose the match's workflow: its passes come and go. Custom opens its settings. */
 export function chooseWorkflow(w: Workflow){
   setWorkflow(w);
-  if(w === 'reduced' && PASS_DEFS[state.view].full) setView('tag');
+  if(w === 'custom') state.workflowOpen = true;
+  keepShownPass();
+  changed();
 }
 
 /** No Veo half markers: the H1 / H2 buttons beside the time. */
@@ -319,7 +327,7 @@ const checkMissing = (e: TagEvent | undefined) => !!e && stageNeeds(e, 'check').
     (a PK's or FK's side, offence, place: `ask.check`). */
 const checkMarkTodo = (m: TrackMark) => isCheckItem(m) && (needsWhy(m) || checkMissing(checkEvent(m)));
 /** Asked where it was on this stage (`pos` in its fields), so its Where row has Locate. */
-export const placedOn = (e: TagEvent, stage: Stage) => asks(e.type, stage === 'check' ? 'check' : 'confirm').includes('pos') && !!def(e.type).locate?.steps.includes('pos');
+export const placedOn = (e: TagEvent, stage: Stage) => asks(e.type, stage === 'check' ? 'check' : 'confirm').includes('pos') && !!locateOf(e.type)?.steps.includes('pos');
 /** The dead ball open in Check's box (its other rows are events, on the shared box). */
 export const checkOpen = () => { const x = state.checkId ? sourceById(state.checkId) : undefined; return x && isMark(x) && isCheckItem(x) ? x : null; };
 /* Its clip: a dead ball from 6 s before (what led to the whistle), an
@@ -955,7 +963,7 @@ function fieldKeys(f: FieldSpec): AddBtn[] {
 function whereKey(f: FieldSpec): AddBtn | null {
   const w = f.where, e = f.e;
   if(!w || !f.fields.includes('pos') || (e && e.videoTime == null)) return null;
-  if(!(e ? locateSteps(e) : def(f.type).locate?.steps ?? []).some(isClickStep)) return null;
+  if(!(e ? locateSteps(e) : locateOf(f.type)?.steps ?? []).some(isClickStep)) return null;
   if(w.placing) return w.later ? {id: 'later', label: 'Later', on: true, hint: keyFor('reject'), title: 'Click on the video where it was, or leave it for later', run: w.later} : null;
   const placed = !!(e?.pos || e?.end), step = e ? pendingStep(e) : 'pos';
   if(!w.locate){
@@ -1295,8 +1303,6 @@ export interface PassDef {
   name: string;
   /** The stepper button's tip. */
   title: string;
-  /** In the Full workflow only (Simplified is Tag and Details). */
-  full?: boolean;
   /** Its list's keys to start with (listFilter.ts): which kinds of mark,
       which event types (from the catalogue), and which of those greyed
       out as context. Changed per window in View ▾. */
@@ -1572,7 +1578,7 @@ const openMeasured = (view: View, select: (id: string, play: boolean) => void, o
   if(play) playItem(view, x);
 };
 const timedOwn = (x: Item) => !isMark(x) && isTimed(x) && !isSuggested(x);
-const playersOwn = (x: Item) => !isMark(x) && state.playerTypes.includes(x.type);
+const playersOwn = (x: Item) => !isMark(x) && namesPlayers(x.type);
 /** Who's named on it, and the number being typed. */
 function playersNote(x: Item){
   const e = x as TagEvent, q = state.playerQuery;
@@ -1596,7 +1602,7 @@ const DEFS: Record<View, PassSpec> = {
 
   /* Veo's markers, one at a time, in the panel: nothing over the video
      but the click for where a set piece was. */
-  confirm: {kind: 'discrete', n: '1', name: 'Confirm', full: true,
+  confirm: {kind: 'discrete', n: '1', name: 'Confirm',
     title: 'Pass 1 · set pieces and scores, from Veo or tagged: each one\'s put-in, winner and where, who scored; Veo\'s half start and end',
     // The set pieces and scores it asks about, and the half starts and ends.
     listKeys: {marks: ['veo:half', 'period'], types: {asks: 'confirm'}, engines: ['veo']},
@@ -1622,7 +1628,7 @@ const DEFS: Record<View, PassSpec> = {
     add: halfAdds('confirm')},
 
   // `track` in code. ⇧← ⇧→ jump between Veo's events (D, then ⇧→, and there's the scrum).
-  track: {kind: 'continuous', n: '2', name: 'Trace', full: true, title: 'Pass 2 · at speed: where the ball is, whose, dead or live, the clock',
+  track: {kind: 'continuous', n: '2', name: 'Trace', title: 'Pass 2 · at speed: where the ball is, whose, dead or live, the clock',
     // Its own marks, Advantage (which it marks too), the events that stop
     // or restart play (tries, set pieces), and greyed out the kicks taken
     // with the ball dead (conversions), which change nothing in play.
@@ -1649,7 +1655,7 @@ const DEFS: Record<View, PassSpec> = {
 
   /* What Trace gave, one at a time: dead balls' why, and the turnovers,
      22m entries and knock-ons made from its clicks. Nothing over the video. */
-  check: {kind: 'discrete', n: '3', name: 'Check', full: true, title: 'Pass 3 · what Trace gave: why each dead ball, turnovers, 22m entries, knock-ons',
+  check: {kind: 'discrete', n: '3', name: 'Check', title: 'Pass 3 · what Trace gave: why each dead ball, turnovers, 22m entries, knock-ons',
     // What Trace gave: its dead balls and the events the rules make from its clicks.
     listKeys: {marks: ['dead'], types: {types: ['turnover', 'entry22', 'handlingError']}, engines: ['rugby']},
     discrete: {noun: 'item', stage: 'check', list: 'check', markTodo: checkMarkTodo, own: x => isMark(x) && isCheckItem(x),
@@ -1698,7 +1704,7 @@ const DEFS: Record<View, PassSpec> = {
     video: {clicks: detailsClick, clicksWhen: () => !!currentStep()}},
 
   // `rucks` in code.
-  rucks: {kind: 'discrete', n: '6', name: 'Timing', full: true, title: 'Pass 6 · ruck speed: '+keyFor('ballOut')+' when the ball comes out',
+  rucks: {kind: 'discrete', n: '6', name: 'Timing', title: 'Pass 6 · ruck speed: '+keyFor('ballOut')+' when the ball comes out',
     listKeys: {marks: [], types: {flags: ['timed']}},
     discrete: {noun: 'tackle', stage: 'timing', list: 'rucks', own: timedOwn,
       openId: () => state.measureId, open: openMeasured('rucks', selectRuck, timedOwn), clip: x => ruckClip(asEvent(x)),
@@ -1713,13 +1719,13 @@ const DEFS: Record<View, PassSpec> = {
       bind('accept', {label: 'Accept: on to the next tackle still to time', group: 'Timing', when: () => { const e = state.events.find(x => x.id === state.measureId); return !!e && timedOwn(e); }, run: () => nextToDo('rucks')}),
     ]},
 
-  players: {kind: 'discrete', n: '7', name: 'Players', full: true, title: 'Pass 7 · who was involved',
-    // The types chosen in Setup.
+  players: {kind: 'discrete', n: '7', name: 'Players', title: 'Pass 7 · who was involved',
+    // The types the match's workflow names (workflow.ts).
     listKeys: {marks: [], types: {players: true}},
     discrete: {noun: 'event', stage: 'players', list: 'players', own: playersOwn,
       openId: () => state.measureId, open: openMeasured('players', selectPlayerEvent, playersOwn), clip: x => playerClip(asEvent(x)),
       row: {label: 'Who', note: playersNote}},
-    bigTags: () => state.playerTypes.filter(isEventType),
+    bigTags: () => playerTypes().filter(isEventType),
     keys: [
       {keys: DIGITS, show: '0–9', label: 'Shirt number', group: 'Players', run: e => { state.playerQuery = (state.playerQuery + e.key).slice(-2); changed(); }},
       bind('deleteDigit', {label: 'Delete a digit', group: 'Players', run: () => { state.playerQuery = state.playerQuery.slice(0, -1); changed(); }}),

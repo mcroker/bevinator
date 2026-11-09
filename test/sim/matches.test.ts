@@ -3,10 +3,12 @@
    snapshotted (outputs.ts). Times are seconds into the recording; Veo's
    markers' ids are veo-<kind>-<tenths of Veo's own second>. */
 
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { state } from '../../src/state';
 import { simVeo } from './veo';
 import { snapshotOutputs } from '../outputs';
+import { setWorkflow } from '../../src/workflow';
+import { stageFields } from '../../src/fields';
 
 const accept = (v: Awaited<ReturnType<typeof simVeo>>, type: string, n = Infinity) => {
   for(const e of state.events.filter(x => x.type === type && x.auto).slice(0, n)) v.accept(e.id);
@@ -143,4 +145,23 @@ test('Veo corrected in Confirm', async () => {
     .confirm('veo-score-5000', ['attr:side:us'])
     .confirm('veo-lo-29000', ['attr:throw:opp', 'out:won']);
   await snapshotOutputs('sim-veo-corrected');
+});
+
+test('a Simple match: Tag and Details, a penalty and a handling error without their kinds', async () => {
+  const v = await simVeo([
+    {label: 'Half start', seconds: 60}, {label: 'Lineout', seconds: 300},
+    {label: 'Half end', seconds: 2460}, {label: 'Half start', seconds: 2700}, {label: 'Half end', seconds: 5100},
+  ]);
+  setWorkflow('simple');
+  v.view('tag')
+    .at(80).key('t').at(95).key('p').at(110).key('P').at(150).key('e').at(2760).key('P');
+  const of = (type: string) => state.events.filter(e => e.type === type);
+  // Nothing asks which offence, or which kind of error.
+  for(const e of of('penalty')) expect(stageFields(e, 'details')).not.toContain('reason');
+  for(const e of of('handlingError')) expect(stageFields(e, 'details')).not.toContain('kind');
+  v.view('review')
+    .open(of('penalty')[0].id).choose('attr:side:opp', 'attr:option:kick').place(200, 500)
+    .open(of('penalty')[1].id).choose('attr:side:us', 'attr:option:tap').place(400, 300);
+  expect(of('penalty').every(e => !e.attrs?.reason)).toBe(true);
+  await snapshotOutputs('sim-simple');
 });

@@ -4,15 +4,15 @@
 
 import { state, type Tab } from './state';
 import { changed } from './store';
-import type { EventType, Half, HalfNum, KickOutcomeKey, TagEvent, TagMode, Workflow } from './types';
+import type { EventType, Half, HalfNum, KickOutcomeKey, TagEvent, TagMode } from './types';
 import { canSeek, currentSeconds, currentTime, currentVideoSeconds, videoHalf } from './clock';
-import { CATALOGUE, eventLabel, isEventType, isOpenSuggestion, isSetPiece, isSuggested, roleKey, winnerOf, type PTagDef, type QuickDef } from './catalogue';
+import { CATALOGUE, attrOn, eventLabel, isEventType, isOpenSuggestion, isSetPiece, isSuggested, roleKey, winnerOf, type PTagDef, type QuickDef } from './catalogue';
 import { ballLiveAt, contextAt, markLabel } from './track';
 import { copyEvent, lastUndo, noteUndo, onUndoChange, undo, type UndoEntry } from './undo';
 import { refreshObservationsIfUntouched } from './observations';
 import { newId } from './ids';
 import { cleanDate, cleanTime } from './sanitize';
-import { deleteEvent, deleteMapItems, deleteMark, isSharing, patchEvent, pushDismissed, pushObservations, pushDate, pushTime, pushSettings, pushSummary, pushTeams, pushVeoTimes, putEvent } from './sync/sync';
+import { deleteEvent, deleteMapItems, deleteMark, isSharing, patchEvent, pushDismissed, pushObservations, pushDate, pushTime, pushSummary, pushTeams, pushVeoTimes, putEvent } from './sync/sync';
 
 /** The team names, as typed. */
 export function setTeams(team: string, opp: string){
@@ -121,7 +121,8 @@ export function tagPlay(type: EventType, b: PTagDef, at?: Moment): TagEvent | nu
   const sideKey = b.side && roleKey(type, 'side');
   const attrs = sideKey && p ? {[sideKey]: b.side === 'withBall' ? p : (p === 'opp' ? 'us' : 'opp')} : undefined;
   const e = log(t, outcome, attrs, at);
-  const ask = [b.ask, sideKey && !p ? sideKey : undefined].filter((k): k is string => !!k && !e?.attrs?.[k]);
+  // Not a detail the match's workflow leaves out.
+  const ask = [b.ask, sideKey && !p ? sideKey : undefined].filter((k): k is string => !!k && !e?.attrs?.[k] && attrOn(t, k));
   if(e && ask.length){ e.needs = ask; patchEvent(e.id, {needs: e.needs}); }
   return e;
 }
@@ -175,14 +176,6 @@ export function setTagMode(mode: TagMode){
 /** A file or autosave's mode, unless the build fixes it. */
 export function keepTagMode(){
   if(fixedMode) state.tagMode = fixedMode;
-}
-
-/** Full: every pass (Track → Tag → Review → Measure → Players). Simplified
-    (stored as 'reduced'): just Tag → Review. */
-export function setWorkflow(w: Workflow){
-  state.workflow = w;
-  pushSettings();
-  changed();
 }
 
 export function startKick(){

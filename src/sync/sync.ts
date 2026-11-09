@@ -30,7 +30,7 @@ import { currentAccount } from './account';
 import { state, type ShareStatus, type View } from '../state';
 import { changed } from '../store';
 import { isSuggested } from '../catalogue';
-import { cleanCamera, cleanCard, cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad, cleanSummary, cleanTeamProgress, cleanVeoTimes, cleanDate, cleanTime } from '../sanitize';
+import { cleanCamera, cleanCard, cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad, cleanSummary, cleanTeamProgress, cleanVeoTimes, cleanDate, cleanTime, cleanWorkflow, cleanCapture } from '../sanitize';
 import { snapshot } from '../persistence';
 import { refreshObservationsIfUntouched } from '../observations';
 import { applySharedClock, sharedClock, type SharedClock } from '../clock';
@@ -202,6 +202,9 @@ function applyMatch(d: DocumentData){
   if(!isEditing('summary')) state.summary = cleanSummary(d.summary);
   state.date = cleanDate(d.date);
   state.time = cleanTime(d.time);
+  // A match from before workflows were shared keeps this device's until one is chosen.
+  const w = cleanWorkflow(d.workflow);
+  if(w){ state.workflow = w; state.custom = cleanCapture(d.custom); }
 
   /* Untouched observations are drafted from the numbers on each device,
      so only edited text is shared. */
@@ -394,7 +397,10 @@ export function pushProgress(){ pushMatch({progress: true}); }
 export function pushClock(){ pushMatch({clock: sharedClock()}); }
 
 /** Settings kept on this device: to its other windows only. */
-export function pushSettings(){ pushMatch({workflow: state.workflow, genInDeck: state.genInDeck, playerTypes: state.playerTypes}); }
+export function pushSettings(){ pushMatch({genInDeck: state.genInDeck}); }
+
+/** The match's workflow (workflow.ts), for everyone on it. */
+export function pushWorkflow(){ pushMatch({workflow: state.workflow, custom: state.custom}); }
 
 /* ---- the host's writes to Firestore ---- */
 
@@ -408,7 +414,7 @@ const OBS_KEYS = ['defence', 'attack', 'setpiece', 'kicking'] as const;
 /** A change made in this session, on its way to the shared match. */
 export function forwardOp(op: LocalOp){
   if(!matchId) return;
-  if(op.k !== 'match' || Object.keys(op.f).some(k => k !== 'workflow' && k !== 'genInDeck' && k !== 'playerTypes' && k !== 'progress')) touch();
+  if(op.k !== 'match' || Object.keys(op.f).some(k => k !== 'genInDeck' && k !== 'progress')) touch();
   switch(op.k){
     case 'event':
       write(setDoc(doc(sub('events'), op.e.id), {...op.e, at: Date.now()}));
@@ -453,6 +459,7 @@ export function forwardOp(op: LocalOp){
       if('veoTimes' in f) write(updateDoc(matchRef(), {veoTimes: state.veoTimes}));
       if('date' in f) write(updateDoc(matchRef(), {date: state.date}));
       if('time' in f) write(updateDoc(matchRef(), {time: state.time}));
+      if('workflow' in f) write(updateDoc(matchRef(), {workflow: state.workflow, custom: state.custom ?? deleteField()}));
       if(f.progress) writeProgress();
       if('summary' in f){
         clearTimeout(summaryTimer);
@@ -569,6 +576,9 @@ export async function uploadSaved(id: string, raw: Record<string, unknown>, veoS
     ops.slice(i, i + 450).forEach(op => op(b));
     await b.commit();
   }
+  // Its workflow on its own, so a project whose rules predate it still takes the rest.
+  const wf = cleanWorkflow(raw.workflow);
+  if(result === 'created' && wf) write(updateDoc(ref, {workflow: wf, ...(cleanCapture(raw.custom) ? {custom: cleanCapture(raw.custom)} : {})}));
   return result;
 }
 

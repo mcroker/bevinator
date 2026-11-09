@@ -4,7 +4,7 @@
    (sports/index.ts). One module per sport (sports/rugby/, …). */
 
 import type { DeadReason, Def, Section } from '../catalogue';
-import type { ZoneKey } from '../types';
+import type { Capture, Preset, ZoneKey } from '../types';
 
 /** How a share is coloured in a bar (statRows.ts): ours, theirs, lighter. */
 export type BarTone = 'us' | 'us-light' | 'opp-light' | 'opp';
@@ -41,4 +41,8 @@ export interface Sport<T extends string = string, S extends string = string> {
   deadReasons: Record<S, DeadReason>;
   /** Trace's zones along the pitch, from the end we attack. */
   zones: ZoneDef[];
+  /** What each preset workflow captures (workflow.ts): its tabs, the types
+      placed and named, the details left out. Functions, read once the
+      catalogue is made. Custom starts from one of these. */
+  workflows: Record<Preset, () => Capture>;
 }

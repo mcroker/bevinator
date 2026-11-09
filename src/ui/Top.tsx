@@ -12,7 +12,7 @@ import { computeStats } from '../stats';
 import { APP_VERSION } from '../constants';
 import { clockLabel, currentSeconds, resetClock, setClockFrom, toggleClock } from '../clock';
 import { contextAt, toggleBall } from '../track';
-import { chooseWorkflow } from '../ext/passes';
+import { WorkflowPick } from './WorkflowPopup';
 import { openWindow } from '../session/web';
 
 export function NameInputs(){
@@ -113,9 +113,7 @@ export function TimeBar(){
     <button className="clockbtn ghost" onClick={resetClock}>Reset</button>
     <button className={'clockbtn ball-tog'+(ball === 'dead' ? ' off' : '')} onClick={() => { toggleBall(); }}
       title="Mark the ball dead at each stoppage and live again at the restart, for ball-in-play time">{ball === 'dead' ? 'Ball dead' : 'Ball live'}</button>
-    <Toggle className="flow-toggle" value={state.workflow} onPick={chooseWorkflow}
-      options={[['full', 'Full'], ['reduced', 'Simplified']]}
-      title="Full: every pass, from tracking the ball to players. Simplified: tag and review only."/>
+    <WorkflowPick className="flow-toggle"/>
     <Toggle className="tagmode-toggle" value={state.tagMode} onPick={setTagMode}
       options={[['quick', 'Quick'], ['detailed', 'Detailed']]}
       title="Quick: tap the outcome as it happens. Detailed: tap what happened now, add the outcome and details in Review."/>

@@ -6,7 +6,7 @@
 import { Fragment } from 'react';
 import { state } from '../state';
 import type { EventType, TagEvent } from '../types';
-import { def, locateSteps } from '../catalogue';
+import { locateOf, locateSteps } from '../catalogue';
 import { fieldRows, type FieldOption, type FieldSpec, type WhereOpts } from '../fields';
 import { isClickStep, pendingStep, replace } from '../measure';
 import { keyFor } from '../keys';
@@ -32,7 +32,7 @@ export function EventFields({type, e, fields, choose, guess, numbered, need, sug
 }
 
 function WhereRow({type, e, label, locate, placing, later, noCamera, need}: WhereOpts & {type: EventType; e?: TagEvent}){
-  const steps = (e ? locateSteps(e) : def(type).locate?.steps ?? []).filter(isClickStep);
+  const steps = (e ? locateSteps(e) : locateOf(type)?.steps ?? []).filter(isClickStep);
   if(!steps.length || (e && e.videoTime == null)) return null;
   const now = e ? pendingStep(e) : 'pos';
   const kicked = steps.includes('end') || ['goalKick', 'conversion'].includes(type);

@@ -8,7 +8,7 @@ import { state, type MsgKey, type View } from '../../state';
 import type { TagEvent, TrackMark } from '../../types';
 import { changed } from '../../store';
 import { useStore, useVideo } from '../../ui/hooks';
-import { Info, Msg, Toggle } from '../../ui/common';
+import { Info, Msg } from '../../ui/common';
 import { NameInputs, Scorebar } from '../../ui/Top';
 import { ClubBar } from './Club';
 import { MatchCardBox } from '../../ui/MatchCard';
@@ -20,13 +20,14 @@ import { CATALOGUE, EVENT_TYPES, STOPPAGE_KEYS, eventLabel, isSuggested } from '
 import { stageTodo } from '../../fields';
 import { removeEvent, resetMatch, setDate, setTime } from '../../tagging';
 import { suggestionReason } from '../../engines';
-import { PLAYER_TYPE_CHOICES, playerTag, removePlayer, setPlayerType, setSquadFromText, squadText } from '../../players';
+import { playerTag, removePlayer, setSquadFromText, squadText } from '../../players';
+import { WorkflowPick } from '../../ui/WorkflowPopup';
 import { STOPPAGES, isExternal, markLabel, removeAllMarks, removeMark } from '../../track';
 import { isSharing } from '../../sync/sync';
 import { say } from '../../flash';
 import { keyFor } from '../../keys';
 import {
-  PASS_DEFS, passesShown, chooseWorkflow, needsWhy, nudgeLabel, nudgePoss, nudgeRange, nudgeTo,
+  PASS_DEFS, passesShown, needsWhy, nudgeLabel, nudgePoss, nudgeRange, nudgeTo,
   closeNudge, openNudge, setView, suggestedLabel, tagAccept, toggleHideType, toggleOverlay, toggleTagNames,
   unconfirmed, VEO_WHY, confirmAcceptAll, confirmPending, veoChoice, veoConfirm, veoPending,
   isMark,
@@ -104,8 +105,7 @@ export function SetupCard(){
       <Check ok={!!cam?.attack} title="H1 attack direction" text={cam?.attack ? 'Towards the camera\'s '+cam.attack : cam ? 'Not set' : 'Needs Veo\'s camera data'}>
         <button disabled={!cam} onClick={() => command('toggleAttack')}>Swap</button></Check>
       <li className="lt-chk-mode"><span className="ck">·</span><span className="ct">Workflow</span>
-        <Toggle value={state.workflow} onPick={chooseWorkflow} options={[['full', 'Full'], ['reduced', 'Simplified']]}
-          title="Full: Confirm → Trace → Tag → Details → Timing → Players. Simplified: Tag → Details."/></li>
+        <WorkflowPick/></li>
     </ul>
     <p className="lt-vidmap-msg"><Msg k="setup"/></p>
     <div className="lt-squad">
@@ -113,9 +113,6 @@ export function SetupCard(){
       <textarea rows={6} placeholder={'1 Alex\n2 Jo\n…'} spellCheck={false} value={squad ?? squadText()}
         onFocus={() => setSquad(squadText())} onChange={e => setSquad(e.target.value)}
         onBlur={() => { if(squad !== null) setSquadFromText(squad); setSquad(null); }}/>
-      <div className="gh">Players asks who for <Info tip="The kinds of event Players (pass 6) plays, to type in who was involved."/></div>
-      <div className="lt-ptypes">{PLAYER_TYPE_CHOICES.map(c => <label key={c.type}>
-        <input type="checkbox" checked={state.playerTypes.includes(c.type)} onChange={e => setPlayerType(c.type, e.target.checked)}/> {c.name}</label>)}</div>
     </div>
     <MatchCardBox/>
     <Scorebar/>

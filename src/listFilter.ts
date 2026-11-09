@@ -19,6 +19,7 @@ import { ENGINE_NAMES, type EngineId } from './engines/types';
 import { engineOf } from './engines';
 import { eventSeconds, listMarks, offenceTime } from './track';
 import type { Span } from './clip';
+import { namesPlayers } from './workflow';
 
 export type { ListId };
 const LISTS: ListId[] = ['confirm', 'track', 'check', 'tag', 'review', 'rucks', 'players'];
@@ -114,7 +115,7 @@ export interface ListSpec {
 }
 const picks = (r: TypeRule, k: string) => isEventType(k) ? (
   !!r.flags?.some(f => !!def(k)[f]) || (!!r.asks && asks(k, r.asks).length > 0)
-  || (!!r.players && state.playerTypes.includes(k)) || !!r.types?.includes(k)) : !!r.marks?.includes(k as MarkKey);
+  || (!!r.players && namesPlayers(k)) || !!r.types?.includes(k)) : !!r.marks?.includes(k as MarkKey);
 
 let SPECS: Partial<Record<ListId, ListSpec>> = {};
 export function setListDefaults(d: Partial<Record<ListId, ListSpec>>){ SPECS = d; }

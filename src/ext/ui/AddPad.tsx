@@ -11,6 +11,7 @@
 
 import { state, type View } from '../../state';
 import { useStore, useVideo } from '../../ui/hooks';
+import { Popup } from '../../ui/common';
 import { addButtons, closeAdd, inlineTags, openAdd, popupTags, type AddBtn } from '../passes';
 
 const Btn = ({b, onDone}: {b: AddBtn; onDone?: () => void}) =>
@@ -58,13 +59,9 @@ function TagPopup({view, label, head, className, title}: {view: View; label: str
   useStore();
   return <div className="lt-addevent">
     <button className={className+(state.addOpen ? ' on' : '')} onClick={() => state.addOpen ? closeAdd() : openAdd()} title={title}>{label}</button>
-    {state.addOpen && <>
-      <div className="lt-pop-shade" onClick={closeAdd}/>
-      <div className="lt-pop lt-addpop" role="dialog" aria-label={head}>
-        <div className="lt-addpop-head"><span>{head}{state.addResume ? ' · paused' : ''}</span>
-          <button onClick={closeAdd} title="Close without tagging (Esc)">Cancel</button></div>
-        <AddPad view={view} buttons={popupTags(view)} kind="tags" onDone={closeAdd}/>
-      </div>
-    </>}
+    {state.addOpen && <Popup className="lt-addpop" head={head+(state.addResume ? ' · paused' : '')} close={closeAdd}
+      closeLabel="Cancel" closeTitle="Close without tagging (Esc)">
+      <AddPad view={view} buttons={popupTags(view)} kind="tags" onDone={closeAdd}/>
+    </Popup>}
   </div>;
 }

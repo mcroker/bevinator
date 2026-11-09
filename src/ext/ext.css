@@ -68,6 +68,8 @@
 }
 .lt-addevent-btn:hover, .lt-addevent-btn.on{ border-color: var(--amber); color: var(--amber); }
 .lt-pop.lt-addpop{ top: 44px; max-height: calc(100% - 100px); }
+/* In the panel, Custom's settings sit over it like Add event, not over Veo. */
+.lt-pop.lt-wfpop{ position: absolute; top: 44px; left: 12px; right: 12px; width: auto; transform: none; max-height: calc(100% - 100px); }
 /* More… on Trace's and Tag's card: not an event, so not a tag button's
    look. The rest of the events, full size, in the same pop-up. */
 .lt-tagpad .lt-add-tags{ margin-bottom: 0; }
@@ -77,9 +79,6 @@
   font: 600 12px Barlow, sans-serif; padding: 4px 14px; cursor: pointer;
 }
 .lt-more-btn:hover, .lt-more-btn.on{ background: var(--amber); color: var(--ink); }
-.lt-addpop-head{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;
-  font: 700 12px 'Barlow Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
-.lt-addpop-head button{ background: none; border: 1px solid var(--line); color: var(--text); font: 600 12px Barlow, sans-serif; padding: 4px 12px; border-radius: 6px; cursor: pointer; text-transform: none; letter-spacing: 0; }
 .lt-addpop .lt-add-tags{ margin: 0; }
 
 /* Windows ▾: every window beside the panel. */
@@ -185,13 +184,6 @@
 .lt-head{ position: relative; }
 .lt-viewmenu{ position: static; }
 .lt-hide.on{ border-color: var(--amber); }
-.lt-pop-shade{ position: fixed; inset: 0; z-index: 40; }
-.lt-pop{
-  position: absolute; top: calc(100% + 6px); left: 12px; right: 12px; z-index: 41;
-  padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-alt);
-  box-shadow: 0 6px 20px rgba(0,0,0,.4);
-  font: 500 12.5px Barlow, sans-serif; letter-spacing: normal; text-transform: none;
-}
 .lt-layers{ font-size: 12.5px; color: var(--muted); }
 .lt-layers-row{ display: flex; flex-direction: column; gap: 6px; }
 .lt-layers-types{ margin-top: 8px; }
@@ -208,16 +200,11 @@
 .lt-add-tags{ margin: 8px 0 10px; }
 
 /* Confirm, Trace, Timing and Players: the video does the work; the panel
-   shows what holds. The Simplified workflow drops them. */
+   shows what holds. A workflow without them hides their tabs (passesShown). */
 .lt-confirm, .lt-track, .lt-rucks, .lt-players{ display: none; }
 .confirm-view .lt-confirm, .track-view .lt-track, .rucks-view .lt-rucks, .players-view .lt-players{ display: block; }
 :is(.confirm-view, .track-view, .check-view, .rucks-view, .players-view) :is(.tabs, .veo-events){ display: none; }
 :is(.confirm-view, .track-view, .check-view, .rucks-view, .players-view) .panel{ display: none !important; } /* see .setup-view .panel */
-.reduced-flow .lt-view[data-arg="confirm"],
-.reduced-flow .lt-view[data-arg="check"],
-.reduced-flow .lt-view[data-arg="track"],
-.reduced-flow .lt-view[data-arg="rucks"],
-.reduced-flow .lt-view[data-arg="players"]{ display: none; }
 .lt-query{ font-family: 'Barlow Condensed'; font-weight: 700; font-size: 22px; color: var(--amber); align-self: center; min-width: 40px; }
 .lt-pchip{
   background: var(--surface-alt); border: 1px solid #2F80ED; color: var(--text); border-radius: 12px;
@@ -267,10 +254,9 @@
   width: 100%; box-sizing: border-box; background: var(--ink); border: 1px solid var(--line); color: var(--text);
   font-family: 'Barlow'; font-size: 13px; padding: 8px; border-radius: 6px; resize: vertical;
 }
-.lt-ptypes{ display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--muted); }
 /* With the ball's position tracked, 22m entries come from it. */
-.veo-mode:not(.reduced-flow) .a-entry,
-.veo-mode:not(.reduced-flow) .tagbtn[data-arg^="entry22:"]{ display: none; }
+.veo-mode:not(.no-trace) .a-entry,
+.veo-mode:not(.no-trace) .tagbtn[data-arg^="entry22:"]{ display: none; }
 .lt-play{ display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; margin-bottom: 8px; }
 .lt-play button{
   background: var(--surface-alt); border: 1px solid var(--line); color: var(--text);
@@ -363,7 +349,7 @@
   background: var(--ink); border: 1px solid var(--line); color: var(--text); color-scheme: dark;
   font-family: 'Barlow'; font-size: 13px; padding: 4px 6px; border-radius: 6px;
 }
-.lt-chk-mode .mode-toggle{ margin-left: auto; }
+.lt-chk-mode .wf-pick{ margin-left: auto; }
 .lt-check li > button.lt-setup-video{ flex: 1; font-size: 14px; padding: 8px 12px; }
 .lt-check li > button.lt-setup-video.needed{ border-color: var(--amber); color: var(--amber); }
 .lt-check li > button.lt-setup-video.active{ background: var(--amber); border-color: var(--amber); color: var(--ink); }

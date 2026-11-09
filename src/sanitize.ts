@@ -2,7 +2,7 @@
    people's devices (shared matches). They end up in innerHTML and SVG, so
    each field is checked and anything odd is dropped or defaulted. */
 
-import type { CameraSetup, CardTeam, MapItem, MarkerShape, MatchCard, PitchMap, TagEvent, TrackMark } from './types';
+import type { CameraSetup, Capture, CardTeam, MapItem, MarkerShape, MatchCard, PitchMap, TagEvent, TrackMark, Workflow } from './types';
 import type { View } from './state';
 import { LEGACY, STOPPAGE_KEYS, attrOpts, cleanValue, def, isEventType, kickOutcomeKey, type Stoppage } from './catalogue';
 import { validId } from './ids';
@@ -286,9 +286,26 @@ export function cleanGenInDeck(v: unknown): Record<string, boolean> {
   return out;
 }
 
-/** The event types pass 6 asks about. */
+/** A list of event type keys (older builds' Players types). */
 export function cleanTypes(v: unknown): string[] | null {
   return Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && /^[A-Za-z0-9]{1,40}$/.test(t)) : null;
+}
+
+/** The match's workflow; older builds' 'reduced' is Simple. */
+export const cleanWorkflow = (v: unknown): Workflow | null =>
+  v === 'reduced' ? 'simple' : v === 'simple' || v === 'full' || v === 'custom' ? v : null;
+
+/** Custom's settings (workflow.ts): known passes, types and type.detail pairs only. */
+export function cleanCapture(v: unknown): Capture | null {
+  if(!isObj(v)) return null;
+  const list = (x: unknown, ok: (s: string) => boolean) =>
+    Array.isArray(x) ? [...new Set(x.filter((s): s is string => typeof s === 'string' && s.length <= 80 && ok(s)))].slice(0, 300) : [];
+  return {
+    passes: list(v.passes, s => /^[a-z]{2,20}$/.test(s)),
+    locate: list(v.locate, isEventType),
+    players: list(v.players, isEventType),
+    off: list(v.off, s => { const [t, k] = s.split('.'); return isEventType(t) && def(t).attrs.some(a => a.key === k); }),
+  };
 }
 
 /** A match date: YYYY-MM-DD, else unknown. */

@@ -25,6 +25,20 @@ export function Toggle<T extends string>({value, options, onPick, className, tit
   </span>;
 }
 
+/** A pop-up over the panel (or the page, on the web): a shade that closes
+    it on a tap, and a head with its title and one button. */
+export function Popup({head, close, closeLabel = 'Close', closeTitle, className, children}: {
+  head: ReactNode; close: () => void; closeLabel?: string; closeTitle?: string; className?: string; children: ReactNode;
+}){
+  return <>
+    <div className="lt-pop-shade" onClick={close}/>
+    <div className={'lt-pop'+(className ? ' '+className : '')} role="dialog" aria-label={typeof head === 'string' ? head : undefined}>
+      <div className="lt-addpop-head"><span>{head}</span><button onClick={close} title={closeTitle}>{closeLabel}</button></div>
+      {children}
+    </div>
+  </>;
+}
+
 /** A text field shared with other windows: what's typed shows as typed
     while it has the focus, and another window's change lands when it
     doesn't. `edit` is the key for flash.ts's "being edited". */
