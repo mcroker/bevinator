@@ -32,7 +32,7 @@ export interface SourceCaps {
 }
 
 /** Placing on the video (ext/video-place.ts), for its buttons and Setup's checklist. */
-export interface CamState { calibrated: boolean; attack: 'left' | 'right' | null; place: boolean; lines: boolean; calibrating: boolean; points?: number }
+export interface CamState { calibrated: boolean; attack: 'left' | 'right' | null; place: boolean; lines: boolean; zoneLines?: boolean; calibrating: boolean; points?: number }
 
 let video: VideoState | null = null;
 let version = 0;

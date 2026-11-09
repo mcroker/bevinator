@@ -46,6 +46,8 @@ const STEPS: CalStep[] = [
 export interface VideoPlace {
   togglePlace(): void;
   toggleLines(): void;
+  /** Zone lines: the boundaries of Trace's zones, every frame (Show lines' full grid apart). */
+  toggleZoneLines(): void;
   calibrate(): void;
   toggleAttack(): void;
   /** Passes 1 and 4: clicks on the video go to `fn` as map points (attack
@@ -71,6 +73,8 @@ export interface VideoPlace {
    halfway pink, the calibration's landmark lines yellow, the rest white. */
 const ACROSS_Y = sport().pitch.lines.across;
 const ALONG_X = sport().pitch.lines.along;
+/* Zone lines: each boundary between Trace's zones (rugby's 22s and halfway; football's thirds). */
+const ZONE_LINES = sport().zones.slice(0, -1).map(z => z.to);
 const lineColour = (y: number) => y === PITCH_H / 2 ? '#FF4FD8' : LM.y.includes(y) ? '#FFD400' : '#FFFFFF';
 
 /* Maps are drawn with our attack going up, so a spot on the video is turned
@@ -254,9 +258,9 @@ export function createVideoPlace(camera: CameraModel, player: Player, slug: stri
   /* The band and the buttons follow the video, so while either is set the
      layer shows (Tag takes no clicks, but has both) and redraws each frame. */
   function refresh(){
-    layer.style.display = (mode !== 'off' || lines || overlay || controls || pins) ? 'block' : 'none';
+    layer.style.display = (mode !== 'off' || lines || zoneLines || overlay || controls || pins) ? 'block' : 'none';
     cancelAnimationFrame(raf);
-    if(overlay || controls || pins){ const loop = () => { raf = requestAnimationFrame(loop); layout(); }; raf = requestAnimationFrame(loop); }
+    if(overlay || controls || pins || zoneLines){ const loop = () => { raf = requestAnimationFrame(loop); layout(); }; raf = requestAnimationFrame(loop); }
     else layout();
   }
   /* The calibration and which end we attack depend on the camera, so they
@@ -269,6 +273,8 @@ export function createVideoPlace(camera: CameraModel, player: Player, slug: stri
   let firstHalfLeft: boolean | null = null;
   let mode: Mode = 'off';
   let lines = false;
+  // Zone lines: the zones' boundaries alone, followed every frame like the band.
+  let zoneLines = false;
   // The calibration's clicks (on the match), marked on the video while
   // setting up or with the lines on.
   let pts: CalPoints = {};
@@ -335,7 +341,7 @@ export function createVideoPlace(camera: CameraModel, player: Player, slug: stri
   function paint(){
     const taking = mode !== 'off';
     layer.style.pointerEvents = taking ? 'auto' : 'none';
-    layer.style.display = (taking || lines || overlay || controls || pins) ? 'block' : 'none';
+    layer.style.display = (taking || lines || zoneLines || overlay || controls || pins) ? 'block' : 'none';
     paintBanner();
     layout();
     onChange();
@@ -544,13 +550,12 @@ export function createVideoPlace(camera: CameraModel, player: Player, slug: stri
     drawPins(g, v);
     paintControls();
     drawCalMarks(g, v);
-    // While playing the picture runs ahead of the last drawn frame.
-    if(!lines || !v.paused) return;
     const t = v.currentTime, c = calibration();
     const W = canvas.width, H = canvas.height;
-    const stroke = (from: PitchPoint, to: PitchPoint, colour: string) => {
+    const stroke = (from: PitchPoint, to: PitchPoint, colour: string, dash: number[] = []) => {
       g.strokeStyle = colour;
       g.lineWidth = 2 * (window.devicePixelRatio || 1);
+      g.setLineDash(dash.map(d => d * (window.devicePixelRatio || 1)));
       g.beginPath();
       let pen = false;
       for(let i = 0; i <= 48; i++){
@@ -562,9 +567,18 @@ export function createVideoPlace(camera: CameraModel, player: Player, slug: stri
       }
       g.stroke();
     };
+    // Zone lines: where one zone ends and the next begins, amber and dashed, playing or not.
+    if(zoneLines){
+      g.globalAlpha = 0.9;
+      ZONE_LINES.forEach(y => stroke({x: 0, y}, {x: PITCH_W, y}, '#F5A623', [14, 10]));
+      g.setLineDash([]);
+    }
+    // While playing the picture runs ahead of the last drawn frame.
+    if(!lines || !v.paused){ g.globalAlpha = 1; return; }
     g.globalAlpha = 0.85;
     ACROSS_Y.forEach(y => stroke({x: 0, y}, {x: PITCH_W, y}, lineColour(y)));
     ALONG_X.forEach(x => stroke({x, y: 0}, {x, y: PITCH_H}, '#FFFFFF'));
+    g.globalAlpha = 1;
   }
 
   /* Where calibration was clicked, as the targets on engineering drawings
@@ -861,6 +875,7 @@ export function createVideoPlace(camera: CameraModel, player: Player, slug: stri
       paint();
     },
     toggleLines(){ lines = !lines; paint(); },
+    toggleZoneLines(){ zoneLines = !zoneLines; refresh(); paint(); },
     setControls(fn, press){
       controls = fn;
       pressControl = press ?? (() => {});
@@ -890,7 +905,7 @@ export function createVideoPlace(camera: CameraModel, player: Player, slug: stri
     },
     toggleAttack(){ setAttack(!firstHalfLeft); },
     status: () => ({calibrated: !!cal, attack: firstHalfLeft === null ? null : firstHalfLeft ? 'left' : 'right',
-      place: mode === 'place', lines, calibrating: calibrating(), points: Object.keys(pts).length}),
+      place: mode === 'place', lines, zoneLines, calibrating: calibrating(), points: Object.keys(pts).length}),
     lookAt: seconds => lookAlong(camera, calibration(), seconds),
     destroy(){
       offCamera();

@@ -25,7 +25,7 @@ import { removeEvent, resetMatch, setDate, setTime } from '../../tagging';
 import { suggestionReason } from '../../engines';
 import { playerTag, removePlayer, setSquadFromText, squadText } from '../../players';
 import { WorkflowPick } from '../../ui/WorkflowPopup';
-import { STOPPAGES, isExternal, markLabel, removeAllMarks, removeMark } from '../../track';
+import { STOPPAGES, ZONES, isExternal, markLabel, removeAllMarks, removeMark } from '../../track';
 import { isSharing } from '../../sync/sync';
 import { say } from '../../flash';
 import { keyFor } from '../../keys';
@@ -465,6 +465,8 @@ export function ViewOptions(){
         <input type="checkbox" checked={state.overlay} onChange={toggleOverlay}/> Position &amp; possession <kbd>{keyFor('overlay')}</kbd></label>
       {cam && <label title={keyFor('lines')+' · Draws the pitch lines over the paused video, to check the calibration'}>
         <input type="checkbox" checked={cam.lines} onChange={() => command('toggleLines')}/> Lines <kbd>{keyFor('lines')}</kbd></label>}
+      {cam && <label title={'Draws where each of Trace\'s zones ends ('+ZONES.map(z => z.name).join(', ')+') over the video, playing or paused, without the rest of the pitch lines'}>
+        <input type="checkbox" checked={!!cam.zoneLines} onChange={() => command('toggleZoneLines')}/> Zone lines</label>}
     </div>
     <h4 className="lt-layers-h">Events</h4>
     <div className="lt-layers-row">

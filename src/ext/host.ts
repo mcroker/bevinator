@@ -120,6 +120,7 @@ export async function mountRecording(source: VideoSource, key: string, deps: Hos
   onCommand('nextVeoEvent', (d: number) => nextCue(Number(d) || 1));
   onCommand('togglePlace', () => videoPlace?.togglePlace());
   onCommand('toggleLines', () => videoPlace?.toggleLines());
+  onCommand('toggleZoneLines', () => videoPlace?.toggleZoneLines());
   onCommand('calibrate', () => videoPlace?.calibrate());
   onCommand('toggleAttack', () => videoPlace?.toggleAttack());
   onCommand('setSport', (key: unknown) => { void setSport(key, k => deps.keepSport?.(k)); });
