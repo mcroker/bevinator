@@ -157,6 +157,8 @@ export interface Snapshot {
   team: string;
   opp: string;
   date?: string;  // YYYY-MM-DD
+  /** The sport (sports/index.ts SportKey); missing: rugby, as every file before it. */
+  sport?: string;
   time?: string;  // HH:MM, kick-off
   currentHalf: Half;
   pendingKickId: string | null;

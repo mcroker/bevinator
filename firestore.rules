@@ -50,7 +50,7 @@ service cloud.firestore {
         && matchId.size() >= 8 && matchId.size() <= 64
         && data().keys().hasOnly(['format', 'version', 'createdAt', 'team', 'opp',
                                   'observations', 'observationsTouched', 'clock', 'squad', 'dismissed', 'accepted',
-                                  'createdBy', 'updatedAt', 'veoSlug', 'camera', 'card', 'veoTimes', 'summary', 'progress', 'date', 'time',
+                                  'createdBy', 'updatedAt', 'veoSlug', 'camera', 'card', 'veoTimes', 'summary', 'progress', 'date', 'sport', 'time',
                                   'workflow', 'custom'])
         && (!('camera' in data()) || data().camera is map)
         && (!('card' in data()) || data().card is map)
@@ -66,7 +66,11 @@ service cloud.firestore {
         && (!('time' in data()) || shortString(data().time, 5))
         // workflow.ts: a preset or Custom, and Custom's settings (lists of keys).
         && (!('workflow' in data()) || data().workflow in ['simple', 'full', 'custom'])
-        && (!('custom' in data()) || (data().custom is map && data().custom.size() <= 4));
+        && (!('custom' in data()) || (data().custom is map && data().custom.size() <= 4))
+        // The sport (src/sports): written only when it isn't rugby. Set once (a
+        // recording opened before its sport was known has none), never changed after.
+        && (!('sport' in data()) || shortString(data().sport, 20))
+        && (request.method == 'create' || !('sport' in resource.data) || resource.data.sport == data().get('sport', ''));
       // Matches are never deleted from the app.
 
       match /events/{eventId} {

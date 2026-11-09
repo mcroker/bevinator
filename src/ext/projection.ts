@@ -6,6 +6,7 @@
    that has one. */
 
 import { PITCH_H, PITCH_W } from '../maps/tools';
+import { sport } from '../sports';
 
 /** A point on the source's ground plane, in metres: x along its field, z across it. */
 export interface Ground { x: number; z: number; }
@@ -44,8 +45,8 @@ export function contentRect(v: HTMLVideoElement, aspect: number){
    or two, lines drawn along its axes cross the picture askew. So the
    calibration finds halfway itself, from two clicks on it far apart (near
    and far side), which gives its direction as well as where it is, and a
-   click on a 22 for the scale along the pitch (halfway to a 22 is 28m on
-   the map, whatever the real pitch). Across it, Veo's touchlines sit on
+   click on the sport's landmark line for the scale along the pitch
+   (rugby's 22: halfway to a 22 is 28m on the map, whatever the real pitch). Across it, Veo's touchlines sit on
    the painted ones, so a spot keeps its fraction of Veo's width, measured
    along halfway from where it crosses Veo's centre line. Until calibrated,
    halfway is Veo's centre, square to its axes, and the pitch 70m wide.
@@ -60,7 +61,9 @@ export function contentRect(v: HTMLVideoElement, aspect: number){
     without it, Veo's near edge (−fieldWidth / 2). */
 export interface Calibration { halfX: number; halfZ: number; angle: number; perMetre: number; near?: number; }
 
-export const HALF_TO_22 = 28;          // metres on the map
+/* The sport's line either side of halfway that gives the scale (rugby's
+   22s, 28 m out): sports/<sport>/pitch.ts. The points stay left22 / right22. */
+const landmark = () => sport().pitch.landmark;
 const MAP_WIDTH_M = PITCH_W / 10;      // 70m
 const MAP_HALF_Y = PITCH_H / 2;
 // Halfway's two clicks closer than this give too rough a direction.
@@ -102,7 +105,8 @@ function acrossOf(c: Pick<Calibration, 'halfX' | 'halfZ' | 'angle'>, g: Ground){
 
 /** The calibration's clicks, kept on the match (CameraSetup.pts) so they
     show as markers and can be dragged: halfway near and far side, a point
-    on each 22 (camera-left, camera-right) and on the near touchline. */
+    on each landmark line (rugby's 22s; camera-left, camera-right: the keys
+    say 22 whatever the sport, as saves hold them) and on the near touchline. */
 export type CalPoint = 'halfNear' | 'halfFar' | 'left22' | 'right22' | 'touch';
 export type CalPoints = Partial<Record<CalPoint, Ground>>;
 
@@ -114,12 +118,13 @@ export function calibrationFromPoints(p: CalPoints): Calibration | string {
   if(!p.halfNear || !p.halfFar) return 'Click halfway on both sides of the pitch.';
   const half = halfwayFrom(p.halfNear, p.halfFar);
   if(typeof half === 'string') return half;
+  const {name, metres} = landmark();
   const l = p.left22 && along(half, p.left22), r = p.right22 && along(half, p.right22);
-  if(l !== undefined && l > -0.2 * HALF_TO_22) return 'The left 22 point is not left of halfway.';
-  if(r !== undefined && r < 0.2 * HALF_TO_22) return 'The right 22 point is not right of halfway.';
-  const per = l !== undefined && r !== undefined ? (r - l) / (2 * HALF_TO_22)
-    : l !== undefined ? -l / HALF_TO_22 : r !== undefined ? r / HALF_TO_22 : 0;
-  if(!(per > 0.2)) return 'Click on at least one 22.';
+  if(l !== undefined && l > -0.2 * metres) return 'The left '+name+' point is not left of halfway.';
+  if(r !== undefined && r < 0.2 * metres) return 'The right '+name+' point is not right of halfway.';
+  const per = l !== undefined && r !== undefined ? (r - l) / (2 * metres)
+    : l !== undefined ? -l / metres : r !== undefined ? r / metres : 0;
+  if(!(per > 0.2)) return 'Click on at least one '+name+'.';
   const cal: Calibration = {...half, perMetre: per};
   if(p.touch){
     const near = acrossOf(half, p.touch);

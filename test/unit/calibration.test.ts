@@ -4,9 +4,16 @@
    config will vary, so this pins what rugby's does. */
 
 import { describe, expect, test } from 'vitest';
-import { calibrationFromPoints, HALF_TO_22 } from '../../src/ext/projection';
+import { calibrationFromPoints } from '../../src/ext/projection';
+import { sport } from '../../src/sports';
+
+const HALF_TO_22 = sport().pitch.landmark.metres;
 
 const per = 2; // ground units per metre
+
+test("rugby's landmark is the 22, 28 m from halfway", () => {
+  expect(sport().pitch.landmark).toEqual({name: '22', metres: 28, y: [320, 880]});
+});
 const halfNear = {x: 0, z: -30}, halfFar = {x: 0, z: 30};
 const left22 = {x: -HALF_TO_22 * per, z: 5}, right22 = {x: HALF_TO_22 * per, z: -8};
 

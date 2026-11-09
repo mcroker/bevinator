@@ -5,6 +5,8 @@ import { DEFS, LEGACY, MEASURED, SECTION_NAMES, type RugbyType } from './catalog
 import { DEAD_REASONS, type RugbyStoppage } from './deadReasons';
 import { ZONES } from './zones';
 import { WORKFLOWS } from './workflows';
+import { PITCH } from './pitch';
+import { MAPS } from './maps';
 
 export const rugby = {
   key: 'rugby',
@@ -16,4 +18,6 @@ export const rugby = {
   deadReasons: DEAD_REASONS,
   zones: ZONES,
   workflows: WORKFLOWS,
+  pitch: PITCH,
+  maps: MAPS,
 } satisfies Sport<RugbyType, RugbyStoppage>;

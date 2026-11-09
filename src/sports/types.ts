@@ -5,6 +5,7 @@
 
 import type { DeadReason, Def, Section } from '../catalogue';
 import type { Capture, Preset, ZoneKey } from '../types';
+import type { MarkerTool } from '../maps/tools';
 
 /** How a share is coloured in a bar (statRows.ts): ours, theirs, lighter. */
 export type BarTone = 'us' | 'us-light' | 'opp-light' | 'opp';
@@ -23,6 +24,28 @@ export interface ZoneDef {
   territory?: true;
   /** Getting the ball into it is an entry for this side (rugby's 22s). */
   entry?: 'us' | 'opp';
+}
+
+/** The pitch, in map units: 700 across by 1200 long (maps/tools.ts
+    PITCH_W / PITCH_H), our attack up, halfway at 600. A sport's pitch is
+    drawn to scale inside that frame. */
+export interface SportPitch {
+  /** Its markings as SVG (shared by the maps and the deck). */
+  markings: () => string;
+  /** "Show lines" over the video: the lines across the pitch (y) and along it (x). */
+  lines: {across: number[]; along: number[]};
+  /** Calibration's line either side of halfway (rugby's 22s): its name in
+      the wizard and its messages, metres from halfway, and where it is
+      drawn (y, the end we attack first). Halfway and it give the scale. */
+  landmark: {name: string; metres: number; y: [number, number]};
+}
+
+/** Pitch maps drawn by hand. */
+export interface SportMaps {
+  /** The markers to place (their keys are stored in maps). */
+  markers: MarkerTool[];
+  /** The maps a new match starts with, by name. */
+  defaults: string[];
 }
 
 export interface Sport<T extends string = string, S extends string = string> {
@@ -45,4 +68,8 @@ export interface Sport<T extends string = string, S extends string = string> {
       placed and named, the details left out. Functions, read once the
       catalogue is made. Custom starts from one of these. */
   workflows: Record<Preset, () => Capture>;
+  /** The pitch: its markings, lines and calibration landmark. */
+  pitch: SportPitch;
+  /** Pitch maps drawn by hand: markers, and the maps a match starts with. */
+  maps: SportMaps;
 }

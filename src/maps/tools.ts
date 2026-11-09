@@ -9,6 +9,7 @@
 
 import type { MarkerShape, PitchMap } from '../types';
 import { newId } from '../ids';
+import { sport } from '../sports';
 
 export const PITCH_W = 700, PITCH_H = 1200;
 export const KEY_H = 210;                       // legend strip beneath the pitch
@@ -22,14 +23,8 @@ export interface MarkerTool { key: string; name: string; shape: MarkerShape; col
 export interface LineTool { key: string; name: string; short: string; dash: string; colour: string; }
 export interface TextTool { key: string; name: string; }
 
-export const MARKER_TOOLS: MarkerTool[] = [
-  {key:'ruck',    name:'Ruck',    shape:'triangle', colour:'#156082'},
-  {key:'scrum',   name:'Scrum',   shape:'diamond',  colour:'#E97132'},
-  {key:'lineout', name:'Lineout', shape:'rect',     colour:'#A02B93'},
-  {key:'penalty', name:'Penalty', shape:'hept',     colour:'#FF0000'},
-  {key:'tackle',  name:'Tackle',  shape:'cross',    colour:'#C00000'},
-  {key:'player',  name:'Player',  shape:'circle',   colour:'#FFFF00'}
-];
+/* The sport's markers (sports/<sport>/maps.ts): their keys are stored in maps. */
+export const MARKER_TOOLS: MarkerTool[] = sport().maps.markers;
 
 export const LINE_TOOLS: LineTool[] = [
   {key:'run',  name:'Running player', short:'Run',  dash:'',            colour:'#4EA72E'},
@@ -52,10 +47,10 @@ export function newMap(name: string): PitchMap {
 }
 
 export function defaultMaps(): PitchMap[] {
-  return [newMap('Tries Scored'), newMap('Tries Conceded')];
+  return sport().maps.defaults.map(newMap);
 }
 
-/* Names for the generated maps' symbols (maps/generated.ts), which can't
+/* Names for the generated maps' symbols (the sport's, sports/<sport>/generated.ts), which can't
    be imported here: tools.ts stays free of state. */
 const GEN_NAMES: Record<string, string> = {};
 export function registerToolNames(names: Record<string, string>){ Object.assign(GEN_NAMES, names); }
