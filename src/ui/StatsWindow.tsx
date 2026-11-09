@@ -6,7 +6,7 @@
 import { state } from '../state';
 import { computeStats } from '../stats';
 import { blocksFor, columnsShown, reportById } from '../report';
-import { PERIODS } from '../report/periods';
+import { reportPeriods } from '../report/periods';
 import { plural } from '../report/format';
 import type { Metric } from '../report/metric';
 import type { MatchStats } from '../types';
@@ -27,8 +27,8 @@ function Row({row, ss}: {row: Metric; ss: MatchStats[]}){
   const bars = ss.map(s => row.bar?.(s) ?? null);
   return <>
     <tr className={bars.some(Boolean) ? 'sw-has-bars' : undefined}><th>{row.label}</th>{ss.map((s, i) => <Cell key={i} row={row} s={s}/>)}</tr>
-    {bars.some(Boolean) && <tr className="sw-bars"><td colSpan={PERIODS.length + 1}>
-      {PERIODS.map((p, i) => <div key={p.key} className="sw-bar-line">
+    {bars.some(Boolean) && <tr className="sw-bars"><td colSpan={reportPeriods().length + 1}>
+      {reportPeriods().map((p, i) => <div key={p.key} className="sw-bar-line">
         <span className="sw-bar-half">{p.short}</span>
         {bars[i] ? <Bar parts={bars[i]!} label={6}/> : <span className="sw-bar-none">—</span>}
       </div>)}
@@ -55,7 +55,7 @@ function Head({s}: {s: MatchStats}){
 export function StatsWindow(){
   useStore();
   document.title = 'Live Tag stats · '+(state.team || 'Team')+' v '+(state.opp || 'Opposition');
-  const ss = PERIODS.map(p => computeStats(p.key));
+  const ss = reportPeriods().map(p => computeStats(p.key));
   const blocks = blocksFor(reportById('match'), 'window');
   return <div className="lt-body stats-window">
     {blocks.some(b => b.kind === 'head') && <Head s={ss[0]}/>}
@@ -65,7 +65,7 @@ export function StatsWindow(){
       {blocks.flatMap(b => b.kind === 'stats' && !b.period ? columnsShown(b.columns).flat() : []).map(sec => <table key={sec.title} className="sw-table">
         <thead><tr>
           <th>{sec.title}{sec.note && <span className="gh-note"> {sec.note}</span>}</th>
-          {PERIODS.map(p => <th key={p.key}>{p.short}</th>)}
+          {reportPeriods().map(p => <th key={p.key}>{p.short}</th>)}
         </tr></thead>
         <tbody>{sec.metrics.map(r => <Row key={r.key} row={r} ss={ss}/>)}</tbody>
       </table>)}

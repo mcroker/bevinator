@@ -5,7 +5,7 @@ import { sportLogic } from '../../..';
 import { allMetrics, metric } from '../../../../report/metric';
 import { availableReports, blocksFor, columnsShown, reportById } from '../../../../report';
 import { reportText } from '../../../../report/text';
-import { PERIODS } from '../../../../report/periods';
+import { reportPeriods } from '../../../../report/periods';
 import type { TagEvent } from '../../../../types';
 
 const ev = (e: Partial<TagEvent>): TagEvent => ({id: 'e', type: 'tackle', half: 1, time: '00:00', ...e});
@@ -26,7 +26,7 @@ describe('reports', () => {
   });
 
   test('every metric reads an empty match, in every period', () => {
-    for(const p of PERIODS){
+    for(const p of reportPeriods()){
       const s = computeStats(p.key);
       for(const m of allMetrics()){ expect(() => [m.value(s), m.sub?.(s), m.bar?.(s)]).not.toThrow(); }
     }

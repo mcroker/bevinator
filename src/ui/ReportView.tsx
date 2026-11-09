@@ -11,7 +11,7 @@ import { canSeek, seekVideo } from '../clock';
 import { sportLogic } from '../sports';
 import { namedPlayers, playerEvents, playerNum, playerStats, playerTag } from '../players';
 import { blocksFor, columnsShown, type ShownSection } from '../report';
-import { PERIODS, period } from '../report/periods';
+import { reportPeriods, period } from '../report/periods';
 import { plural } from '../report/format';
 import type { BarPart } from '../report/metric';
 import type { Block, ReportDef } from '../report/types';
@@ -69,7 +69,7 @@ function PlayerBlock(){
     </div>
     <table className="ptable"><tbody>
       <tr><th></th>{cols.map(c => <th key={c.key}>{c.head}</th>)}</tr>
-      {PERIODS.map(p => { const l = playerStats(p.key).find(x => x.num === num);
+      {reportPeriods().map(p => { const l = playerStats(p.key).find(x => x.num === num);
         return l && <tr key={p.key}><td>{p.short}</td>{cols.map(c => <td key={c.key}>{playerNum(l, c.key)}</td>)}</tr>; })}
     </tbody></table>
     <Group title="Events" note={String(evs.length)}><div className="log">

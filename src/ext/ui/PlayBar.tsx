@@ -10,6 +10,7 @@
    (all, game time, live time or its queue, each with its length) is
    under Playback in the View ▾ pop-over (`PlaybackOptions`). */
 
+import { periodNums, periodWords } from '../../periods';
 import { state, type View } from '../../state';
 import { command } from '../../session/link';
 import { getVideo, periodsKnown, videoNow } from '../../session/video';
@@ -72,11 +73,11 @@ export function PlaybackOptions({view = state.view}: {view?: View}){
    Report), where H1 / H2 is what's shown, not where the video is. */
 function Half(){
   const known = periodsKnown(getVideo()?.periodStarts ?? []);
-  if(known) return <span className="lt-nb-half" title="From Veo's Half start markers">H{halfNow()}</span>;
+  if(known) return <span className="lt-nb-half" title="From Veo's periods or Half start markers">{periodWords(halfNow()).short}</span>;
   if(PASS_DEFS[state.view].wholeMatch) return null;
   const h = state.currentHalf;
-  return <span className="lt-nb-pick" title="No Half start markers in Veo: pick the half by hand">
-    {([1, 2] as const).map(n => <button key={n} className={h === n ? 'active' : ''} onClick={() => pickHalf(n)}>H{n}</button>)}
+  return <span className="lt-nb-pick" title="No periods or Half start markers in Veo: pick it by hand">
+    {periodNums().map(n => <button key={n} className={h === n ? 'active' : ''} onClick={() => pickHalf(n)}>{periodWords(n).short}</button>)}
   </span>;
 }
 

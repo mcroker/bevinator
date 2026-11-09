@@ -11,7 +11,7 @@ import { sportLogic } from '../sports';
 import { namedPlayers, playerEvents, playerNum, playerStats, playerTag } from '../players';
 import { blocksFor, columnsShown, type ShownSection } from './index';
 import { NONE, plural } from './format';
-import { PERIODS, period } from './periods';
+import { reportPeriods, period } from './periods';
 import type { Half, MatchStats, TagEvent } from '../types';
 import type { Block, ReportDef, SectionDef } from './types';
 
@@ -40,7 +40,7 @@ function periodText(h: Half, cols: SectionDef[][]): string {
 function playerText(num: number): string {
   const cols = sportLogic().players;
   let out = '-- '+playerTag(num).toUpperCase()+' --\n';
-  for(const p of PERIODS){
+  for(const p of reportPeriods()){
     const l = playerStats(p.key).find(x => x.num === num);
     if(l) out += '  '+p.short+': '+cols.map(c => c.name+' '+playerNum(l, c.key)).join(', ')+'\n';
   }

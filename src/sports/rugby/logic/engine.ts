@@ -7,7 +7,7 @@
    and no new stoppage first.
 ---------------------------------------------------------------- */
 
-import { matchEvents, attrOf, def, isSetPiece, isSuggested, winnerOutcome, isRejected, eventSeconds, isExternal, marksIn, setPieceWinner, trackedEntries, isDeadMark, made, real, taggedNear, type PeriodNum, type TagEvent, type Engine, type Made } from '../../../sport-sdk';
+import { periodNums, matchEvents, attrOf, def, isSetPiece, isSuggested, winnerOutcome, isRejected, eventSeconds, isExternal, marksIn, setPieceWinner, trackedEntries, isDeadMark, made, real, taggedNear, type TagEvent, type Engine, type Made } from '../../../sport-sdk';
 import { kickGuess, penaltyOptionGuess, setPieceFill } from './guess';
 
 /** Possession changing hands in open play: no stoppage, scrum, lineout
@@ -18,7 +18,7 @@ import { kickGuess, penaltyOptionGuess, setPieceFill } from './guess';
     turnover: the ball is the winner's from their first click. */
 const SET_PIECE_FOR = 20; // seconds a set piece can take before its winner's first click
 function turnoverEvents(out: Made[]){
-  for(const half of [1, 2] as PeriodNum[]){
+  for(const half of periodNums()){
     let poss: 'us' | 'opp' | undefined, since = 0;
     let sp: {winner: 'us' | 'opp'; until: number} | null = null;
     for(const m of marksIn(half)){
@@ -52,7 +52,7 @@ function turnoverEvents(out: Made[]){
 const KICK_LEAD = 12; // seconds: an entry this soon after the side's kick was made by the kick
 
 function entryEvents(out: Made[]){
-  for(const half of [1, 2] as PeriodNum[]){
+  for(const half of periodNums()){
     const kicksBy = (opp: boolean) => matchEvents().filter(e => e.type === 'kick' && e.half === half && (e.attrs?.by === 'opp') === opp)
       .map(eventSeconds).filter((t): t is number => t !== null);
     const kicks = {us: kicksBy(false), opp: kicksBy(true)};

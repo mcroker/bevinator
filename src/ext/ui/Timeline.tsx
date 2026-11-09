@@ -9,6 +9,7 @@
    moves every frame while following) is a transform set straight on the
    SVG, outside React, and only the zoom or the match re-renders. */
 
+import { periodNums, periodWords } from '../../periods';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { state } from '../../state';
 import { fmtClock, seekVideo } from '../../clock';
@@ -37,7 +38,7 @@ const ZOOMS: [string, number | null][] = [['Match', null], ['20 min', 1200], ['5
 function playSpans(duration: number){
   const out: {start: number; end: number; lane: number | null; colour: string}[] = [];
   const all = marksIn('all');
-  for(const half of [1, 2] as const){
+  for(const half of periodNums()){
     const ms = all.filter(m => m.half === half);
     if(!ms.some(m => m.kind === 'zone' || m.kind === 'ball' || m.kind === 'period')) continue;
     const next = all.find(m => m.half > half);
@@ -57,14 +58,19 @@ function stepFor(pps: number){
   return STEPS.find(s => s * pps >= 70) ?? 1800;
 }
 
-/** Where each half kicks off: Veo's "Half start" markers, else Track's.
-    null while the second half's start isn't known. */
-function halfStartsOf(starts: number[]): [number, number] | null {
-  const periodStart = (h: 1 | 2) => marksIn(h).find(m => m.kind === 'period' && m.value === 'start')?.t;
-  const h2 = starts[1] ?? periodStart(2);
-  if(h2 == null) return null;
-  const h1 = starts[0] ?? periodStart(1) ?? 0;
-  return [h1 < h2 ? h1 : 0, h2];
+/** Where each period kicks off: the source's starts, else Track's, as far
+    as they go. null while the second period's start isn't known. */
+function periodStartsOf(starts: number[]): number[] | null {
+  const own = (h: number) => marksIn(h).find(m => m.kind === 'period' && m.value === 'start')?.t;
+  const out: number[] = [];
+  for(const n of periodNums()){
+    const t = starts[n - 1] ?? own(n);
+    if(t == null){ if(n === 1){ out.push(0); continue; } break; }
+    out.push(t);
+  }
+  if(out.length < 2) return null;
+  if(out[0] >= out[1]) out[0] = 0;
+  return out;
 }
 
 /* A strip of the timeline: the whole video, or (stacked) one half. It
@@ -73,7 +79,7 @@ function halfStartsOf(starts: number[]): [number, number] | null {
    kick-off; game time only, so the halves sit end to end, half-time
    left out. */
 type Seg = {origin: number; lo: number; hi: number};
-type Band = {segs: Seg[]; half?: 1 | 2};
+type Band = {segs: Seg[]; half?: number};
 
 const STACK_KEY = 'livetag-tl-stacked', GAME_KEY = 'livetag-tl-game';
 function readFlag(key: string, dflt: boolean){
@@ -84,12 +90,12 @@ function writeFlag(key: string, on: boolean){
 }
 
 /** The strips to draw. `game`: the halves' game time, to show only that. */
-function bandsFor(duration: number, hs: [number, number] | null, game: {start: number; end: number}[] | null): Band[] {
+function bandsFor(duration: number, hs: number[] | null, game: {start: number; end: number}[] | null): Band[] {
   if(hs){
-    return ([[0, hs[1]], [hs[1], duration]] as const).map(([lo, hi], i) => {
-      // The half's own game time (by its middle: the padding overlaps).
+    return hs.map((_, i) => [i ? hs[i] : 0, hs[i + 1] ?? duration] as const).map(([lo, hi], i) => {
+      // The period's own game time (by its middle: the padding overlaps).
       const g = game?.filter(x => (x.start + x.end) / 2 >= lo && (x.start + x.end) / 2 < hi) ?? [];
-      return {half: (i + 1) as 1 | 2, segs: [{origin: hs[i],
+      return {half: i + 1, segs: [{origin: hs[i],
         lo: g.length ? Math.max(lo, g[0].start) : lo, hi: g.length ? Math.min(hi, g[g.length - 1].end) : hi}]};
     });
   }
@@ -114,7 +120,7 @@ export function Timeline(){
   // Game time only: before kick-off, half-time and after full-time left out.
   const [gameOn, setGameRaw] = useState(() => readFlag(GAME_KEY, true));
   const setGame = (on: boolean) => { setGameRaw(on); writeFlag(GAME_KEY, on); };
-  const hs = halfStartsOf(starts);
+  const hs = periodStartsOf(starts);
   const stacked = stackedOn && !!hs;
   const game = gameSpans(duration);
   const gameOnly = gameOn && !!game;
@@ -225,7 +231,7 @@ export function Timeline(){
         head.hidden = px < 0 || px > width;
       });
       const st = vs?.periodStarts ?? [];
-      if(timeRef.current) timeRef.current.textContent = (st.length > 1 ? 'H'+periodOf(now, st)+' ' : '')+videoLabelAt(now, st);
+      if(timeRef.current) timeRef.current.textContent = (st.length > 1 ? periodWords(periodOf(now, st)).short+' ' : '')+videoLabelAt(now, st);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -318,7 +324,7 @@ export function Timeline(){
       for(let t = o; t < end; t += step){
         const k = 'a'+i+'-'+t;
         axis.push(<g key={k}><line className="tl-tick-major" x1={x(t)} x2={x(t)} y1={AXIS_H - 6} y2={AXIS_H}/>
-          <text className={t === o && halved ? 'tl-half-label' : 'tl-axis-label'} x={x(t) + 3} y={AXIS_H - 9}>{t === o && halved ? 'H'+(i + 1) : fmtClock(t - o)}</text></g>);
+          <text className={t === o && halved ? 'tl-half-label' : 'tl-axis-label'} x={x(t) + 3} y={AXIS_H - 9}>{t === o && halved ? periodWords(i + 1).short : fmtClock(t - o)}</text></g>);
         grid.push(<line key={k} className="tl-grid-v" x1={x(t)} x2={x(t)} y1={0} y2="100%"/>);
       }
     });
@@ -337,7 +343,7 @@ export function Timeline(){
       const y = r * ROW_H;
       const tx = x(e.videoTime!);
       return <g key={e.id} className={'tl-ev tl-'+tone+(isSuggested(e) ? ' tl-sugg' : '')+(e.id === state.reviewId ? ' tl-open' : '')} data-id={e.id}>
-        <title>{'H'+e.half+' '+e.time+' · '+eventLabel(e)+(isSuggested(e) ? ' (suggested)' : '')}</title>
+        <title>{periodWords(e.half).short+' '+e.time+' · '+eventLabel(e)+(isSuggested(e) ? ' (suggested)' : '')}</title>
         <line className="tl-hit" x1={tx} x2={tx} y1={y + 2} y2={y + ROW_H - 2}/>
         <line className="tl-mark" x1={tx} x2={tx} y1={y + 6} y2={y + ROW_H - 6}/>
       </g>;
@@ -363,7 +369,7 @@ export function Timeline(){
     return <div key={i} className="tl-band">
       <div className="tl-top">
         <div className="tl-labels" style={{width: LABEL_W}}>
-          <div className="tl-lab" style={{height: AXIS_H}}>{b.half && <span className="tl-band-name">{'H'+b.half}</span>}</div>
+          <div className="tl-lab" style={{height: AXIS_H}}>{b.half && <span className="tl-band-name">{periodWords(b.half).short}</span>}</div>
           <div className="tl-lab tl-lab-play" style={{height: PLAY_H}}>{lanes.map(n => <span key={n}>{n}</span>)}</div>
           <div className="tl-lab" style={{height: VEO_H}}><span className="tl-name">Veo</span></div>
         </div>

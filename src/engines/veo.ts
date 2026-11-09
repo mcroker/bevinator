@@ -11,6 +11,7 @@
    Veo's half starts and ends are marks, not events: not this engine's.
 ---------------------------------------------------------------- */
 
+import { periodCount, periodNums, periodWords } from '../periods';
 import { state } from '../state';
 import type { PeriodNum, TagEvent, TrackMark } from '../types';
 import { attacksLeft, isExternal, marksIn } from '../track';
@@ -65,9 +66,9 @@ function cameraSide(half: PeriodNum, t: number): Why<'us' | 'opp'> | undefined {
   if(!value) return undefined;
   // Said in full, so a wrong side can be traced: the half it was read in is the usual culprit.
   const cam = f < 0.5 ? 'left' : 'right';
-  const noH2 = half === 1 && !marksIn(2).some(m => m.kind === 'period' && m.value === 'start');
-  return {value, why: 'the camera faced its '+cam+' end, the end we '+(value === 'us' ? 'attack' : 'defend')+' in H'+half
-    +' (we attack camera-'+(left ? 'left' : 'right')+')'+(noH2 ? '; no H2 start is marked, so every marker counts as H1' : '')};
+  const noNext = half < periodCount() && !marksIn(half + 1).some(m => m.kind === 'period' && m.value === 'start');
+  return {value, why: 'the camera faced its '+cam+' end, the end we '+(value === 'us' ? 'attack' : 'defend')+' in '+periodWords(half).short
+    +' (we attack camera-'+(left ? 'left' : 'right')+')'+(noNext ? '; no '+periodWords(half + 1).start+' is marked, so every marker after counts as '+periodWords(half).short : '')};
 }
 
 /** Veo's markers in a half (evidence: not in Trace's play, but for its half starts and ends). */
@@ -89,7 +90,7 @@ function scoreSide(half: PeriodNum, m: TrackMark, ext: TrackMark[]): Why<'us' | 
 }
 
 function veoEvents(out: Made[]){
-  for(const half of [1, 2] as PeriodNum[]){
+  for(const half of periodNums()){
     const ext = veoMarkers(half);
     for(const m of ext){
       // By Veo's own time, so a marker moved in Confirm keeps its event.

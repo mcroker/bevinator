@@ -3,6 +3,7 @@
    ext/passes.ts and the app's own modules, so they work the same docked
    on Veo's page and in a detached window. */
 
+import { periodWords } from '../../periods';
 import { sportLocked } from '../../sportChoice';
 import { SPORT_KEYS, SPORTS } from '../../sports';
 import { useState, type ReactNode } from 'react';
@@ -57,7 +58,7 @@ export function PassBar(){
   useStore();
   const vid = getVideo(), starts = vid?.periodStarts ?? [];
   const where = (p: Progress) => (starts.length && p.t < starts[0] ? 'before kick-off'
-    : videoLabelAt(p.t, starts)+(periodsKnown(starts) ? ' in H'+periodOf(p.t, starts) : ''))+' · '+pct(p)+'%';
+    : videoLabelAt(p.t, starts)+(periodsKnown(starts) ? ' in '+periodWords(periodOf(p.t, starts)).short : ''))+' · '+pct(p)+'%';
   const pct = (p: Progress) => Math.round(p.share * 100);
   return <div className="lt-views">
     {passesShown().map(v => { const d = PASS_DEFS[v], p = passProgress(v, vid?.duration ?? 0);

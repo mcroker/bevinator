@@ -30,4 +30,7 @@ export { NONE, or, pc, plural, signed } from '../report/format';
 
 /** The match's events, as they are now (read only: a sport changes the
     match only through what its hooks return). */
+/** The match's periods, numbered from 1, and their words (src/periods.ts). */
+export { periodCount, periodNums, periodWords } from '../periods';
+
 export const matchEvents = (): readonly TagEvent[] => state.events;
