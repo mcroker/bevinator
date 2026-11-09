@@ -275,8 +275,18 @@ export function deadSpans(half: Half): {half: HalfNum; start: number; end: numbe
     every position or ball-live. Padded a little (2 s before the restart,
     1 s after the whistle) so nothing is clipped. Untracked, it's all live. */
 export function liveSpans(duration: number): {start: number; end: number}[] {
-  const ms = marksIn('all').slice().sort((a, b) => a.t - b.t);
-  if(!ms.length) return [{start: 0, end: duration}];
+  const marks = marksIn('all');
+  if(!marks.length) return [{start: 0, end: duration}];
+  // A penalty or free kick (its type's `deadBall`) is a whistle here even
+  // when Trace has none for it (tagged in Tag alone): Live goes from it
+  // straight on to the tap or the restart, Trace's next click. Here only,
+  // not in Trace's play, as Trace may yet mark the whistle itself.
+  const whistles: TrackMark[] = state.events.flatMap(e => {
+    const t = def(e.type)?.deadBall && !isSuggested(e) ? eventSeconds(e) : null;
+    return t === null ? [] : [{id: e.id, event: e.id, t, half: e.half, time: e.time, kind: 'ball' as const, value: 'dead'}];
+  });
+  // A whistle before a click at the same moment, so the click restarts play.
+  const ms = [...marks, ...whistles].sort((a, b) => a.t - b.t || (b.kind === 'ball' && b.value === 'dead' ? 1 : 0) - (a.kind === 'ball' && a.value === 'dead' ? 1 : 0));
   const out: {start: number; end: number}[] = [];
   let from: number | null = null;
   for(const m of ms){
@@ -287,11 +297,9 @@ export function liveSpans(duration: number): {start: number; end: number}[] {
   }
   if(from !== null) out.push({start: from, end: duration});
   const padded = out.map(s => ({start: Math.max(0, s.start - 2), end: Math.min(duration, s.end + 1)}));
-  // Kicks while the ball is dead (a penalty to touch, a shot at goal; a
-  // conversion, its type's `deadKick`) are played too, so Pass 2 can tag them.
-  const kickAt = (t: number) => padded.push({start: Math.max(0, t - 3), end: Math.min(duration, t + 6)});
-  for(const m of ms) if(m.kind === 'kick') kickAt(m.t);
-  for(const e of state.events) if(def(e.type)?.deadKick && e.videoTime != null && !isRejected(e)) kickAt(e.videoTime);
+  // Kicks while the ball is dead (Trace's Kick: a penalty to touch, a shot
+  // at goal; a conversion, its type's `deadKick`) aren't played: Tag is for
+  // open play, so Live goes from the whistle or the try on to the restart.
   padded.sort((a, b) => a.start - b.start);
   const merged: {start: number; end: number}[] = [];
   for(const s of padded){
@@ -558,6 +566,26 @@ export function advantageInPlay(t: number, half: HalfNum): TagEvent | undefined 
   return state.events.filter(x => x.type === 'advantage' && x.half === half && !isSuggested(x))
     .filter(x => { const a = eventSeconds(x); return a !== null && a > prev && a <= end && end - a <= ADVANTAGE_FOR; })
     .sort((a, b) => eventSeconds(a)! - eventSeconds(b)!).pop();
+}
+
+/* The kick taken while the ball was dead after a moment t (the ▶ Kick
+   beside a box's clip): a penalty to touch or at goal, a conversion. Play
+   stopped at the first dead ball from t (the offence is tagged up to
+   WHISTLE_AFTER before its whistle), or at t when it was dead already;
+   the kick is Trace's dead-ball Kick mark, or an event of a `deadKick`
+   type, before the ball is next live. */
+export function kickAfter(t: number, half: HalfNum): number | undefined {
+  const marks = marksIn(half);
+  const isDead = (m: TrackMark) => (m.kind === 'ball' && m.value === 'dead') || (m.kind === 'period' && m.value === 'end');
+  const live = (m: TrackMark) => m.kind === 'zone' || (m.kind === 'ball' && m.value === 'live') || (m.kind === 'period' && m.value === 'start');
+  const stop = contextAt(t, half).ball === 'dead' ? t : marks.find(m => isDead(m) && m.t >= t && m.t - t <= WHISTLE_AFTER)?.t;
+  if(stop == null) return undefined;
+  const until = marks.find(m => m.t > stop && live(m))?.t ?? Infinity;
+  const kicks = [
+    ...marks.filter(m => m.kind === 'kick' && m.value === 'dead').map(m => m.t),
+    ...state.events.filter(e => e.half === half && def(e.type)?.deadKick && !isRejected(e) && e.videoTime != null).map(e => e.videoTime!),
+  ].filter(k => k > t + 0.5 && k >= stop && k < until);
+  return kicks.length ? Math.min(...kicks) : undefined;
 }
 
 /* An answer's offence, tagged at the whistle as Tag would (its side from

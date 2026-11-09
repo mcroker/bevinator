@@ -3,7 +3,7 @@
    ext/passes.ts and the app's own modules, so they work the same docked
    on Veo's page and in a detached window. */
 
-import { Fragment, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { state, type MsgKey, type View } from '../../state';
 import type { TagEvent, TrackMark } from '../../types';
 import { changed } from '../../store';
@@ -20,9 +20,8 @@ import { CATALOGUE, EVENT_TYPES, STOPPAGE_KEYS, eventLabel, isRejected, isSugges
 import { stageTodo } from '../../fields';
 import { removeEvent, resetMatch, setDate } from '../../tagging';
 import { restoreSuggestion, suggestionReason } from '../../engines';
-import { PLAYER_TYPE_CHOICES, playerName, playerTag, removePlayer, setPlayerType, setSquadFromText, squadText } from '../../players';
-import { ruckDone } from '../../measure';
-import { STOPPAGES, isExternal, listMarks, markLabel, marksIn, removeAllMarks, removeMark, stoppageOf } from '../../track';
+import { PLAYER_TYPE_CHOICES, playerTag, removePlayer, setPlayerType, setSquadFromText, squadText } from '../../players';
+import { STOPPAGES, isExternal, listMarks, markLabel, removeAllMarks, removeMark } from '../../track';
 import { isSharing } from '../../sync/sync';
 import { say } from '../../flash';
 import { keyFor } from '../../keys';
@@ -30,18 +29,18 @@ import {
   PASS_DEFS, passesShown, chooseWorkflow, needsWhy, nudgeLabel, nudgePoss, nudgeRange, nudgeTo,
   closeNudge, openNudge, setView, suggestedLabel, tagAccept, toggleHideType, toggleOverlay, toggleTagNames,
   unconfirmed, VEO_WHY, confirmAcceptAll, confirmPending, veoChoice, veoConfirm, veoPending,
-  whyChoices, offenceSpec, eventSpec, checkEvent, checkGuess, checkGuessWhy, checkWhy, decideEvent, isMark, itemAdvantage, itemClip, playAdvantage,
-  askedOn, passName, setVeoTime, halfWhistles, halvesMissing, markWhistle, veoShift, confirmDecide, itemNav, openItem, stepItem, veoName, rucksChoices,
+  eventSpec, decideEvent, decideKeys, type AddBtn, isMark, itemAdvantage, itemClip, itemKick, playAdvantage,
+  askedOn, passName, halfWhistles, halvesMissing, markWhistle, veoShift, itemNav, openItem, stepItem, veoName,
 } from '../passes';
 import { PlaybackOptions } from './PlayBar';
 import { faintCls, listOf, passes } from '../../listFilter';
 import { LogList, type LogRow } from '../../ui/LogList';
-import { ClipRow, ItemBox, PassCard } from '../../ui/PassCard';
+import { ChoiceRow, ClipRow, DecideRow, ItemBox, ItemLine, PassCard } from '../../ui/PassCard';
 import { EventFields } from '../../ui/EventFields';
 import { ListFilter, MatchList, PlainItem, rejectedRow, type Source } from '../../ui/MatchList';
-import { DetailsActions, DetailsItem, REVIEW_TIP, detailsDecorate, useFollow } from '../../ui/Review';
+import { DetailsActions, REVIEW_TIP, TypeSelect, detailsDecorate, eventWhere, useFollow } from '../../ui/Review';
 import { MapsPanel } from '../../ui/Maps';
-import { AddPad, TagPad } from './AddPad';
+import { TagPad } from './AddPad';
 import { TimeLayoutSelect } from '../../ui/timeLayout';
 
 /* ---- the pass stepper ---- */
@@ -140,45 +139,12 @@ function reset(){
    Veo's half starts and ends are its own rows. */
 const CONFIRM_TIP = `Pass 1: every set piece and score, before anything else, whether Veo suggested it (dashed) or it was tagged. The box at the top is the open one; ‹ Prev / Next › (or ${keyFor('prevItem')} ${keyFor('nextItem')}) step through them, each playing from just before, and the one the video reaches opens by itself. A lineout or scrum: pick whose throw or feed it was and who won it, then Accept (${keyFor('accept')}); with where it was still to give, Accept asks for a click on the video (Later, or ${keyFor('reject')}, leaves that for Details). A try: who scored it; a conversion: who kicked it and whether it went over. Reject (${keyFor('reject')}) drops one Veo suggested, for good. Veo's half start and end: Accept or Reject, and Set to video time if Veo has it late. A set piece's winner is who has the ball afterwards in Trace, until your next click. ${keyFor('playPause')} plays and pauses.`;
 
-/* When the marker counts from: Veo's time, or where it was moved to.
-   Pause on the moment (← → step 5 s; the video control's speed for
-   finer), then Set to video time. */
-function TimeRow({m}: {m: TrackMark}){
-  const moved = m.veoT != null;
-  // A half start Trace's own (a click up to 30 s before) stands in for (track.ts twinStarts).
-  const own = m.kind === 'period' && !marksIn('all').some(x => x.id === m.id)
-    ? marksIn(m.half).find(x => x.kind === 'period' && x.value === m.value && !isExternal(x)) : undefined;
-  return <div className="rv-row"><div className="gh">Time</div><div className="rv-where">
-    <span className={'rv-step'+(moved ? ' done' : '')}>{moved ? 'Moved '+veoShift(m.veoT!, m.t)+' from Veo\'s' : 'Veo\'s time'}</span>
-    {own && <span className="rv-step" title="Trace's own half start (the first click on the ball, or Half start) is up to 30 s before Veo's, so it's the one in use. Moving Veo's to the real kick-off makes Veo's the one in use.">
-      Trace's own at H{own.half} {own.time} is in use</span>}
-    <button data-usage="setVideoTime" className="rv-chip" onClick={() => setVeoTime(m, videoNow())}
-      title={'Move it to where the video is now'+(m.kind === 'period' ? ': the real kick-off or final whistle. The halves and every time in them follow.' : '')}>Set to video time</button>
-    {moved && <button className="rv-chip" onClick={() => setVeoTime(m, null)} title="Put it back where Veo had it">Back to Veo's time</button>}
-  </div></div>;
-}
-
 /* ---- Check (pass 3) ---- */
 
 /* What Trace gave, one at a time: the open item in the box (a dead ball
    and why, or a turnover, 22m entry or knock-on made from Trace's clicks,
    with what the catalogue asks of it), every one in the list. */
 const CHECK_TIP = `Pass 3, after Trace: what it gave, one at a time. A dead ball: why it went dead. What fits how play restarted, and by whom, comes first (the likeliest lit), then every other reason; 1–9 pick in that order, or Tag's letter for the same thing (${STOPPAGE_KEYS.filter(r => STOPPAGES[r].key).map(r => (STOPPAGES[r].chip ?? STOPPAGES[r].name)+' '+keyFor(STOPPAGES[r].key!)).join(', ')}); ${keyFor('accept')} takes the guess, lit; ${keyFor('reject')} leaves it for now. A turnover, 22m entry or knock-on Live Tag worked out from Trace's clicks: answer what's marked needed, then Accept (${keyFor('accept')}) or Reject (${keyFor('reject')}). Each plays from just before and stops; Accept goes on to the next still to do.`;
-
-function CheckDead({m}: {m: TrackMark}){
-  const g = checkGuess(m), why = g && checkGuessWhy(m);
-  // Its offence (a penalty, a free kick), however tagged: who, what, where.
-  // A bare dead ball (D) is stored as Other: not an answer yet.
-  const ev = checkEvent(m), given = needsWhy(m) ? undefined : stoppageOf(m);
-  return <>
-    <div className={'rv-row'+(needsWhy(m) ? ' need' : '')}><div className="gh">Why{why ? <i className="rv-why"> · lit: {why}</i> : null}</div><div className="rv-chips">
-      {whyChoices(m).map((c, i, all) => <Fragment key={c.r}>{i > 0 && !c.likely && all[i - 1].likely && <span className="rv-chip-gap"/>}
-        <button data-usage={'why-'+c.r} className={'rv-chip'+(given === c.r ? ' active' : !given && c.r === g ? ' suggested' : '')+(!c.likely && all[0].likely ? ' unlikely' : '')}
-          title={[i < 9 ? String(i + 1) : '', c.key ? keyFor(c.key) : ''].filter(Boolean).join(' · ')+' · '+STOPPAGES[c.r].name} onClick={() => checkWhy(m, c.r)}>{c.name}</button></Fragment>)}
-    </div></div>
-    {ev && <EventFields {...offenceSpec(ev)}/>}
-  </>;
-}
 
 const TIMING_TIP = `A ruck may follow any tackle, so each tackle made plays from a second before it to 8 s after, then pauses. Press ${keyFor('ballOut')} when the ball comes out of the ruck, or ${keyFor('noRuck')} if there was no ruck; the next tackle follows. Shift+${keyFor('ballOut')} first if the ruck formed well after the tackle. ${keyFor('playPause')} plays on, ${keyFor('back5')} ${keyFor('on5')} skip 5 s, ‹ Prev / Next › (${keyFor('prevItem')} ${keyFor('nextItem')}) the previous / next still to time.`;
 
@@ -189,9 +155,8 @@ const PLAYERS_TIP = `Each event of the kinds chosen in Setup plays from 2 s befo
    the video control (what plays and what's listed are in View ▾),
    the open item's box, the tag pad (Tag's buttons, the pass's own types
    big: `bigTags`), and the list. What differs is a row of DISCRETE_UI:
-   how the box shows the pass's own kind of item (any other event gets the
-   shared EventBox: its fields for the pass's stage, fields.ts), what the
-   list adds to its own rows, and the words. What each pass does, and
+   what the list adds to its own rows, and the words. The box is one
+   card for every row (ItemCard). What each pass does, and
    what's still to do on it, is its definition (passes.ts PASS_DEFS) and
    its stage (fields.ts). */
 
@@ -209,40 +174,53 @@ function DiscreteBox({view, className, empty, children}: {view: View; className?
 
 /** The open item's clip: ▶ and its ends moved (ui/PassCard.tsx ClipRow). */
 function PlayItem({view, x}: {view: View; x: Item}){
-  const base = itemClip(view, x), adv = itemAdvantage(view, x);
+  const base = itemClip(view, x), adv = itemAdvantage(view, x), kick = itemKick(x);
   const also = adv?.videoTime != null && <button className="rv-clip" onClick={() => playAdvantage(view, x)}
     title={'Advantage may still have been in play: play from 3 s before it was signalled ('+fmtClock(adv.videoTime)+') to the clip\'s end'}>▶ Advantage</button>;
-  return base ? <ClipRow id={x.id} base={base} play={() => openItem(view, x)} also={also}/> : null;
+  return base ? <ClipRow id={x.id} base={base} play={() => openItem(view, x)} also={also} kick={kick}/> : null;
 }
 
 /* A mark that isn't the pass's own (the filter shows it): what it is and its clip. */
 const Plain = ({view, x}: {view: View; x: Item}) => <PlainItem x={x} clip={itemClip(view, x)} play={() => openItem(view, x)}/>;
 
-/* Any event that isn't the pass's own, on every discrete pass: what this
-   pass's stage asks of it (fields.ts; else everything about it), the
-   needed ones marked, and Accept and move to next / Reject (a suggestion)
-   or Delete. */
-function EventBox({view, e}: {view: View; e: TagEvent}){
-  const stage = PASS_DEFS[view].discrete!.stage;
-  const todo = stageTodo(e, stage);
-  const why = e.auto ? suggestionReason(e) : undefined;
+/* The box, the same on every discrete pass for every row it opens:
+   - its line: when, what, where and whose (an event), and its status;
+   - a suggestion's reason, and its clip;
+   - the pass's own row of choices for its own kind of item (`row` and
+     `choices` in PASS_DEFS: a dead ball's why, a half marker's time, a
+     tackle's ruck, who's named), the same choices the pad offers;
+   - an event's fields: what its stage asks (fields.ts: the catalogue's
+     ask.confirm / ask.check, Details' outcome and details, and Where when
+     its place is wanted), or the pass's own `fields` (a dead ball's
+     offence, Details' everything);
+   - the foot: what Esc and Enter do here just now (the pass's keys, as
+     the pad's top-right keys are), Delete for an event tagged by hand,
+     Reject for a suggestion with no key for it, Restore for a rejected
+     one, and the type select.
+   A mark that isn't the pass's own gets its line and clip (PlainItem). */
+function ItemCard({view, x}: {view: View; x: Item}){
+  const d = PASS_DEFS[view].discrete!, own = d.own(x);
+  if(isMark(x) && !own) return <Plain view={view} x={x}/>;
+  const e = isMark(x) ? undefined : x, todo = d.todo(x);
+  const spec = own ? d.fields?.(x) ?? null : eventSpec(view, e!);
+  const choices = own ? d.choices?.(x) ?? [] : [];
+  const [rej, acc] = decideKeys(view);
+  const btn = (b: AddBtn | null, more: object = {}) => b && {label: b.label, run: b.run, title: b.title, hint: b.hint, disabled: b.disabled, usage: b.id, ...more};
+  const foot = e && isRejected(e)
+    ? [{label: 'Restore', sug: true, run: () => { restoreSuggestion(e); changed(); }, title: 'Not rejected after all: a suggestion again, to take or reject'}]
+    : [e && !(e.auto && rej) && {label: e.auto ? 'Reject' : 'Delete', del: true, usage: 'reject', run: () => decideEvent(view, e, false),
+        title: e.auto ? 'Not right: the suggestion goes, for good' : 'Delete this event'},
+      btn(rej, {del: true}), btn(acc, {sug: !!e?.auto})];
   return <>
-    <div className="rv-line">
-      <span className="rv-t">H{e.half} {e.time}</span>
-      <span className="rv-l">{suggestedLabel(e)}</span>
-      <span className={todo ? 'rv-badge' : 'rv-ctx'}>{isRejected(e) ? 'Rejected' : e.auto ? 'Suggested' : todo ? 'To do' : 'Done'}</span>
-    </div>
-    {why && <div className="rv-why">{why}</div>}
-    <PlayItem view={view} x={e}/>
-    <EventFields {...eventSpec(view, e)}/>
-    {isRejected(e) ? <div className="rv-row rv-tools"><span className="rv-end">
-      <button className="rv-next-todo sug" onClick={() => { restoreSuggestion(e); changed(); }} title="Not rejected after all: a suggestion again, to take or reject">Restore</button>
-    </span></div> : <div className="rv-row rv-tools"><span className="rv-end">
-      <button data-usage="reject" className="rv-del" onClick={() => decideEvent(view, e, false)}
-        title={e.auto ? 'Not right: the suggestion goes, for good ('+keyFor('reject')+')' : 'Delete this event'}>{e.auto ? 'Reject' : 'Delete'}</button>
-      <button data-usage="accept" className={'rv-next-todo'+(e.auto ? ' sug' : '')} onClick={() => decideEvent(view, e, true)}
-        title={(e.auto ? 'Take it, then go' : 'Go')+' on to the next still to do · '+keyFor('accept')}>Accept</button>
-    </span></div>}
+    <ItemLine t={'H'+x.half+' '+x.time} label={e ? suggestedLabel(e) : isExternal(x as TrackMark) ? veoName(x as TrackMark) : markLabel(x as TrackMark)}
+      ctx={e && eventWhere(e)} todo={todo}
+      badge={e && isRejected(e) ? 'Rejected' : e?.auto ? 'Suggested' : todo ? 'To do' : 'Done'}/>
+    {e?.auto && <div className="rv-why">{suggestionReason(e)}</div>}
+    <PlayItem view={view} x={x}/>
+    {d.row && own && <ChoiceRow label={d.row.label} note={d.row.note?.(x)} need={todo && !choices.some(c => c.on)}
+      choices={choices.map(c => ({...c, usage: c.usage ?? c.id}))}/>}
+    {spec && <EventFields {...spec} numbered={d.numbered}/>}
+    <DecideRow left={e && <TypeSelect e={e}/>} buttons={foot}/>
   </>;
 }
 
@@ -253,24 +231,7 @@ const sharedRow = (view: View) => (x: Source): Partial<LogRow> => isMark(x) ? {}
   badge: x.auto ? 'suggested' : stageTodo(x, PASS_DEFS[view].discrete!.stage) ? 'to do' : '',
 };
 
-/* ---- Confirm's own: Veo's half starts and ends ---- */
-
-function ConfirmOwn({x}: {x: Item}){
-  const m = x as TrackMark, p = veoPending(m);
-  return <>
-    <div className="rv-line">
-      <span className="rv-t">H{m.half} {m.time}</span>
-      <span className="rv-l">{veoName(m)}</span>
-      <span className={p ? 'rv-badge' : 'rv-ctx'}>{p ? 'To confirm' : 'Accepted'}</span>
-    </div>
-    <PlayItem view="confirm" x={m}/>
-    <TimeRow m={m}/>
-    <div className="rv-row rv-tools"><span className="rv-end">
-      <button data-usage="reject" className="rv-del" onClick={() => confirmDecide(m, false)} title={'Veo got this wrong: gone for good ('+keyFor('reject')+')'}>Reject</button>
-      <button data-usage="accept" className="rv-next-todo" onClick={() => confirmDecide(m, true)} title={'Accept, then go on to the next still to confirm · '+keyFor('accept')}>Accept</button>
-    </span></div>
-  </>;
-}
+/* ---- Confirm's list: Veo's half starts and ends ---- */
 
 function confirmRow(x: Source): Partial<LogRow> {
   const m = x as TrackMark, p = veoPending(m);
@@ -287,57 +248,10 @@ function ConfirmActions(){
   return pending > 0 ? <button className="lt-accall" onClick={confirmAcceptAll} title="Accept every suggestion still to confirm, as suggested, and Veo's half markers">Accept all ({pending})</button> : null;
 }
 
-/* ---- Check's own: Trace's dead balls ---- */
-
-function CheckOwn({x}: {x: Item}){
-  const m = x as TrackMark;
-  return <>
-    <div className="rv-line">
-      <span className="rv-t">H{m.half} {m.time}</span>
-      <span className="rv-l">{markLabel(m)}</span>
-      <span className={needsWhy(m) ? 'rv-badge' : 'rv-ctx'}>{needsWhy(m) ? 'Why?' : STOPPAGES[stoppageOf(m) ?? 'other'].name}</span>
-    </div>
-    <PlayItem view="check" x={m}/>
-    <CheckDead m={m}/>
-  </>;
-}
-
-/* ---- Timing's own: a tackle and its ruck ---- */
-
-function TimingOwn({x}: {x: Item}){
-  const e = x as TagEvent;
-  return <>
-    <div className="rv-line">
-      <span className="rv-t">H{e.half} {e.time}</span>
-      <span className="rv-l">{eventLabel(e)}</span>
-      <span className={ruckDone(e) ? 'rv-ctx' : 'rv-badge'}>{e.dur != null ? 'Ruck '+e.dur.toFixed(1)+' s' : e.attrs?.ruck === 'none' ? 'No ruck' : 'To time'}</span>
-    </div>
-    <PlayItem view="rucks" x={e}/>
-    <AddPad view="rucks" buttons={rucksChoices()}/>
-  </>;
-}
-
-/* ---- Players' own: who's named, and the number being typed ---- */
+/* ---- Players' list: who's named on each ---- */
 
 const playerChips = (e: TagEvent) => (e.players ?? []).map(p =>
   <button key={p.num} className="lt-pchip" title="Remove" onClick={() => removePlayer(e.id, p.num)}>{playerTag(p.num)} ✕</button>);
-
-function PlayersOwn({x}: {x: Item}){
-  const e = x as TagEvent, q = state.playerQuery;
-  return <>
-    <div className="rv-line">
-      <span className="rv-t">H{e.half} {e.time}</span>
-      <span className="rv-l">{eventLabel(e)}</span>
-      {!e.players?.length && <span className="rv-badge">To name</span>}
-    </div>
-    <PlayItem view="players" x={e}/>
-    <div className={'rv-row'+(e.players?.length ? '' : ' need')}><div className="gh">Who</div><div className="rv-where">
-      {playerChips(e)}
-      {q ? <span className="lt-query">#{q}{playerName(Number(q)) ? ' '+playerName(Number(q)) : ''}</span>
-        : <span className="rv-step">Type the shirt number, then {keyFor('accept')}</span>}
-    </div></div>
-  </>;
-}
 
 /* ---- Details: Review's own card (ui/Review.tsx), with its maps ---- */
 
@@ -351,8 +265,6 @@ type DiscreteUi = {
   className: string; tip: string;
   /** What the pass is for, in its title once there's nothing in it. */
   what: string;
-  /** The pass's own kind of row in the box. */
-  Own: (p: {x: Item}) => ReactNode;
   /** What the list adds to the pass's own rows. */
   own?: () => (x: Source) => Partial<LogRow>;
   /** At the head of the card, above the box. */
@@ -367,16 +279,16 @@ type DiscreteUi = {
 };
 
 const DISCRETE_UI: Record<DiscreteView, DiscreteUi> = {
-  confirm: {className: 'lt-confirm', tip: CONFIRM_TIP, what: 'no set pieces or scores yet', Own: ConfirmOwn, own: () => confirmRow, Actions: ConfirmActions, msg: 'confirm', Head: HalvesHead,
+  confirm: {className: 'lt-confirm', tip: CONFIRM_TIP, what: 'no set pieces or scores yet', own: () => confirmRow, Actions: ConfirmActions, msg: 'confirm', Head: HalvesHead,
     listTitle: 'Set pieces and scores', empty: 'Lineouts, scrums, tries and conversions show here: Veo\'s once it has drawn its markers, and any tagged.'},
-  check: {className: 'lt-checkpass', tip: CHECK_TIP, what: 'what Trace gave', Own: CheckOwn, own: () => x => ({badge: needsWhy(x as TrackMark) ? 'why?' : ''}),
+  check: {className: 'lt-checkpass', tip: CHECK_TIP, what: 'what Trace gave', own: () => x => ({badge: needsWhy(x as TrackMark) ? 'why?' : ''}),
     listTitle: 'From Trace', empty: 'Nothing from Trace yet: its dead balls, and the turnovers and 22m entries worked out from its clicks, show here.'},
-  review: {className: 'review', tip: REVIEW_TIP, what: 'nothing tagged yet', Own: ({x}) => <DetailsItem e={x as TagEvent}/>, own: detailsDecorate,
+  review: {className: 'review', tip: REVIEW_TIP, what: 'nothing tagged yet', own: detailsDecorate,
     Above: DetailsActions, After: DetailsAfter, listTitle: 'Every event', empty: 'Nothing tagged yet.'},
-  rucks: {className: 'lt-rucks', tip: TIMING_TIP, what: 'ruck speed', Own: TimingOwn, msg: 'ruck',
+  rucks: {className: 'lt-rucks', tip: TIMING_TIP, what: 'ruck speed', msg: 'ruck',
     own: () => x => { const e = x as TagEvent; return {badge: e.dur != null ? e.dur.toFixed(1)+' s' : '', buttons: <button onClick={() => removeEvent(e.id)} title="Remove">✕</button>}; },
     listTitle: 'Tackles', empty: 'No tackles tagged against the video yet.'},
-  players: {className: 'lt-players', tip: PLAYERS_TIP, what: 'who was involved', Own: PlayersOwn, msg: 'players',
+  players: {className: 'lt-players', tip: PLAYERS_TIP, what: 'who was involved', msg: 'players',
     own: () => x => ({buttons: playerChips(x as TagEvent)}),
     listTitle: 'To name', empty: 'Nothing to name yet: events of the kinds chosen in Setup show here.'},
 };
@@ -415,7 +327,7 @@ export function DiscreteCard({view}: {view: DiscreteView}){
     <PassCard className={u.className} title={<>{d.name} — <span>{left ? left+' to do' : n.list.length ? 'all done' : u.what}</span></>} tip={u.tip}
       head={u.Head && <u.Head/>}
       box={<DiscreteBox view={view} className={'lt-'+view+'-box'} empty={u.empty}>{it =>
-        x.own(it) ? <u.Own x={it}/> : isMark(it) ? <Plain view={view} x={it}/> : <EventBox view={view} e={it}/>}</DiscreteBox>}
+        <ItemCard view={view} x={it}/>}</DiscreteBox>}
       list={<>
         <TagPad view={view}/>
         {u.msg && <p className="lt-vidmap-msg"><Msg k={u.msg}/></p>}
@@ -538,14 +450,14 @@ export function TagLogCard(){
     && !(m.how === 'kickOff' && kickOffs.some(t => Math.abs(t - m.t) <= 2)));
   const rows: LogRow[] = [
     ...marks.map(m => ({id: m.id, t: m.t, when: 'H'+m.half+' '+m.time, label: markLabel(m),
-      cls: m.kind === 'ball' ? (m.value === 'dead' ? 'k-dead' : 'k-restart') : 'k-'+m.kind,
+      cls: (m.kind === 'ball' ? (m.value === 'dead' ? 'k-dead' : 'k-restart') : 'k-'+m.kind)+faintCls('tag', m),
       badge: needsWhy(m) ? 'why?' : ''})),
     ...listed.map((e: TagEvent) => {
       const u = unconfirmed(e), on = u ? askedOn(e) : undefined;
       return {
         // A suggestion reads with what it suggests.
         id: e.id, t: e.videoTime!, when: 'H'+e.half+' '+e.time, label: suggestedLabel(e),
-        cls: (u ? 'unconfirmed' : 'confirmed')+(e.type === 'flag' && !e.outcome ? ' k-flag' : '')+(e.id === state.nudge?.id ? ' nudging' : ''),
+        cls: (u ? 'unconfirmed' : 'confirmed')+faintCls('tag', e)+(e.type === 'flag' && !e.outcome ? ' k-flag' : '')+(e.id === state.nudge?.id ? ' nudging' : ''),
         // Which pass will ask it, so a row still dashed here isn't one missed there.
         badge: (e.auto ? 'suggested' : u ? 'to confirm' : '')+(on ? ' · '+passName(on) : ''),
         badgeTip: on ? passName(on)+' asks this'+(e.auto ? ' ('+suggestionReason(e)+')' : '') : undefined,

@@ -57,11 +57,12 @@ export interface QuickDef { label: string; outcome?: string; attrs?: Record<stri
 export interface PTagDef {
   label: string; title: string;
   key: KeyAction;
-  /** The grid, or the small row under it (set pieces and scores, which
-      Veo and Track mostly give), and the place in it. */
-  row: 'main' | 'minor'; at: number;
-  /** Its key on Tag's StreamDock pad (ext/pad.ts): 0–9, the top two rows
-      of five. Without it, not on the pad. */
+  /** Its place among Tag's buttons. Which row it's in, and whether it's on
+      the StreamDock pad, is its type's (`isOpenPlay`). */
+  at: number;
+  /** A fixed key on Tag's StreamDock pad, as our list has it (0–4 the pad's
+      bottom row, 5–9 its middle; the user's keys 11–15 and 6–10). The
+      other open-play buttons fill the free keys in `at` order. */
   pad?: number;
   outcome?: string;
   /** The outcome by whose ball it is (a turnover: lost on ours, won on
@@ -135,8 +136,13 @@ export interface Def {
   /** It restarts play, the ball going live: a lineout's throw, a scrum's
       feed. Whose ball from then is its winner, once confirmed. */
   restarts?: 'throw' | 'feed';
-  /** A kick while the ball is dead, played on Tag's Live (liveSpans): a conversion. */
+  /** A kick while the ball is dead, its own point of play (Trace and Tag grey it as context; Live skips it): a conversion. */
   deadKick?: boolean;
+  /** It is the ball going dead, or comes of it, with nothing above to say
+      so: a penalty, a free kick, a penalty goal, a drop goal. Trace and
+      Check have these, so Tag keeps them small (`isOpenPlay`); nothing else
+      reads it. */
+  deadBall?: boolean;
   /** What each pass asks of it, in order (`asks`). Confirm asks only what's
       listed here (a type Veo marks: lineout, scrum, try, conversion), and
       Check of the events Trace's clicks made (turnover, 22m entry, knock-on);
@@ -235,6 +241,15 @@ export function meets(e: TagEvent, when: When | undefined): boolean {
 /** A set piece's put-in detail (a lineout's throw, a scrum's feed). */
 export const putInKey = (t: EventType) => def(t).putIn;
 export const isSetPiece = (t: EventType) => !!def(t).putIn;
+/** Something in open play: it neither makes the ball dead (`stops`,
+    `deadBall`), nor restarts it (`restarts`, `deadKick`), nor gives the
+    ball to a side (`winner`: a turnover, a set piece). Trace, Confirm and
+    Check have the rest, so these are Tag's big buttons and its StreamDock
+    pad, and the rest its small row. */
+export function isOpenPlay(t: EventType): boolean {
+  const d = def(t);
+  return !d.stops && !d.deadBall && !d.restarts && !d.deadKick && !d.winner;
+}
 /** Who came away with the ball, by the outcome (`winner`); 'none' when
     neither did. */
 export function winnerOf(t: EventType, outcome: string | undefined): Side | 'none' | undefined {

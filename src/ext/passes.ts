@@ -10,7 +10,7 @@ import { changed } from '../store';
 import { say } from '../flash';
 import type { EventType, HalfNum, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
 import { fmtClock, pauseVideo, playVideo, seekVideo, timeLabelAt, videoHalf, videoSeconds } from '../clock';
-import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected } from '../catalogue';
+import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected, isOpenPlay } from '../catalogue';
 import { deadReasons, stoppageGuess } from '../infer';
 import { cameraCentredAfter, rejectSuggestion, suggestionReason } from '../engines';
 import { removeEvent, setHalf, setWorkflow, tagPlay } from '../tagging';
@@ -20,11 +20,11 @@ import { DIGITS, KEY, bind, dirOf, findBinding, keyFor, pressOf, runKey, type Bi
 import { pushDismissed, pushVeoTimes } from '../sync/sync';
 import { undoGroup } from '../undo';
 import {
-  STOPPAGES, advantageInPlay, contextAt, halfOver, isOwnMark, markDead, markDeadKick, markLabel, markPeriod, markRestartKick,
-  awaitingPlace, markStoppage, markZone, markZoneKey, marksIn, moveEvent, moveMark, offenceTime, restartOf, setMarkPoss, setStoppageReason, stoppageOf, toggleMatchClock, whistleEvent, whistleOf, ZONES, attacksLeft, zoneAt, zoneDef, zoneName,
+  STOPPAGES, advantageInPlay, kickAfter, contextAt, halfOver, isOwnMark, markDead, markDeadKick, markLabel, markPeriod, markRestartKick,
+  awaitingPlace, isExternal, liveSpans, markStoppage, markZone, markZoneKey, marksIn, moveEvent, moveMark, offenceTime, restartOf, setMarkPoss, setStoppageReason, stoppageOf, toggleMatchClock, whistleEvent, whistleOf, ZONES, attacksLeft, zoneAt, zoneDef, zoneName,
 } from '../track';
 import { currentStep, isClickStep, measureClick, noRuck, pendingStep, replace, ruckClip, ruckList, selectRuck, timeRuck } from '../measure';
-import { addPlayer, nextPlayerEvent, playerClip, selectPlayerEvent } from '../players';
+import { addPlayer, nextPlayerEvent, playerClip, playerName, playerTag, selectPlayerEvent } from '../players';
 import { command, isHost, onCommand } from '../session/link';
 import { getVideo, halvesKnown, videoNow } from '../session/video';
 import type { Workflow } from '../types';
@@ -371,12 +371,16 @@ export function checkWhy(m: TrackMark, r: Stoppage | 'other'){
   changed();
 }
 
-/** Enter on a dead ball already answered: its offence's suggestion (how
-    a PK was taken, who conceded it) taken, then on once nothing's wanted. */
-function checkTakeOffence(m: TrackMark){
+/** Accept on a dead ball (Enter, or its box's Accept): the guess, lit,
+    while why is still asked; once answered, its offence's suggestion. Then
+    on to the next still to do, as Accept does everywhere; anything its
+    offence still wants keeps it to do, for the queue to come back to. */
+export function checkAccept(m: TrackMark){
+  const g = needsWhy(m) ? checkGuess(m) : undefined;
+  if(g) setStoppageReason(m.id, g);
   const e = checkEvent(m);
   if(e?.auto) acceptSuggestion(e);
-  if(checkMissing(e)) changed(); else checkNext(m);
+  checkNext(m);
 }
 
 /** Accept and move to next, or Reject, on any discrete pass's event box:
@@ -416,8 +420,10 @@ const KEYED = STOPPAGE_KEYS.filter(r => STOPPAGES[r].key);
 /** The why choices as buttons (the pad's): the answer lit, else the guess dashed. */
 function whyButtons(m: TrackMark): AddBtn[] {
   const given = needsWhy(m) ? undefined : stoppageOf(m), g = given ? undefined : whyGuess(m);
-  return whyChoices(m).map(c => ({id: 'why-'+c.r, label: c.name, hint: c.key ? keyFor(c.key) : undefined, on: given === c.r, sug: c.r === g,
-    title: STOPPAGES[c.r].name, run: () => checkWhy(m, c.r)}));
+  // The likely ones first, the rest dimmed after a gap (the box shows it; the pad keeps the order).
+  return whyChoices(m).map((c, i, all) => ({id: 'why-'+c.r, label: c.name, hint: c.key ? keyFor(c.key) : undefined, on: given === c.r, sug: c.r === g,
+    dim: !c.likely && all[0].likely, gap: i > 0 && !c.likely && all[i - 1].likely,
+    title: [i < 9 ? String(i + 1) : '', STOPPAGES[c.r].name].filter(Boolean).join(' · '), run: () => checkWhy(m, c.r)}));
 }
 export function needsWhy(m: TrackMark){
   return isOwnMark(m) && m.kind === 'ball' && m.value === 'dead' && (!m.reason || m.reason === 'other')
@@ -556,14 +562,15 @@ export function afterAnswer(){
 
 /* The buttons are the catalogue's `ptag` (catalogue.ts): each type says
    its label, key, row, and how possession gives its side. */
-export interface PTag extends PTagDef { id: string; type: EventType }
+export interface PTag extends PTagDef { id: string; type: EventType; row: 'main' | 'minor' }
 const ALL_PTAGS: PTag[] = EVENT_TYPES
-  .flatMap(t => (def(t).ptag ?? []).map(b => ({...b, type: t, id: t+(b.outcome ? ':'+b.outcome : '')})))
+  .flatMap(t => (def(t).ptag ?? []).map(b => ({...b, type: t, id: t+(b.outcome ? ':'+b.outcome : ''), row: isOpenPlay(t) ? 'main' as const : 'minor' as const})))
   .sort((a, b) => a.at - b.at);
 // A misspelt `theirs` would quietly tag ours: say so while developing.
 if(import.meta.env?.DEV) for(const b of ALL_PTAGS) if(b.theirs && !isEventType(b.theirs)) console.error('Live Tag: '+b.id+' theirs '+b.theirs+' is no type');
-/* Set pieces and scores mostly come from Veo's markers and Track, so their
-   buttons are the small row at the bottom (`row: 'minor'`). */
+/* Tag is for open play: what makes the ball dead, restarts it or turns it
+   over mostly comes from Veo's markers, Trace and Check, so those buttons
+   are the small row at the bottom (`isOpenPlay` in the catalogue). */
 
 type Team = 'us' | 'opp';
 /** Who has the ball now, from Track. */
@@ -775,6 +782,8 @@ export type AddBtn = {
   disabled?: boolean;
   /** Suggested, not chosen: dashed, as the box's chip. */
   sug?: boolean;
+  /** In a box's row: unlikely (dimmed), and a gap before it. */
+  dim?: boolean; gap?: boolean;
   /** Its name in the usage counts (usage.ts), when not its id: a tag's
       KEY action, as its key is counted. */
   usage?: string;
@@ -900,10 +909,12 @@ function padVideo(view: View): PadKey[] {
     play && {...play, on: playing}, keyBtn(view, 'on5', {label: '+5 s'}), keyBtn(view, 'nextItem', {label: 'Next ›'})];
 }
 
-/** Tag's: the catalogue's buttons with a `pad` place. */
+/** Tag's: its big buttons (open play), those with a `pad` place there,
+    the rest in the free keys in their order. */
 function tagPad(): PadKey[] {
-  const out: PadKey[] = Array(PAD_OWN).fill(null);
-  for(const b of ALL_PTAGS) if(b.pad != null) out[b.pad] = ptagBtn(b);
+  const out: PadKey[] = Array(PAD_OWN).fill(null), main = ALL_PTAGS.filter(b => b.row === 'main');
+  for(const b of main) if(b.pad != null) out[b.pad] = ptagBtn(b);
+  for(const b of main.filter(b => b.pad == null)){ const i = out.indexOf(null); if(i < 0) break; out[i] = ptagBtn(b); }
   return out;
 }
 
@@ -974,8 +985,13 @@ function openChoices(view: View): AddBtn[] {
   if(!x) return (PASS_DEFS[view].bigTags ? tagButtons(view).filter(b => b.row !== 'minor') : addButtons(view)).filter(b => !b.disabled);
   const own = d.own(x);
   const spec = own ? d.fields?.(x) : isMark(x) ? null : eventSpec(view, x);
-  return [...(own ? d.choices?.(x) ?? [] : []), ...(spec ? fieldKeys(spec) : [])];
+  return [...(own ? d.choices?.(x, true) ?? [] : []), ...(spec ? fieldKeys(spec) : [])];
 }
+
+/** The foot of a discrete pass's box: what Esc and Enter do there just
+    now, as the pad's top-right keys are, so the box, the keyboard and the
+    pad always offer the same. Accept greyed with nothing to accept. */
+export const decideKeys = (view: View) => [keyBtn(view, 'reject'), keyBtn(view, 'accept', {idle: 'Accept'})] as const;
 
 /* More than fit: the last key pages through them. The page is the pad's
    own (the host's), and starts again when another item opens. */
@@ -1139,15 +1155,22 @@ const click = (show: string, label: string, group: string): Binding => ({keys: [
 const jumpKeys = (label: string, run: (dir: 1 | -1) => void, group = VIDEO): Binding =>
   bind(['prevItem', 'nextItem'], {label, group, run: e => run(dirOf(e))});
 
-/** Tag: the events tagged against the video, from 3 s before, playing.
-    Back skips the one just jumped to (as Track's), so presses step
-    through them. */
-function tagJump(dir: 1 | -1){
-  const t = now();
-  const ts = state.events.filter(e => e.videoTime != null && !isRejected(e)).map(e => e.videoTime!).sort((a, b) => a - b);
-  const to = dir < 0 ? ts.filter(x => x - 3 < t - 1).pop() : ts.find(x => x > t + 3.5);
+/** Tag: the spells of live play (Live's spans), from where each starts,
+    playing. Tag is for open play, so ‹ › (the pad's too) step through
+    play, not the events tagged in it. Back from inside a spell goes to
+    its start, then the one before, as presses repeat. */
+function liveJump(dir: 1 | -1){
+  const v = getVideo();
+  if(!v) return;
+  const t = now(), starts: number[] = [];
+  let end = -Infinity;
+  for(const x of liveSpans(v.duration).sort((a, b) => a.start - b.start)){
+    if(x.start > end) starts.push(x.start); // overlapping windows are one spell
+    end = Math.max(end, x.end);
+  }
+  const to = dir < 0 ? starts.filter(x => x < t - 1).pop() : starts.find(x => x > t + 0.5);
   if(to === undefined) return;
-  seekVideo(Math.max(0, to - 3));
+  seekVideo(to);
   playVideo();
 }
 
@@ -1239,9 +1262,14 @@ export interface Discrete {
   /** Its own row's fields, as its box shows them and the pad offers them
       (any other event: the shared box's, `eventSpec`). */
   fields?: (x: Item) => FieldSpec | null;
-  /** Its own row's choices on the pad, before its fields: a dead ball's
-      why, a half marker's Set to video time. */
-  choices?: (x: Item) => AddBtn[];
+  /** Its own row's choices, before its fields, in its box (a row named
+      `row.label`) and on the pad (`pad`: what the pad has room for): a
+      dead ball's why, a half marker's Set to video time, a tackle's ruck. */
+  choices?: (x: Item, pad?: boolean) => AddBtn[];
+  /** That row in the box: its name, and what it holds now (`note`). */
+  row?: {label: string; note?: (x: Item) => string | undefined};
+  /** 1–9 on the outcomes in its box (Details' keys). */
+  numbered?: boolean;
 }
 /** With what follows from it (pass()). */
 export interface DiscreteFull extends Discrete {
@@ -1358,6 +1386,14 @@ export function playAdvantage(view: View, x: Item){
   moveClip(x.id, base, 'start', Math.max(0, a - 3) - shifted(x.id, base).start);
 }
 
+/** The dead-ball kick after a row's moment (a penalty to touch or at goal,
+    a conversion: track.ts kickAfter), on any discrete pass, for ▶ Kick. */
+export function itemKick(x: Item): number | undefined {
+  const at = itemAt(x);
+  return at == null ? undefined : kickAfter(at, x.half);
+}
+
+
 /** The open event on a discrete pass, when it isn't the pass's own kind
     (the shared box: its fields for the stage, Accept / Reject). */
 function sharedOpen(): TagEvent | null {
@@ -1424,8 +1460,8 @@ const TAG_KEYS: Binding[] = ALL_PTAGS.map(b => bind(b.key, {label: b.label.repla
    a suggestion (never deletes a tag), or leaves Locate's click for later. */
 const SHARED_KEYS: Binding[] = [
   bind('reject', {label: 'Later: leave where it was', group: 'Where', when: placing, run: skipPlace}),
-  bind('accept', {label: 'Accept and move to next', group: 'The open event', when: () => !!sharedOpen(), run: () => decideEvent(state.view, sharedOpen()!, true)}),
-  bind('reject', {label: 'Reject the suggestion', group: 'The open event', when: () => !!sharedOpen()?.auto, run: () => decideEvent(state.view, sharedOpen()!, false)}),
+  bind('accept', {label: 'Accept, then on to the next still to do', group: 'The open event', when: () => !!sharedOpen(), run: () => decideEvent(state.view, sharedOpen()!, true)}),
+  bind('reject', {label: 'Reject: the suggestion goes, for good', group: 'The open event', when: () => !!sharedOpen()?.auto, run: () => decideEvent(state.view, sharedOpen()!, false)}),
 ];
 
 /** A discrete pass's items in full: its list through its filter, and
@@ -1467,6 +1503,22 @@ const openMeasured = (view: View, select: (id: string, play: boolean) => void, o
 };
 const timedOwn = (x: Item) => !isMark(x) && isTimed(x) && !isSuggested(x);
 const playersOwn = (x: Item) => !isMark(x) && state.playerTypes.includes(x.type);
+/** Who's named on it, and the number being typed. */
+function playersNote(x: Item){
+  const e = x as TagEvent, q = state.playerQuery;
+  const named = (e.players ?? []).map(p => playerTag(p.num)).join(', ');
+  const typing = q ? '#'+q+(playerName(Number(q)) ? ' '+playerName(Number(q)) : '') : 'type the shirt number, then '+keyFor('accept');
+  return (named ? named+' · ' : '')+typing;
+}
+
+/** Where a Veo marker counts from: Veo's time, or where it was moved to;
+    and a half start Trace's own (a click up to 30 s before) stands in for
+    (track.ts twinStarts). */
+function veoTimeNote(m: TrackMark){
+  const own = m.kind === 'period' && !marksIn('all').some(x => x.id === m.id)
+    ? marksIn(m.half).find(x => x.kind === 'period' && x.value === m.value && !isExternal(x)) : undefined;
+  return (m.veoT != null ? 'Moved '+veoShift(m.veoT, m.t)+' from Veo\'s' : 'Veo\'s time')+(own ? ' · Trace\'s own at H'+own.half+' '+own.time+' is in use' : '');
+}
 
 const DEFS: Record<View, PassSpec> = {
   setup: {kind: 'special', n: '0', name: 'Setup', title: 'Pass 0 · teams, calibration, attack direction, squad, timing', keepHalf: true,
@@ -1484,12 +1536,17 @@ const DEFS: Record<View, PassSpec> = {
       first: x => isMark(x) && x.kind === 'period',
       // A half's start or end: only its time to put right.
       fields: () => null,
-      choices: x => [{id: 'setVideoTime', label: 'Set to video time', run: () => setVeoTime(x as TrackMark, videoNow())}]},
+      choices: x => { const m = x as TrackMark; return [{id: 'setVideoTime', label: 'Set to video time', run: () => setVeoTime(m, videoNow()),
+        title: 'Move it to where the video is now'+(m.kind === 'period' ? ': the real kick-off or final whistle. The halves and every time in them follow.' : '')},
+        ...m.veoT != null ? [{id: 'veoTime', label: 'Back to Veo\'s time', run: () => setVeoTime(m, null), title: 'Put it back where Veo had it'}] : []]; },
+      row: {label: 'Time', note: x => veoTimeNote(x as TrackMark)}},
     bigTags: () => ['lineout', 'scrum', 'try', 'conversion'],
     padFolded: true,
     keys: [
-      bind('accept', {label: 'Accept Veo\'s half marker and move to next', group: 'The open half marker', when: () => !placing() && !!confirmOpen() && veoPending(confirmOpen()!), run: () => confirmDecide(confirmOpen(), true)}),
-      bind('reject', {label: 'Reject Veo\'s half marker', group: 'The open half marker', when: () => !placing() && !!confirmOpen(), run: () => confirmDecide(confirmOpen(), false)}),
+      // Accepted already: Accept just moves on, as everywhere.
+      bind('accept', {label: 'Accept: Veo\'s half marker, then on to the next still to do', group: 'The open half marker', when: () => !placing() && !!confirmOpen(),
+        run: () => { const m = confirmOpen()!; if(veoPending(m)) confirmDecide(m, true); else nextToDo('confirm'); }}),
+      bind('reject', {label: 'Reject: Veo\'s half marker, gone for good', group: 'The open half marker', when: () => !placing() && !!confirmOpen(), run: () => confirmDecide(confirmOpen(), false)}),
       click('Click', 'On the video: where the set piece was', 'Where'),
       bind('reject', {label: 'Later: leave where it was for Details', group: 'Where', when: placing, run: skipPlace}),
     ],
@@ -1529,28 +1586,26 @@ const DEFS: Record<View, PassSpec> = {
       openId: () => state.checkId, open: (x, play) => openCheck(x, play), clip: checkClip, advantage: true,
       reaches: e => !!whistleOf(e),
       fields: x => { const ev = checkEvent(x as TrackMark); return ev ? offenceSpec(ev) : null; },
-      choices: x => { const m = x as TrackMark; return needsWhy(m) || !checkEvent(m) ? whyButtons(m) : []; }},
+      // On the pad, once answered with an offence, its fields take the keys.
+      choices: (x, pad) => { const m = x as TrackMark; return !pad || needsWhy(m) || !checkEvent(m) ? whyButtons(m) : []; },
+      row: {label: 'Why', note: x => { const m = x as TrackMark, w = needsWhy(m) && checkGuessWhy(m); return w ? 'lit: '+w : undefined; }}},
     bigTags: () => ['penalty', 'freeKick', 'handlingError', 'turnover'],
     keys: [
       // A dead ball: why (Tag's letters), or the guess.
       ...KEYED.map(r => bind(STOPPAGES[r].key!, {label: STOPPAGES[r].name, group: 'Ball dead: why?', when: checkDeadOpen, run: () => checkWhy(checkOpen() as TrackMark, r)})),
       {keys: DIGITS.slice(1), show: '1–9', label: 'The choices, in order (the likely ones first)', group: 'Ball dead: why?', when: checkDeadOpen,
         run: e => { const m = checkOpen() as TrackMark, c = whyChoices(m)[Number(e.key) - 1]; if(c) checkWhy(m, c.r); }},
-      bind('accept', {label: 'The guess, lit; once answered, what\'s suggested for its offence', group: 'Ball dead: why?', when: checkDeadOpen, run: () => {
-        const m = checkOpen()!;
-        if(!needsWhy(m)) return checkTakeOffence(m);
-        const g = checkGuess(m);
-        if(g) checkWhy(m, g);
-      }}),
-      bind('reject', {label: 'Later', group: 'Ball dead: why?', when: () => checkDeadOpen() && !placing(), run: () => nextToDo('check')}),
+      bind('accept', {label: 'Accept: the guess, lit; once answered, what\'s suggested for its offence', group: 'Ball dead: why?', when: checkDeadOpen, run: () => checkAccept(checkOpen() as TrackMark)}),
+      bind('reject', {label: 'Later: on to the next still to do', group: 'Ball dead: why?', when: () => checkDeadOpen() && !placing(), run: () => nextToDo('check')}),
       click('Click', 'On the video, after Locate: where the penalty or free kick was given', 'Where'),
     ]},
 
   tag: {kind: 'continuous', n: '4', name: 'Tag', title: 'Pass 4 · live time only: tap what happens',
-    // Every event, with Trace's frame (halves, dead balls, restarts) between.
-    listKeys: {marks: ['period', 'dead', 'restart', 'veo:half'], types: 'all'},
+    // Every event, with Trace's frame (halves, dead balls, restarts) between;
+    // a conversion (`deadKick`) and a dead-ball kick greyed out, as Live doesn't play them.
+    listKeys: {marks: ['period', 'dead', 'restart', 'kick', 'veo:half'], types: 'all', faint: {flags: ['deadKick'], marks: ['kick']}},
     play: {filter: 'live', queue: () => state.events.filter(e => e.videoTime != null && !isRejected(e)).map(e => ({start: Math.max(0, offenceTime(e)! - 3), end: e.videoTime! + 3 + playOnFor(e.type)}))},
-    jump: ['Previous / next tagged event', tagJump],
+    jump: ['Previous / next spell of live play', liveJump],
     // A suggestion's ⇆ (Tagged so far). Nothing is asked over the video:
     // every letter is a tag.
     keys: NUDGE_BINDINGS,
@@ -1565,7 +1620,7 @@ const DEFS: Record<View, PassSpec> = {
     listKeys: {marks: {except: ['veo:half', 'position', 'clock']}, types: 'all', webEngines: ['veo', 'rugby']},
     discrete: {noun: 'event', stage: 'details', list: 'review', own: x => !isMark(x), items: reviewItems,
       openId: () => state.reviewId, open: (x, play) => { if(play) reviewOpenEvent(x.id); else state.reviewId = x.id; },
-      clip: x => reviewClipOf(asEvent(x)), fields: x => detailsSpec(asEvent(x))},
+      clip: x => reviewClipOf(asEvent(x)), fields: x => detailsSpec(asEvent(x)), numbered: true},
     jump: ['Previous / next event', reviewStep],
     keys: [...REVIEW_KEYS, click('Click', 'On the video: where it was, as its Where row says', 'Details')],
     video: {clicks: detailsClick, clicksWhen: () => !!currentStep()}},
@@ -1576,18 +1631,22 @@ const DEFS: Record<View, PassSpec> = {
     discrete: {noun: 'tackle', stage: 'timing', list: 'rucks', own: timedOwn,
       openId: () => state.measureId, open: openMeasured('rucks', selectRuck, timedOwn), clip: x => ruckClip(asEvent(x)), stepTodo: true,
       // The open tackle's ruck: in its box, not the tag pad (they add nothing).
-      choices: rucksChoices},
+      choices: rucksChoices,
+      row: {label: 'Ruck', note: x => { const e = x as TagEvent; return e.dur != null ? e.dur.toFixed(1)+' s' : e.attrs?.ruck === 'none' ? 'No ruck' : undefined; }}},
     bigTags: () => ['tackle'],
     keys: [
       bind('ballOut', {show: keyFor('ballOut')+'  ⇧'+keyFor('ballOut'), label: 'Ball out (⇧: the ruck formed, if later than the tackle)', group: 'Timing', run: e => say('ruck', timeRuck(e.shift))}),
       bind('noRuck', {label: 'No ruck', group: 'Timing', run: () => say('ruck', noRuck())}),
+      // Its answers move on by themselves; Accept moves on as everywhere, leaving it to time later.
+      bind('accept', {label: 'Accept: on to the next tackle still to time', group: 'Timing', when: () => { const e = state.events.find(x => x.id === state.measureId); return !!e && timedOwn(e); }, run: () => nextToDo('rucks')}),
     ]},
 
   players: {kind: 'discrete', n: '7', name: 'Players', full: true, title: 'Pass 7 · who was involved',
     // The types chosen in Setup.
     listKeys: {marks: [], types: {players: true}},
     discrete: {noun: 'event', stage: 'players', list: 'players', own: playersOwn,
-      openId: () => state.measureId, open: openMeasured('players', selectPlayerEvent, playersOwn), clip: x => playerClip(asEvent(x)), stepTodo: true},
+      openId: () => state.measureId, open: openMeasured('players', selectPlayerEvent, playersOwn), clip: x => playerClip(asEvent(x)), stepTodo: true,
+      row: {label: 'Who', note: playersNote}},
     bigTags: () => state.playerTypes.filter(isEventType),
     keys: [
       {keys: DIGITS, show: '0–9', label: 'Shirt number', group: 'Players', run: e => { state.playerQuery = (state.playerQuery + e.key).slice(-2); changed(); }},

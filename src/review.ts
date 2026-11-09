@@ -193,8 +193,8 @@ export function reviewAttr(arg: string){
   changed();
 }
 
-export function changeType(t: string){
-  const e = openEvent();
+/** Change an event's type (a mis-tap), keeping what still fits it. */
+export function changeType(t: string, e = openEvent()){
   if(!e || !Object.hasOwn(CATALOGUE, t) || t === e.type) return;
   e.type = t as EventType;
   const d = def(e.type);

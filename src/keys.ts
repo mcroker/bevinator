@@ -48,6 +48,7 @@ export const KEY = {
   penalty: 'P',
   freeKick: 'F',
   maul: 'A',
+  ruck: 'R',
   advantage: 'a',
   followUp: 'f',
   lineout: 'l',

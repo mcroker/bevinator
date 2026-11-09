@@ -19,7 +19,7 @@ import { useStore, useVideo } from '../../ui/hooks';
 import { keyFor } from '../../keys';
 import { PASS_DEFS, canScan, halfNow, itemNav, jumpItem, jumpOf, nextToDo, passName, pickHalf, scanRestart } from '../passes';
 import { PLAY_FILTERS, filterSpans, passProgress, playFilter, setPlayFilter, spanLength } from '../play';
-import { contextAt, gameSpans, zoneName } from '../../track';
+import { ZONES, attacksLeft, contextAt, gameSpans, zoneName } from '../../track';
 import { mountWindow } from './Panel';
 
 const RATES = [1, 1.5, 2, 3];
@@ -82,15 +82,25 @@ function Half(){
   </span>;
 }
 
-/* What holds at the video's time, from Trace: the ball dead or the clock
-   off, else where it is and whose. */
+/* What holds at the video's time, from Trace: the pitch's four zones as
+   squares, laid out as the video shows them (as the pad's location keys),
+   the ball's zone filled in whose colour it is: blue ours, red theirs,
+   yellow nobody's, grey not known; white with the ball dead or the clock
+   off, where it stopped. The words are in the tip. */
 function Ball(){
-  const c = contextAt(videoNow(), halfNow());
-  const [cls, text] = c.ball === 'dead' ? ['dead', 'Ball dead']
-    : c.clock === 'off' ? ['dead', 'Clock off']
-    : [c.poss === 'us' ? 'us' : c.poss === 'opp' ? 'opp' : '',
-      [c.zone && zoneName(c.zone), c.poss === 'us' ? 'our ball' : c.poss === 'opp' ? 'their ball' : c.loose ? 'nobody\'s ball' : 'ball not known'].filter(Boolean).join(' · ')];
-  return <span className={'lt-nb-ball '+cls} title="From Trace's clicks: blue our ball, red theirs">{text.charAt(0).toUpperCase()+text.slice(1)}</span>;
+  const half = halfNow(), c = contextAt(videoNow(), half);
+  const stopped = c.ball === 'dead' || c.clock === 'off';
+  const cls = stopped ? 'dead' : c.poss === 'us' ? 'us' : c.poss === 'opp' ? 'opp' : c.loose ? 'loose' : 'unknown';
+  const text = c.ball === 'dead' ? 'Ball dead' : c.clock === 'off' ? 'Clock off'
+    : [c.zone && zoneName(c.zone), c.poss === 'us' ? 'our ball' : c.poss === 'opp' ? 'their ball' : c.loose ? 'nobody\'s ball' : 'ball not known'].filter(Boolean).join(' · ');
+  const tip = [text.charAt(0).toUpperCase()+text.slice(1), stopped && c.zone ? zoneName(c.zone) : ''].filter(Boolean).join(' · ');
+  // Left to right on screen: our end first when we attack right.
+  const ends = ZONES.map(z => z.key).reverse();
+  const h1 = state.camera.attack;
+  const order = h1 && attacksLeft(h1 === 'left', half) ? [...ends].reverse() : ends;
+  return <span className={'lt-nb-ball '+cls} title={tip+' (from Trace\'s clicks)'} aria-label={tip}>
+    {order.map(z => <i key={z} className={c.zone === z ? 'on' : ''}/>)}
+  </span>;
 }
 
 /** Time, half and possession over the video control: one bar on every pass. */
