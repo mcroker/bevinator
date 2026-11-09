@@ -2,6 +2,8 @@
 
 ## Needs doing
 
+- [ ] **⏭ on Trace and Tag goes to the last thing added there** (9 Nov 2026; the pass's `lastAdded` in `PASS_DEFS`, `bookend` in `ext/ui/PlayBar.tsx`). Decided by kind: Trace's own marks, Tag's events tagged by hand with a video time. Half starts stay as stops; how far played is no longer one on these two. Typechecked; **not yet checked** in the harness or Veo.
+
 - [ ] **Bigger tag buttons with the list beside the panel** (9 Nov 2026; `.lt-side .lt-pass-continuous .lt-tagpad` in `ext/ext.css`): Trace's and Tag's big buttons, their key hints, and the small grey row a size up while the list is beside. Checked on Tag in the harness; **not yet checked** on Trace, or in the extension docked / detached.
 
 - [ ] **Stepper's progress line goes green, full width, when a pass is done** (9 Nov 2026; `passDone` in `ext/passes.ts`, `PassBar` in `ext/ui/Cards.tsx`, `.lt-prog.done`). Done is: a discrete pass with nothing left to do in its list (its filter, as ›› goes by), or Trace / Tag played through 98% of game time. Only once that pass has some progress. Typechecked; **not yet checked** in the harness or Veo.

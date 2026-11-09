@@ -1285,6 +1285,8 @@ export interface DiscreteFull extends Discrete {
   at: (x: Item) => number | undefined;
 }
 
+const latest = (ts: number[]) => ts.length ? Math.max(...ts) : null;
+
 export interface PassDef {
   kind: 'discrete' | 'continuous' | 'special';
   n: string;
@@ -1338,6 +1340,11 @@ export interface PassDef {
       else `from` seconds after it, at `rate`×; Restart while scanning goes `back`
       seconds at the speed from before. */
   scanRestart?: {rate: number; from: number; back: number};
+  /** ⏭'s stop on a continuous pass: the latest video second of what this
+      pass adds, by kind (nothing records which tab added a thing), in place
+      of how far it's been played. Read live, so others' tags count and a
+      delete or undo moves it back. */
+  lastAdded?: () => number | null;
   /** On the video: Locate's prompt, and clicks (taken
       only while `clicksWhen`, else the click is Veo's own). A discrete
       pass shows nothing over the video: everything is in its box. */
@@ -1633,6 +1640,8 @@ const DEFS: Record<View, PassSpec> = {
     pad: tracePad,
     whistles: true,
     scanRestart: {rate: 5, from: 10, back: 6},
+    // Trace's own marks (Veo's are in state.external; event points aren't stored).
+    lastAdded: () => latest(state.marks.map(m => m.t)),
     // A click on the ball is counted as the pad's zone key for the same thing.
     video: {clicks: (p, side) => { use('mouse', 'zone-'+zoneAt(p.y)); return markZone(p, side ?? undefined); }}},
 
@@ -1668,7 +1677,9 @@ const DEFS: Record<View, PassSpec> = {
     // A suggestion's ⇆ (Tagged so far). Nothing is asked over the video:
     // every letter is a tag.
     keys: NUDGE_BINDINGS,
-    pad: tagPad},
+    pad: tagPad,
+    // Events tagged by hand against the video, not an engine's.
+    lastAdded: () => latest(state.events.filter(e => !e.by && !isSuggested(e) && e.videoTime != null).map(e => e.videoTime!))},
 
   // `review` in code: Review and Locate, on review.ts's own stepping and
   // clip and keys (shared with the web's Review). Where it was is clicked
