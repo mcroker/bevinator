@@ -146,6 +146,11 @@ export interface Sport<T extends string = string, S extends string = string> {
   pitch: SportPitch;
   /** Pitch maps drawn by hand: markers, and the maps a match starts with. */
   maps: SportMaps;
+  /** Its keys, by action: the letters its catalogue's Tag buttons
+      (`ptag.key`) and dead-ball reasons (`key`) name. Typed as shown (p
+      and P are two keys); none may be the app's own (keys.ts APP_KEYS:
+      a dev build says so). */
+  keys: Record<string, string>;
   /** Per pass (its view key), the types it puts first: its tag pad's big
       buttons (`big`) and the types its list shows beside its own marks
       (`list`). Read by the passes that ask the sport (Check, Timing). */

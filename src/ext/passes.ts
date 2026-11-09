@@ -577,7 +577,13 @@ export function ptag(b: PTag){
   if(list){ reveal(list, rowKey(e)); openItem(state.view, e, false); }
 }
 /** The catalogue's button for a key (Trace's K and A are Tag's). */
-const ptagFor = (key: KeyAction) => ALL_PTAGS.find(b => b.key === key)!;
+/* Trace's own Kick and Advantage are Tag's buttons for them: the sport's
+   kick that's a mark with the ball dead (`deadBall: 'mark'`), and its type
+   that's the referee's advantage (`advantage`). Their ids stay Trace's
+   ('kick', 'advantage': the pad's places); `usage` is the button's key,
+   so the tag pad doesn't show it twice. */
+const kickTag = () => ALL_PTAGS.find(b => b.deadBall === 'mark');
+const advantageTag = () => ALL_PTAGS.find(b => def(b.type).advantage);
 
 /** ✓ on a suggestion in Tag's list. */
 export const tagAccept = (id: string) => reviewAccept(id);
@@ -793,19 +799,17 @@ const restartKey = () => state.scan ? endScan(true) : track(markRestartKick)();
 function trackAdds(): AddBtn[] {
   const half = halfNow();
   const c = contextAt(now(), half);
-  const dead = c.ball === 'dead';
+  const dead = c.ball === 'dead', k = kickTag(), a = advantageTag();
   return [
     {id: 'dead', label: dead ? 'Ball dead' : 'Ball live', on: dead, hint: keyFor('dead'), run: track(markDead),
       title: word('track.deadTitle')},
     {id: 'clock', label: c.clock === 'off' ? 'Clock stopped' : 'Clock running', on: c.clock === 'off', hint: keyFor('clock'), run: track(toggleMatchClock),
       title: 'Stops and starts the clock (the whistle)'},
-    {id: 'kick', label: 'Kick', hint: keyFor('kick'), run: () => ptag(ptagFor('kick')),
-      title: word('track.kickTitle')},
+    ...(k ? [{id: 'kick', usage: k.key, label: k.label, hint: keyFor(k.key), run: () => ptag(k), title: word('track.kickTitle')}] : []),
     {id: 'restart', label: state.scan ? 'Restart seen' : 'Restart', on: !!state.scan, hint: keyFor('restart'), disabled: !dead, run: restartKey,
       title: state.scan ? 'Seen the restart: back a few seconds at the speed from before, to press Restart on the kick'
         : word('track.restartTitle')},
-    {id: 'advantage', label: 'Advantage', hint: keyFor('advantage'), disabled: dead, run: () => ptag(ptagFor('advantage')),
-      title: word('track.advantageTitle')},
+    ...(a ? [{id: 'advantage', usage: a.key, label: a.label, hint: keyFor(a.key), disabled: dead, run: () => ptag(a), title: word('track.advantageTitle')}] : []),
     halfButton(half, 'track'),
   ];
 }

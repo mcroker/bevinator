@@ -13,6 +13,7 @@ import { WORKFLOWS } from './workflows';
 import { PITCH } from './pitch';
 import { MAPS } from './maps';
 import { CUES } from './cues';
+import { KEYS } from './keys';
 
 export const rugby = {
   key: 'rugby',
@@ -35,6 +36,7 @@ export const rugby = {
   workflows: WORKFLOWS,
   pitch: PITCH,
   maps: MAPS,
+  keys: KEYS,
   cues: CUES,
   passes: {
     // Check: the offences and turnovers a dead ball can be; its list, the events the rules make from Trace's clicks.

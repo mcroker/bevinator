@@ -1,0 +1,26 @@
+/* Rugby's keys (keys.ts KEY): Tag's letters, typed as shown (p a pass,
+   P a penalty). The why box uses handlingError, lineout (touch), try,
+   penalty, freeKick and other; K is a kick in Trace and in Tag. */
+
+export const KEYS = {
+  kick: 'k',
+  tackle: 't',
+  missed: 'm',
+  pass: 'p',
+  carry: 'c',
+  handlingError: 'e',
+  turnover: 'x',
+  penalty: 'P',
+  freeKick: 'F',
+  maul: 'A',
+  ruck: 'R',
+  advantage: 'a',
+  followUp: 'f',
+  lineout: 'l',
+  scrum: 's',
+  try: 'T',
+  conversion: 'C',
+  penGoal: 'g',
+  dropGoal: 'G',
+  other: 'o',
+};

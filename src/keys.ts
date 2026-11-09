@@ -1,8 +1,10 @@
 /* Keyboard shortcuts as data.
 
    KEY is every shortcut in the app, by what it does: the one place a key
-   is chosen. Key tables, buttons' key hints and help text all read it, so
-   moving a key is one edit here. A letter means one thing everywhere: the
+   is chosen. It's the app's own (APP_KEYS, here) and the sport's (its
+   `keys`: the letters of its Tag buttons, which its catalogue's `ptag`
+   and dead-ball reasons name). Key tables, buttons' key hints and help
+   text all read it, so moving a key is one edit there. A letter means one thing everywhere: the
    why box's letters are Tag's (e is a handling error in both), and K is a
    kick in Track and in Tag. Enter, Esc, the arrows and the digits answer
    whatever is up on that view.
@@ -10,10 +12,12 @@
    Each view's keys are one table of bindings: the key handler runs the
    first that matches, and the keys pane lists the same table. */
 
+import { sport } from './sports';
+
 /** A KeyboardEvent.key value; ⇧ in front of a named key (⇧ArrowLeft) wants
     Shift held. A letter's case is its Shift: p and P are different keys.
     A letter whose other case isn't in KEY takes either case (D is d). */
-export const KEY = {
+const APP_KEYS = {
   // The video, on every pass.
   playPause: ' ',
   back5: 'ArrowLeft',
@@ -38,33 +42,13 @@ export const KEY = {
   dead: 'd',
   clock: 'w',
   restart: 'r',
-  kick: 'k',
-  // Tag, typed as shown (p a pass, P a penalty). The why box uses
-  // handlingError, lineout (touch), try, penalty, freeKick and other.
-  tackle: 't',
-  missed: 'm',
-  pass: 'p',
-  carry: 'c',
-  handlingError: 'e',
-  turnover: 'x',
-  penalty: 'P',
-  freeKick: 'F',
-  maul: 'A',
-  ruck: 'R',
-  advantage: 'a',
-  followUp: 'f',
-  lineout: 'l',
-  scrum: 's',
-  try: 'T',
-  conversion: 'C',
-  penGoal: 'g',
-  dropGoal: 'G',
-  other: 'o',
-  // Rucks.
+  // Timing.
   ballOut: 'u',
   noRuck: 'n',
 } as const;
-export type KeyAction = keyof typeof KEY;
+/** The app's own actions, and the sport's (any of its `keys`). */
+export type KeyAction = keyof typeof APP_KEYS | (string & {});
+export const KEY: Record<KeyAction, string> = {...APP_KEYS, ...sport().keys};
 
 /** Number keys: Review's outcomes, the why box's answers, shirt numbers. */
 export const DIGITS = [...'0123456789'];
@@ -73,6 +57,7 @@ const LETTERS = new Set<string>(Object.values(KEY).filter(k => /^[a-z]$/i.test(k
 // Two actions on one letter would be a clash: say so while developing.
 if(import.meta.env?.DEV){
   const seen = new Map<string, string>();
+  for(const a of Object.keys(sport().keys)) if(a in APP_KEYS) console.error('Live Tag: the sport\'s key '+a+' is the app\'s own');
   for(const [a, k] of Object.entries(KEY)){
     if(seen.has(k)) console.error('Live Tag: '+k+' is both '+seen.get(k)+' and '+a);
     seen.set(k, a);
@@ -158,8 +143,13 @@ export const keyName = (spec: string) => {
   const k = bare(spec);
   return (isShifted(spec) ? '⇧' : '')+(NAMES[k] ?? (k.length > 1 ? k : k !== k.toLowerCase() ? '⇧'+k : k.toUpperCase()));
 };
-/** An action's key as shown, for buttons and help text. */
-export const keyFor = (a: KeyAction) => keyName(KEY[a]);
+/** An action's key as shown, for buttons and help text. None for an
+    action the sport has no key for (its words may name one it lacks). */
+export const keyFor = (a: KeyAction) => {
+  if(KEY[a] != null) return keyName(KEY[a]);
+  if(import.meta.env?.DEV) console.warn('Live Tag: no key for '+a);
+  return '';
+};
 export const bindingKeys = (b: Binding) => b.show ?? b.keys.map(keyName).join(' ');
 
 /** A key spec as a press of it, outside any field. */
