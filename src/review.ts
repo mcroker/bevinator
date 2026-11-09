@@ -15,7 +15,7 @@
 import { state } from './state';
 import { changed } from './store';
 import type { EventType, TagEvent, TrackMark } from './types';
-import { CATALOGUE, def, liveAttrs, needsReview, openQuestions, playOnFor, isRejected } from './catalogue';
+import { CATALOGUE, attrOpts, cleanValue, def, liveAttrs, needsReview, openQuestions, playOnFor, isRejected } from './catalogue';
 import { canSeek, playVideo, seekVideo } from './clock';
 import { offenceTime } from './track';
 import { acceptAll, acceptSuggestion, suggestFromTrack, suggestionWhy } from './engines';
@@ -140,13 +140,10 @@ function dropStaleAttrs(e: TagEvent){
 export function reviewOutcome(key: string){
   const e = openEvent();
   if(!e) return;
-  e.outcome = key;
-  dropStaleAttrs(e);
+  // As the card's chip: a kick's good results toggle (chooseField).
   // The card stays on this event: it may have details still to fill in.
   // Next › or Next to review moves on.
-  saveEdit(e);
-  syncGoalPoints(e);
-  changed();
+  chooseOn(e, 'out:'+key);
 }
 
 /* What the open event still wants, marked on its card: the outcome (or a
@@ -198,10 +195,13 @@ export function changeType(t: string, e = openEvent()){
   if(!e || !Object.hasOwn(CATALOGUE, t) || t === e.type) return;
   e.type = t as EventType;
   const d = def(e.type);
-  if(e.outcome && !d.outcomes.some(o => o.key === e.outcome)) delete e.outcome;
+  // What still fits the new type, of each value's keys.
+  const outcome = cleanValue(e.outcome, d.outcomes);
+  if(outcome) e.outcome = outcome; else delete e.outcome;
   if(e.attrs){
     for(const [k, v] of Object.entries(e.attrs)){
-      if(!d.attrs.some(a => a.key === k && a.options.some(o => o[0] === v))) delete e.attrs[k];
+      const a = d.attrs.find(a => a.key === k), kept = a && cleanValue(v, attrOpts(a));
+      if(kept) e.attrs[k] = kept; else delete e.attrs[k];
     }
   }
   dropStaleAttrs(e);
