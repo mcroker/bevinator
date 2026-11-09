@@ -63,9 +63,10 @@ service cloud.firestore {
         && (!('summary' in data()) || shortString(data().summary, 4000))
         && (!('date' in data()) || shortString(data().date, 10))
         && (!('time' in data()) || shortString(data().time, 5))
-        // The sport (src/sports): written only when it isn't rugby, and never changed after.
+        // The sport (src/sports): written only when it isn't rugby. Set once (a
+        // recording opened before its sport was known has none), never changed after.
         && (!('sport' in data()) || shortString(data().sport, 20))
-        && (request.method == 'create' || resource.data.get('sport', 'rugby') == data().get('sport', 'rugby'));
+        && (request.method == 'create' || !('sport' in resource.data) || resource.data.sport == data().get('sport', ''));
       // Matches are never deleted from the app.
 
       match /events/{eventId} {
