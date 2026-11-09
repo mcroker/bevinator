@@ -230,7 +230,8 @@ export function saveEdit(e: TagEvent){
   // Made theirs: the opposition's events never have a player named.
   const drop = !!e.players?.length && eventSide(e) === 'opp';
   if(drop) delete e.players;
-  patchEvent(e.id, {type: e.type, outcome: e.outcome ?? null, attrs: e.attrs ?? {}, detail: null, ...(drop ? {players: null} : {})});
+  // Its open questions too: an answer takes one off (fields.ts chooseField).
+  patchEvent(e.id, {type: e.type, outcome: e.outcome ?? null, attrs: e.attrs ?? {}, needs: e.needs ?? null, detail: null, ...(drop ? {players: null} : {})});
 }
 
 /* A penalty or free kick at a set piece (a scrum, a lineout): its

@@ -48,9 +48,6 @@
       "half": 1,
       "time": "00:50",
       "videoTime": 110,
-      "needs": [
-        "side"
-      ],
       "attrs": {
         "side": "opp",
         "option": "kick"
@@ -76,9 +73,6 @@
       "half": 1,
       "time": "05:40",
       "videoTime": 400,
-      "needs": [
-        "side"
-      ],
       "attrs": {
         "side": "us"
       },
@@ -94,9 +88,6 @@
       "half": 2,
       "time": "01:00",
       "videoTime": 2760,
-      "needs": [
-        "side"
-      ],
       "attrs": {
         "side": "us",
         "option": "tap"

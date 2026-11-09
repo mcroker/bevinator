@@ -167,6 +167,13 @@ export function fieldRows(type: EventType, e: TagEvent | undefined, fields: AskF
     Not completed and an award are one or the other: choosing either
     clears the other (the ball went to whoever was awarded it). Returns
     what changed, for the caller to save. */
+/** Take answered details off what the event was left asking (`needs`). */
+function answered(e: TagEvent, keys: string[]){
+  if(!e.needs || !keys.length) return;
+  const left = e.needs.filter(k => !keys.includes(k));
+  if(left.length) e.needs = left; else delete e.needs;
+}
+
 export function chooseField(e: TagEvent, key: string){
   const [what, a, b] = key.split(':');
   const none = def(e.type).winner?.none;
@@ -181,6 +188,10 @@ export function chooseField(e: TagEvent, key: string){
     // the advantage wasn't to), not at the whistle.
     const k = roleKey(e.type, 'side'), by = a === 'offenceAt' && attrs.offenceAt === 'advantage' ? offenderAtAdvantage(e) : undefined;
     if(k && by) attrs[k] = by;
+    // Answered, a question it was left with (`needs`: whose penalty) is no
+    // longer one: still in `needs`, it stays to do, and a detail's `if`
+    // reads it as unknown even once set (catalogue.ts fact).
+    answered(e, [...(v ? [a] : []), ...(k && by ? [k] : [])]);
   } else if(what === 'out'){
     const v = pickValue(e.outcome, a, def(e.type).outcomes, 'keep');
     if(v) e.outcome = v; else delete e.outcome;

@@ -189,9 +189,6 @@
       "half": 1,
       "time": "11:00",
       "videoTime": 720,
-      "needs": [
-        "side"
-      ],
       "attrs": {
         "side": "us"
       },

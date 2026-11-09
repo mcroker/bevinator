@@ -175,9 +175,6 @@
       "half": 1,
       "time": "01:00",
       "videoTime": 120,
-      "needs": [
-        "side"
-      ],
       "attrs": {
         "side": "opp",
         "option": "kick"
