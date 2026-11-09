@@ -259,6 +259,10 @@ export interface DeadReason {
   restarts: [Restart, Rel | 'any'][];
   /** How a penalty or free kick can be taken. */
   options?: [string, string][];
+  /** The option it was taken as when the next thing is play itself, with
+      no kick (rugby's tap): set on the mark and its event by Trace's next
+      click, if none is chosen (track.ts markTapped, awardedTap). */
+  playOn?: string;
   /** The restart each option leads to, for labels (kick to touch: "lineout"). */
   optionRestart?: Record<string, string>;
   /** The restart, for labels ("Ball live · scrum"). */

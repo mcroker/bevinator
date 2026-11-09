@@ -401,7 +401,7 @@ function markZoneNow(zone: ZoneKey, poss?: 'us' | 'opp', p?: {x: number; y: numb
   // A penalty or free kick with nothing chosen: this click is the tap.
   const st = restart ? currentStoppage() : null;
   const why = st && stoppageOf(st);
-  if(st && !st.option && takenAs(why)) markTapped(st);
+  if(st && !st.option && why && STOPPAGES[why].playOn) markTapped(st, STOPPAGES[why].playOn!);
   else if(restart) awardedTap(currentSeconds(), videoHalf() ?? (state.currentHalf === 'all' ? 1 : state.currentHalf));
   const half = videoHalf() ?? (state.currentHalf === 'all' ? 1 : state.currentHalf);
   const tNow = currentSeconds();
@@ -475,6 +475,7 @@ export const WHISTLE_BEFORE = 30, WHISTLE_AFTER = 3;
 const OFFENCE: Partial<Record<EventType, Stoppage>> = Object.fromEntries(STOPPAGE_KEYS
   .filter(k => STOPPAGES[k].offence && STOPPAGES[k].event).map(k => [STOPPAGES[k].event!, k]));
 /** A reason the side awarded it chooses how to take (a penalty, a free kick: its `options`). */
+/** A reason with options: a penalty or free kick, taken one way or another. */
 const takenAs = (why: Stoppage | null | undefined) => !!why && !!STOPPAGES[why].options;
 const isWhistle = (m: TrackMark) => m.kind === 'ball' && m.value === 'dead' && isOwnMark(m);
 
@@ -658,7 +659,7 @@ function giveReason(m: TrackMark, reason: Stoppage, to: 'us' | 'opp' | undefined
   const had = whistleEvent(m);
   m.reason = reason;
   if(to) m.to = to; else delete m.to;
-  if(m.option && m.option !== 'tap' && !STOPPAGES[reason].options?.some(o => o[0] === m.option)) delete m.option;
+  if(m.option && !isPlayOn(m.option) && !STOPPAGES[reason].options?.some(o => o[0] === m.option)) delete m.option;
   // Older builds linked the event they made; it's found by time now.
   delete m.ev;
   giveOffence(m, had);
@@ -676,16 +677,20 @@ function awardedTap(t: number, half: HalfNum){
   if(!last || !awardedAt(last) || ms.some(m => m.kind === 'kick' && m.t > last.t)) return;
   const sp = setPieceEventFor(last);
   const e = sp && state.events.find(x => x.link === sp.id && awardTypes(sp.type).includes(x.type));
-  if(e && !e.attrs?.option){ e.attrs = {...e.attrs, option: 'tap'}; saveEdit(e); }
+  const playOn = e && STOPPAGE_KEYS.map(k => STOPPAGES[k]).find(r => r.event === e.type)?.playOn;
+  if(e && playOn && !e.attrs?.option){ e.attrs = {...e.attrs, option: playOn}; saveEdit(e); }
 }
 
-function markTapped(m: TrackMark){
+function markTapped(m: TrackMark, playOn: string){
   if(!isOwnMark(m)) return;
-  m.option = 'tap';
+  m.option = playOn;
   putMark(m);
   const e = whistleEvent(m);
-  if(e && !e.attrs?.option){ e.attrs = {...e.attrs, option: 'tap'}; saveEdit(e); }
+  if(e && !e.attrs?.option){ e.attrs = {...e.attrs, option: playOn}; saveEdit(e); }
 }
+
+/** An option Trace sets itself: play went on (rugby's tap). */
+const isPlayOn = (o: string) => STOPPAGE_KEYS.some(k => STOPPAGES[k].playOn === o);
 
 const other = (t: 'us' | 'opp'): 'us' | 'opp' => t === 'us' ? 'opp' : 'us';
 
@@ -882,7 +887,7 @@ export function markLabel(m: TrackMark): string {
     const who = to ? ' · '+(st.restart ? st.restart+' ' : '')+side(to) : '';
     // How it was taken: Trace's tap, else as its event says.
     const ev = whistleEvent(m), o = m.option ?? ev?.attrs?.option;
-    const opt = o ? ' · '+(o === 'tap' ? 'tap' : (ev && ev.attrs?.option === o ? optionName(ev.type, 'option', o) : st.options?.find(x => x[0] === o)?.[1] ?? o).toLowerCase()) : '';
+    const opt = o ? ' · '+(o === st.playOn ? o : (ev && ev.attrs?.option === o ? optionName(ev.type, 'option', o) : st.options?.find(x => x[0] === o)?.[1] ?? o).toLowerCase()) : '';
     // "Ball dead · penalty": the whistle, so it doesn't read as a second
     // penalty next to the event it made.
     return 'Ball dead · '+st.name.toLowerCase()+who+opt;
@@ -904,23 +909,18 @@ export function markLabel(m: TrackMark): string {
     from it rather than from the entry buttons. */
 export const zonesTracked = (half: HalfNum) => state.marks.some(m => m.half === half && m.kind === 'zone');
 
-const KICK_LEAD = 12; // seconds: an entry this soon after the side's kick was made by the kick
-
-/** 22m entries from the ball's position: into their 22 with our ball, or
-    ours with theirs. One within a few seconds of that side's kick from
-    hand counts as a kicked entry. */
-export function trackedEntries(half: HalfNum): {t: number; side: 'us' | 'opp'; via: 'kick' | 'carry'; m: TrackMark}[] {
-  const out: {t: number; side: 'us' | 'opp'; via: 'kick' | 'carry'; m: TrackMark}[] = [];
-  const kicksBy = (opp: boolean) => state.events.filter(e => e.type === 'kick' && e.half === half && (e.attrs?.by === 'opp') === opp)
-    .map(eventSeconds).filter((t): t is number => t !== null);
-  const ours = kicksBy(false), theirs = kicksBy(true);
-  const via = (kicks: number[], t: number) => kicks.some(k => k <= t && t - k <= KICK_LEAD) ? 'kick' : 'carry';
+/** Entries from the ball's position: into a zone that's an entry for the
+    side with the ball (its `entry`: rugby's their 22 with our ball, or
+    ours with theirs). How it got there is the sport's (rugby's engine:
+    kicked or carried). */
+export function trackedEntries(half: HalfNum): {t: number; side: 'us' | 'opp'; m: TrackMark}[] {
+  const out: {t: number; side: 'us' | 'opp'; m: TrackMark}[] = [];
   let zone: string | undefined, poss: string | undefined;
   for(const m of marksIn(half)){
     if(m.kind !== 'zone') continue;
     // Into a zone that's an entry for the side with the ball (rugby: their 22 with ours).
     const side = zoneDef(m.value)?.entry;
-    if(side && m.poss === side && !(zone === m.value && poss === side)) out.push({t: m.t, side, via: via(side === 'us' ? ours : theirs, m.t), m});
+    if(side && m.poss === side && !(zone === m.value && poss === side)) out.push({t: m.t, side, m});
     zone = m.value; poss = m.poss;
   }
   return out;

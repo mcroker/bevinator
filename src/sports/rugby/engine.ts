@@ -49,9 +49,15 @@ function turnoverEvents(out: Made[]){
 /** Into their 22 with our ball, or ours with theirs, carried or kicked
     (`via`). Our kicked entry is our kick's own outcome, so it isn't made
     again here; theirs is, as their kicks have no entry outcome counted. */
+const KICK_LEAD = 12; // seconds: an entry this soon after the side's kick was made by the kick
+
 function entryEvents(out: Made[]){
   for(const half of [1, 2] as HalfNum[]){
-    for(const x of trackedEntries(half)){
+    const kicksBy = (opp: boolean) => matchEvents().filter(e => e.type === 'kick' && e.half === half && (e.attrs?.by === 'opp') === opp)
+      .map(eventSeconds).filter((t): t is number => t !== null);
+    const kicks = {us: kicksBy(false), opp: kicksBy(true)};
+    for(const e of trackedEntries(half)){
+      const x = {...e, via: kicks[e.side].some(k => k <= e.t && e.t - k <= KICK_LEAD) ? 'kick' : 'carry'};
       if(x.via === 'kick' && x.side === 'us') continue;
       if(real().some(e => e.type === 'entry22' && e.half === half && attrOf(e, 'side') === x.side
         && Math.abs((eventSeconds(e) ?? -1e9) - x.t) <= 10)) continue;

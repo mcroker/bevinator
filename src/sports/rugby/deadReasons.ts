@@ -34,9 +34,9 @@ export const DEAD_REASONS: Record<RugbyStoppage, DeadReason> = {
   // Into touch, carried or kicked in open play. A penalty kicked to touch is a penalty.
   touch: {name: 'Touch', to: 'other', key: 'lineout', restart: 'lineout', restarts: [['lineout', 'other']]},
   // No option chosen: the next possession click is the tap.
-  penalty: {name: 'Penalty', chip: 'PK', event: 'penalty', offence: true, side: 'notRestarting', key: 'penalty', restart: 'tap', options: PK_OPTIONS, optionRestart: OPTION_RESTART,
+  penalty: {name: 'Penalty', chip: 'PK', event: 'penalty', offence: true, side: 'notRestarting', key: 'penalty', restart: 'tap', playOn: 'tap', options: PK_OPTIONS, optionRestart: OPTION_RESTART,
     restarts: [['play', 'any'], ['deadKick', 'any'], ['lineout', 'any'], ['scrum', 'any'], ['restartKick', 'any']]},
-  freeKick: {name: 'Free kick', chip: 'FK', event: 'freeKick', offence: true, side: 'notRestarting', key: 'freeKick', restart: 'tap', options: PK_OPTIONS.slice(1), optionRestart: OPTION_RESTART,
+  freeKick: {name: 'Free kick', chip: 'FK', event: 'freeKick', offence: true, side: 'notRestarting', key: 'freeKick', restart: 'tap', playOn: 'tap', options: PK_OPTIONS.slice(1), optionRestart: OPTION_RESTART,
     restarts: [['play', 'any'], ['deadKick', 'any'], ['lineout', 'any'], ['scrum', 'any']]},
   // The side that conceded kicks off.
   try: {name: 'Try', chip: 'Score', to: 'other', key: 'try', restart: 'kick-off', restarts: [['restartKick', 'other']]},
