@@ -2,7 +2,8 @@ import { oppName, state, teamName } from './state';
 import { changed, subscribe } from './store';
 import { FILE_FORMAT, FILE_FORMATS_ACCEPTED, FILE_VERSION, STORAGE_KEY } from './constants';
 import type { PitchMap, Snapshot, TagEvent, TrackMark } from './types';
-import { cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanProgress, cleanSquad, cleanSummary, cleanVeoTimes, cleanDate, cleanSport, cleanTime } from './sanitize';
+import { cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanProgress, cleanSquad, cleanSummary, cleanVeoTimes, cleanDate, cleanTime } from './sanitize';
+import { DEFAULT_SPORT, isPageSport, knownSport, matchSport, pageSport, SPORTS, type SportKey } from './sports';
 import { validId } from './ids';
 import { toggleClock } from './clock';
 import { keepTagMode, setHalf } from './tagging';
@@ -52,9 +53,11 @@ export function snapshot(): Snapshot {
 }
 
 /** Loaded from localStorage or a file someone picked, so trust nothing. */
-export function applySnapshot(st: Partial<Snapshot>){
-  // The sport first: its catalogue is what the events are read against.
-  state.sport = cleanSport(st.sport);
+export function applySnapshot(st: Partial<Snapshot>): boolean {
+  // The sport first: its catalogue is what the events are read against, so
+  // a match of another sport isn't read here at all (the page reloads into it).
+  if(!isPageSport(st.sport)) return false;
+  state.sport = pageSport() as SportKey;
   // Files before v13 numbered their events, and before v14 the outcome was
   // part of the type; cleanEvent brings both up to date.
   state.events = Array.isArray(st.events) ? st.events.map(e => cleanEvent(e)).filter((e): e is TagEvent => !!e) : [];
@@ -94,6 +97,7 @@ export function applySnapshot(st: Partial<Snapshot>){
   state.time = cleanTime(st.time);
   state.progress = cleanProgress(st.progress);
   changed();
+  return true;
 }
 
 /* Where the autosave lives. The web build keeps one match in localStorage;
@@ -147,7 +151,8 @@ export async function offerResume(){
     return;
   }
   if(storage.autoResume){
-    applySnapshot(savedState);
+    // Of another sport, the page reloads into it: nothing is armed here.
+    if(!applySnapshot(savedState)) return;
     state.storageArmed = true;
     return;
   }
@@ -165,7 +170,7 @@ export async function offerResume(){
 export const savedMatchId = () => savedState?.matchId ?? null;
 
 export function resumeSaved(){
-  if(savedState) applySnapshot(savedState);
+  if(savedState && !applySnapshot(savedState)) return;
   state.resumeText = null;
   state.storageArmed = true;
   // The other windows opened while this one was asking: they get it too.
@@ -221,6 +226,13 @@ export function openMatchFileFrom(file: File, done: () => void = () => {}, loade
     catch(e){ flashFileMsg('That file could not be read', true); input.value=''; return; }
     if(!st || FILE_FORMATS_ACCEPTED.indexOf(st.format) === -1 || !Array.isArray(st.events)){
       flashFileMsg('That is not a match file', true);
+      input.value='';
+      return;
+    }
+    // Read only on a page of its sport (each sport's catalogue reads its own events).
+    const of = matchSport(st.sport);
+    if(of !== pageSport()){
+      flashFileMsg('That file is a '+(knownSport(of) ? SPORTS[knownSport(of)!].name : of)+' match: open it from a '+SPORTS[knownSport(of) ?? DEFAULT_SPORT].name+' page', true);
       input.value='';
       return;
     }

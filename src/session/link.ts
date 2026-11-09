@@ -142,7 +142,8 @@ function receive(raw: unknown){
       return;
     case 'sync':
       if(role !== 'follower' || (m.to && m.to !== me)) return;
-      applySnapshot(m.snap);
+      // The host's match of another sport: this window reloads into it.
+      if(!applySnapshot(m.snap)) return;
       applySharedClock(m.clock);
       applySession(m.session);
       sessionBaseline();
@@ -153,7 +154,7 @@ function receive(raw: unknown){
       return;
     case 'op':
       if(m.op?.k === 'replace'){
-        applySnapshot(m.op.snap);
+        if(!applySnapshot(m.op.snap)) return;
         if(role === 'host') replaceShared();
       } else if(!m.op || !applyOp(m.op)) return;
       else if(role === 'host') forwardOp(m.op);

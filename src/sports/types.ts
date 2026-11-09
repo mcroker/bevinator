@@ -122,6 +122,8 @@ export interface CueDef<T extends string = string> {
 export interface Sport<T extends string = string, S extends string = string> {
   key: string;
   name: string;
+  /** What video sources call it, by source (Veo's match data: `sport: "football"`), lower case: a recording's sport (sportFromSource). */
+  sources?: Record<string, string[]>;
   /** Every event type: its outcomes, details, buttons, which pass takes it. */
   catalogue: Record<T, Def>;
   /** Old files' type names, read as a type with an outcome and details. */

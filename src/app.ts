@@ -2,7 +2,7 @@
    autosave for this build, and this window's place in the session. The
    views (ui/) are mounted separately, by each build's entry. */
 
-import { activateSport } from './sports';
+import { activateSport, pageSport } from './sports';
 import { resetState, state } from './state';
 import { changed } from './store';
 import type { TimeSource } from './types';
@@ -40,7 +40,8 @@ function shareCommands(opts: StartOptions){
   /* The web build's club matches (ui/Matches.tsx). */
   onCommand('newMatch', () => {
     if(state.clockRunning) toggleClock();
-    applySnapshot({events: []});
+    // A new match is this page's sport (the web's Home chooses it, reloading).
+    applySnapshot({events: [], sport: pageSport()});
     state.resumeText = null;
     state.storageArmed = true;
     startSharing(newId()).then(told);

@@ -31,7 +31,7 @@ import { state, type ShareStatus, type View } from '../state';
 import { changed } from '../store';
 import { isSuggested } from '../catalogue';
 import { cleanCamera, cleanCard, cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad, cleanSummary, cleanTeamProgress, cleanVeoTimes, cleanDate, cleanSport, cleanTime, cleanWorkflow, cleanCapture } from '../sanitize';
-import { DEFAULT_SPORT } from '../sports';
+import { DEFAULT_SPORT, isPageSport, pageSport, type SportKey } from '../sports';
 import { snapshot } from '../persistence';
 import { observationKeys, refreshObservationsIfUntouched } from '../observations';
 import { applySharedClock, sharedClock, type SharedClock } from '../clock';
@@ -190,6 +190,8 @@ function snapChanged(name: string, s: QuerySnapshot<DocumentData>){
 }
 
 function applyMatch(d: DocumentData){
+  // Of another sport (set on another device), the page reloads into it.
+  if(!isPageSport(d.sport)) return;
   if(Array.isArray(d.squad)) state.squad = cleanSquad(d.squad);
   if(d.camera && typeof d.camera === 'object') state.camera = cleanCamera(d.camera);
   state.card = cleanCard(d.card);
@@ -202,7 +204,7 @@ function applyMatch(d: DocumentData){
   if(typeof d.opp === 'string' && !isEditing('opp')) state.opp = d.opp.slice(0, 80);
   if(!isEditing('summary')) state.summary = cleanSummary(d.summary);
   state.date = cleanDate(d.date);
-  state.sport = cleanSport(d.sport);
+  state.sport = pageSport() as SportKey;
   state.time = cleanTime(d.time);
   // A match from before workflows were shared keeps this device's until one is chosen.
   const w = cleanWorkflow(d.workflow);

@@ -9,9 +9,11 @@
      once, by activateSport (startApp; the tests' setup).
 
    The match says its sport (state.sport, on the match doc, in saves and
-   files; missing reads as rugby). For now every match is rugby; choosing
-   the plugin from state.sport comes with the second sport (the plan's
-   Phase 4). */
+   files; missing reads as the default). Each entry chooses the plugin
+   before it imports the app, from what it knows of the match (the
+   address, a stored choice, the source), and a match found to be of
+   another sport once loaded reloads the page into it (isPageSport,
+   onOtherSport). */
 
 import { rugby } from './rugby';
 import type { Sport, SportLogic, SportPlugin } from './types';
@@ -30,6 +32,37 @@ export const DEFAULT_SPORT: SportKey = 'rugby';
 let plugin: SportPlugin<any, any, any> = rugby;
 let read = false;
 let logic: {of: SportPlugin<any, any, any>; code: SportLogic} | undefined;
+
+/** The key of the sport this page runs (a plugin's, so the stub's too). */
+export const pageSport = (): string => plugin.key;
+
+/** What this page does with a match of another sport: reload into it, or
+    refuse one this build doesn't know (null). Each entry sets it. */
+export type OtherSport = (key: SportKey | null) => void;
+let other: OtherSport | null = null;
+export const onOtherSport = (fn: OtherSport | null) => { other = fn; };
+
+/** A loaded match's sport (raw, so untrusted): true when it's this page's,
+    else the entry's handler runs and the match must not be applied (its
+    events are another catalogue's). Missing is the default sport (every
+    match from before there was a choice). With no handler (the tests,
+    tools reading files), any match is read on this page's sport. */
+/** A match's sport as stored (raw): missing is the default; unknown stays as given. */
+export const matchSport = (v: unknown): string => v === undefined || v === null || v === '' ? DEFAULT_SPORT : String(v).slice(0, 20);
+
+export function isPageSport(v: unknown): boolean {
+  const k = matchSport(v);
+  if(k === plugin.key || !other) return true;
+  other(SPORT_KEYS.find(s => s === k) ?? null);
+  return false;
+}
+
+/** The sport a video source says a recording is, by each plugin's `sources`; null when none claims it. */
+export const sportFromSource = (source: string, value: unknown): SportKey | null =>
+  typeof value === 'string' ? SPORT_KEYS.find(k => SPORTS[k].sources?.[source]?.includes(value.toLowerCase())) ?? null : null;
+
+/** A sport key from an address or a store, if this build knows it. */
+export const knownSport = (v: unknown): SportKey | null => SPORT_KEYS.find(k => k === v) ?? null;
 
 /** The sport's data. */
 export const sport = (): Sport => { read = true; return plugin; };
