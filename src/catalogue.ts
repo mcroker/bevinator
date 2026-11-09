@@ -132,7 +132,7 @@ interface Def {
   /** It restarts play, the ball going live: a lineout's throw, a scrum's
       feed. Whose ball from then is its winner, once confirmed. */
   restarts?: 'throw' | 'feed';
-  /** A kick while the ball is dead, played on Tag's Live (liveSpans): a conversion. */
+  /** A kick while the ball is dead, its own point of play (Trace and Tag grey it as context; Live skips it): a conversion. */
   deadKick?: boolean;
   /** It is the ball going dead, or comes of it, with nothing above to say
       so: a penalty, a free kick, a penalty goal, a drop goal. Trace and

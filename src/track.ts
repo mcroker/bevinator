@@ -287,11 +287,9 @@ export function liveSpans(duration: number): {start: number; end: number}[] {
   }
   if(from !== null) out.push({start: from, end: duration});
   const padded = out.map(s => ({start: Math.max(0, s.start - 2), end: Math.min(duration, s.end + 1)}));
-  // Kicks while the ball is dead (a penalty to touch, a shot at goal; a
-  // conversion, its type's `deadKick`) are played too, so Pass 2 can tag them.
-  const kickAt = (t: number) => padded.push({start: Math.max(0, t - 3), end: Math.min(duration, t + 6)});
-  for(const m of ms) if(m.kind === 'kick') kickAt(m.t);
-  for(const e of state.events) if(def(e.type)?.deadKick && e.videoTime != null && !isRejected(e)) kickAt(e.videoTime);
+  // Kicks while the ball is dead (Trace's Kick: a penalty to touch, a shot
+  // at goal; a conversion, its type's `deadKick`) aren't played: Tag is for
+  // open play, so Live goes from the whistle or the try on to the restart.
   padded.sort((a, b) => a.start - b.start);
   const merged: {start: number; end: number}[] = [];
   for(const s of padded){

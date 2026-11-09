@@ -83,12 +83,14 @@ export function suggestionKeys(half: Half): string[] {
 
 /** Event types picked out by the catalogue: those with any of these flags,
     that a stage asks something of (`ask.confirm` / `ask.check`), that
-    Setup offers players for, or named. A type passes if any part says so. */
+    Setup offers players for, or named; or kinds of mark (`marks`, for
+    `faint` only). A key passes if any part says so. */
 export interface TypeRule {
   flags?: readonly ('stops' | 'restarts' | 'deadKick' | 'timed')[];
   asks?: 'confirm' | 'check';
   players?: true;
   types?: readonly string[];
+  marks?: readonly MarkKey[];
 }
 /** A tab's keys to start with, as data: each pass's `listKeys` in
     PASS_DEFS (ext/passes.ts), given here by `setListDefaults`. */
@@ -97,7 +99,7 @@ export interface ListSpec {
   marks: readonly MarkKey[] | {except: readonly MarkKey[]};
   /** Event types shown: every one, or those the rule picks. */
   types: 'all' | TypeRule;
-  /** Of the types shown, those greyed out, as context for the tab's own rows. */
+  /** Of the types and marks shown, those greyed out, as context for the tab's own rows. */
   faint?: TypeRule;
   /** Whose suggestions it shows (the rest of its events show by their type, however made). */
   engines?: readonly EngineId[];
@@ -105,9 +107,9 @@ export interface ListSpec {
       Review is the only place a suggestion is taken. */
   webEngines?: readonly EngineId[];
 }
-const picks = (r: TypeRule, k: string) => isEventType(k) && (
+const picks = (r: TypeRule, k: string) => isEventType(k) ? (
   !!r.flags?.some(f => !!def(k)[f]) || (!!r.asks && asks(k, r.asks).length > 0)
-  || (!!r.players && state.playerTypes.includes(k)) || !!r.types?.includes(k));
+  || (!!r.players && state.playerTypes.includes(k)) || !!r.types?.includes(k)) : !!r.marks?.includes(k as MarkKey);
 
 let SPECS: Partial<Record<ListId, ListSpec>> = {};
 export function setListDefaults(d: Partial<Record<ListId, ListSpec>>){ SPECS = d; }
@@ -120,8 +122,8 @@ function byDefault(list: ListId, k: string): boolean | 'faint' {
   const s = SPECS[list];
   if(!s || k === REJECTED) return false;
   if(isEngineKey(k)) return !!((web && s.webEngines) || s.engines)?.includes(k.slice(3) as EngineId);
-  if(!isEventType(k)) return Array.isArray(s.marks) ? s.marks.includes(k as MarkKey) : !(s.marks as {except: readonly MarkKey[]}).except.includes(k as MarkKey);
-  if(s.types !== 'all' && !picks(s.types, k)) return false;
+  if(!isEventType(k) ? !(Array.isArray(s.marks) ? s.marks.includes(k as MarkKey) : !(s.marks as {except: readonly MarkKey[]}).except.includes(k as MarkKey))
+    : s.types !== 'all' && !picks(s.types, k)) return false;
   return s.faint && picks(s.faint, k) ? 'faint' : true;
 }
 

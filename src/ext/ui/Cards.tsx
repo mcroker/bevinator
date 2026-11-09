@@ -450,14 +450,14 @@ export function TagLogCard(){
     && !(m.how === 'kickOff' && kickOffs.some(t => Math.abs(t - m.t) <= 2)));
   const rows: LogRow[] = [
     ...marks.map(m => ({id: m.id, t: m.t, when: 'H'+m.half+' '+m.time, label: markLabel(m),
-      cls: m.kind === 'ball' ? (m.value === 'dead' ? 'k-dead' : 'k-restart') : 'k-'+m.kind,
+      cls: (m.kind === 'ball' ? (m.value === 'dead' ? 'k-dead' : 'k-restart') : 'k-'+m.kind)+faintCls('tag', m),
       badge: needsWhy(m) ? 'why?' : ''})),
     ...listed.map((e: TagEvent) => {
       const u = unconfirmed(e), on = u ? askedOn(e) : undefined;
       return {
         // A suggestion reads with what it suggests.
         id: e.id, t: e.videoTime!, when: 'H'+e.half+' '+e.time, label: suggestedLabel(e),
-        cls: (u ? 'unconfirmed' : 'confirmed')+(e.type === 'flag' && !e.outcome ? ' k-flag' : '')+(e.id === state.nudge?.id ? ' nudging' : ''),
+        cls: (u ? 'unconfirmed' : 'confirmed')+faintCls('tag', e)+(e.type === 'flag' && !e.outcome ? ' k-flag' : '')+(e.id === state.nudge?.id ? ' nudging' : ''),
         // Which pass will ask it, so a row still dashed here isn't one missed there.
         badge: (e.auto ? 'suggested' : u ? 'to confirm' : '')+(on ? ' · '+passName(on) : ''),
         badgeTip: on ? passName(on)+' asks this'+(e.auto ? ' ('+suggestionReason(e)+')' : '') : undefined,
