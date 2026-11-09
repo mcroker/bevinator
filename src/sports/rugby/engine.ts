@@ -7,12 +7,13 @@
    and no new stoppage first.
 ---------------------------------------------------------------- */
 
-import { state } from '../state';
-import type { HalfNum, TagEvent } from '../types';
-import { attrOf, def, isSetPiece, isSuggested, winnerOutcome, isRejected } from '../catalogue';
-import { eventSeconds, isExternal, marksIn, setPieceWinner, trackedEntries } from '../track';
-import { isDeadMark, kickGuess, made, penaltyOptionGuess, real, setPieceFill, taggedNear } from '../infer';
-import { ENGINE_NAMES, type Engine, type Made } from './types';
+import { state } from '../../state';
+import type { HalfNum, TagEvent } from '../../types';
+import { attrOf, def, isSetPiece, isSuggested, winnerOutcome, isRejected } from '../../catalogue';
+import { eventSeconds, isExternal, marksIn, setPieceWinner, trackedEntries } from '../../track';
+import { isDeadMark, made, real, taggedNear } from '../../infer';
+import { ENGINE_NAMES, type Engine, type Made } from '../../engines/types';
+import { kickGuess, penaltyOptionGuess, setPieceFill } from './guess';
 
 /** Possession changing hands in open play: no stoppage, scrum, lineout
     or restart in between, and no kick (a kick changing hands isn't a

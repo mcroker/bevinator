@@ -18,20 +18,21 @@ import { deleteEvent, patchEvent, putEvent } from '../sync/sync';
 import { blanks } from '../infer';
 import type { Engine, EngineId, Made, Rule } from './types';
 import { VEO } from './veo';
-import { RUGBY } from './rugby';
+import { sportLogic } from '../sports/logic';
 
 export type { EngineId } from './types';
 export { setCameraLook, cameraCentredAfter } from './veo';
 
-/** Every engine, in the filter's order. */
-export const ENGINES: Engine[] = [VEO, RUGBY];
+/** Every engine, in the filter's order: Veo's, then the sport's. Read when
+    the rules run, not when this loads, as the sport's engines read the app. */
+const engines = (): Engine[] => [VEO, ...sportLogic().engines];
 const rulesOf = <K extends Rule['kind']>(kind: K) =>
-  ENGINES.flatMap(g => g.rules.filter((r): r is Extract<Rule, {kind: K}> => r.kind === kind).map(r => ({g, r})));
-const ruleById = (id?: string) => id ? ENGINES.flatMap(g => g.rules.map(r => ({g, r}))).find(x => x.r.id === id) : undefined;
+  engines().flatMap(g => g.rules.filter((r): r is Extract<Rule, {kind: K}> => r.kind === kind).map(r => ({g, r})));
+const ruleById = (id?: string) => id ? engines().flatMap(g => g.rules.map(r => ({g, r}))).find(x => x.r.id === id) : undefined;
 
 /** The engine an event's suggestion (or the event itself) came from. */
 export function engineOf(e: TagEvent): EngineId | undefined {
-  const g = ruleById(e.auto?.rule)?.g ?? ENGINES.find(x => x.id === e.by || x.oldBy?.includes(e.by ?? ''));
+  const g = ruleById(e.auto?.rule)?.g ?? engines().find(x => x.id === e.by || x.oldBy?.includes(e.by ?? ''));
   return g?.id;
 }
 
@@ -84,7 +85,7 @@ function fillEvents(): number {
 /** Bring the made suggestions into line with their evidence. */
 function makeEvents(): number {
   const want: Made[] = [];
-  const ready = new Set(ENGINES.filter(g => !g.ready || g.ready()).map(g => g.id));
+  const ready = new Set(engines().filter(g => !g.ready || g.ready()).map(g => g.id));
   for(const {g, r} of rulesOf('make')){
     const out: Made[] = [];
     r.make(out);
@@ -157,7 +158,7 @@ function realEvents(): number {
 function backfillBy(): number {
   let n = 0;
   for(const e of state.events){
-    const g = ENGINES.find(x => (!e.by && x.idPrefix?.test(e.id)) || (!!e.by && x.oldBy?.includes(e.by)));
+    const g = engines().find(x => (!e.by && x.idPrefix?.test(e.id)) || (!!e.by && x.oldBy?.includes(e.by)));
     if(!g || e.by === g.id) continue;
     e.by = g.id;
     patchEvent(e.id, {by: g.id});

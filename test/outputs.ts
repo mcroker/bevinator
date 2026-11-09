@@ -7,7 +7,7 @@ import { expect } from 'vitest';
 import { state } from '../src/state';
 import { computeStats } from '../src/stats';
 import { playerStats } from '../src/players';
-import { deadReasons } from '../src/infer';
+import { sportLogic } from '../src/sports/logic';
 import { suggestionWhy } from '../src/engines';
 import { contextAt, marksIn } from '../src/track';
 import { buildExportText } from '../src/textExport';
@@ -55,7 +55,7 @@ export async function snapshotOutputs(name: string){
     play[h] = [];
     if(!ms.length) continue;
     for(let t = Math.floor(ms[0].t); t <= ms[ms.length - 1].t + 5; t += 5) play[h].push([t, contextAt(t, h)]);
-    for(const m of ms) if(m.kind === 'ball' && m.value === 'dead') reasons[m.id] = deadReasons(m);
+    for(const m of ms) if(m.kind === 'ball' && m.value === 'dead') reasons[m.id] = sportLogic().deadReasons(m);
   }
   await expect(json(play)).toMatchFileSnapshot(snap('play.json'));
   await expect(json(reasons)).toMatchFileSnapshot(snap('deadReasons.json'));

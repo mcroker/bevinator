@@ -13,7 +13,9 @@ import { state } from '../state';
 import type { EventType, HalfNum, TagEvent, TrackMark } from '../types';
 import { putInKey, winnerOutcome } from '../catalogue';
 import { attacksLeft, isExternal, marksIn } from '../track';
-import { lastPoss, made, setPieceGuess, taggedNear, type Why } from '../infer';
+import { lastPoss, made, taggedNear, type Why } from '../infer';
+// Rugby's, until Veo's markers map to each sport's types (the plan's Phase 4).
+import { setPieceGuess } from '../sports/rugby/guess';
 import { ENGINE_NAMES, type Engine, type Made } from './types';
 
 /* Where the follow-cam looked (the Veo tab sets it once Veo's camera data
