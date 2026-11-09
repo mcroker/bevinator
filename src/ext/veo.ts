@@ -5,6 +5,10 @@
 
    Never read or store the <video> src: it carries Veo's access token. */
 
+import skinCss from './veo-skin.css?inline';
+import { htmlVideoPlayer, type Cue, type CueKind, type SourceInfo, type VideoSource } from './source';
+import { veoCameraModel, type CameraData, type Mat3, type Vec3 } from './veoCamera';
+
 export interface VeoMarker { label: string; seconds: number; }
 
 /* Veo's markers sit a little ahead of the moment itself, by a different
@@ -74,34 +78,11 @@ export function matchTeams(): [string, string] | null {
    Veo publishes each recording's camera calibration and, for the
    follow-cam render, where its virtual camera points in every frame. Its
    own "Draw on pitch" and player tracking use them to put things on the
-   grass; projection.ts repeats that maths.
+   grass; veoCamera.ts repeats that maths.
 
    The file links are signed CDN URLs carrying an access token, like the
    video src: they live only in loadCameraData's locals. Never log or
    store them. */
-
-export type Mat3 = number[];                 // row-major 3x3
-export type Vec3 = [number, number, number];
-
-export interface CameraDir { yaw: number; pitch: number; vfov: number; }
-
-export interface CameraData {
-  camRot: Mat3;           // camera → world rotation
-  camPos: Vec3;           // camera position in world metres; y points down
-  logic2camera: Mat3;
-  fieldLength: number;    // Veo's field, centred on the world origin: x along it,
-  fieldWidth: number;     //   z across it, camera on the −z side
-  dirs: Float32Array;     // yaw, pitch, vertical FOV per frame
-}
-
-/* Veo indexes camera directions at NTSC 29.97fps, one frame behind. */
-export const CAM_FPS = 30000 / 1001;
-
-export function cameraDirAt(d: CameraData, seconds: number): CameraDir {
-  const n = d.dirs.length / 3;
-  const i = Math.max(0, Math.min(n - 1, Math.round(seconds * CAM_FPS) - 1)) * 3;
-  return {yaw: d.dirs[i], pitch: d.dirs[i+1], vfov: d.dirs[i+2]};
-}
 
 /** Matrices come as 16 comma-separated values, row-major. */
 function parseMat4(s: string): {rot: Mat3; pos: Vec3} | null {
@@ -130,11 +111,11 @@ function veoAuth(): string | null {
 
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-/* Veo's list of renders for a recording, signed in. With no fresh token
-   yet (the page still signing in, or renewing one that ran out), or one
-   refused, it tries again for half a minute. */
-async function veoVideos(slug: string): Promise<unknown> {
-  const url = location.origin + '/api/app/matches/' + encodeURIComponent(slug) + '/videos/';
+/* Veo's API, signed in. With no fresh token yet (the page still signing
+   in, or renewing one that ran out), or one refused, it tries again for
+   half a minute. */
+async function veoGet(path: string): Promise<unknown> {
+  const url = location.origin + '/api/app/' + path;
   for(let i = 0; i < 15; i++){
     const auth = veoAuth();
     if(auth){
@@ -146,12 +127,13 @@ async function veoVideos(slug: string): Promise<unknown> {
   }
   return null;
 }
+const matchPath = (slug: string) => 'matches/' + encodeURIComponent(slug) + '/';
 
 /** Calibration, field and per-frame directions for the follow-cam render,
     or null when anything is missing (Setup then says why). */
 export async function loadCameraData(slug: string): Promise<CameraData | null> {
   try {
-    const list = await veoVideos(slug);
+    const list = await veoGet(matchPath(slug) + 'videos/');
     const std = Array.isArray(list) ? list.find((v: {render_type?: string}) => v && v.render_type === 'standard') : null;
     if(!std || typeof std.render_settings !== 'string' || typeof std.camera_directions !== 'string') return null;
     const [settings, csv] = await Promise.all([
@@ -184,8 +166,61 @@ export async function loadCameraData(slug: string): Promise<CameraData | null> {
   }
 }
 
-/** The follow-cam is 16:9. The panorama view is square and has no
-    per-frame directions, so clicks on it can't be placed. */
-export function isStandardView(v: HTMLVideoElement): boolean {
-  return v.videoWidth > 0 && Math.abs(v.videoWidth / v.videoHeight - 16/9) < 0.02;
+/* What Veo's records say of the match (its match API). The recording's
+   start is its end less its length: Veo's `start` is the time typed when
+   the match was set up (a round 12:00 on recordings that started at
+   10:20), so it isn't used. */
+const num = (v: unknown) => typeof v === 'number' && isFinite(v) ? v : null;
+const name = (v: unknown) => typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : '';
+async function matchInfo(slug: string): Promise<SourceInfo> {
+  const info: SourceInfo = {};
+  const teams = matchTeams();
+  if(teams) info.teams = teams;
+  const date = matchDate(slug);
+  if(date && !date.startsWith('1970')) info.date = date;
+  try {
+    const m = await veoGet(matchPath(slug)) as Record<string, unknown> | null;
+    if(!m || typeof m !== 'object') return info;
+    const end = Date.parse(String(m.end ?? '')), dur = num(m.duration);
+    if(isFinite(end) && dur && dur > 0) info.recordedFrom = end - dur * 1000;
+    const score = (m.info as {stats?: {score?: {own?: unknown; opponent?: unknown}}} | undefined)?.stats?.score;
+    if(score) info.score = {us: num(score.own), them: num(score.opponent)};
+    const us = name(m.own_team_color), them = name(m.opponent_team_color);
+    if(us || them) info.colours = {...(us ? {us} : {}), ...(them ? {them} : {})};
+  } catch { /* the page's own fallbacks stand */ }
+  return info;
 }
+
+/* Veo's markers as cues: the kinds the app uses, by label, with an id by
+   kind and Veo's own tenth of a second (so an accepted, dismissed or
+   corrected one stays so when Veo adds markers). Any other marker is a cue
+   with no kind, shown but not used. */
+const CUE_OF: [RegExp, CueKind, string][] = [
+  [/^half start$/i, 'halfStart', 'half'], [/^half end$/i, 'halfEnd', 'half'],
+  [/^try$/i, 'try', 'score'], [/^conversion$/i, 'conversion', 'score'],
+  [/^lineout$/i, 'lineout', 'lo'], [/^scrum$/i, 'scrum', 'sc'],
+];
+export function veoCue(m: VeoMarker): Cue {
+  const k = CUE_OF.find(([re]) => re.test(m.label));
+  return {id: k ? 'veo-'+k[2]+'-'+Math.round(m.seconds * 10) : null, kind: k?.[1] ?? null, label: m.label, seconds: m.seconds, delay: delayFor(m.label)};
+}
+
+const SPEEDS = [1, 1.5, 2, 3, 5];
+const veoPlayer = htmlVideoPlayer(findVideo, SPEEDS);
+
+/** Veo's match page as a video source. */
+export const VEO: VideoSource = {
+  id: 'veo',
+  name: 'Veo',
+  recording: () => matchSlug(),
+  player: () => findVideo() ? veoPlayer : null,
+  /* One club match per recording, so everyone tagging it lands on the same
+     one without passing codes around. */
+  clubId: slug => 'veo-' + slug.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60),
+  storageKey: slug => 'livetag:' + slug,
+  layout: {css: skinCss, fonts: 'https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap'},
+  cues: () => readMarkers().map(veoCue),
+  info: matchInfo,
+  camera: async slug => { const d = await loadCameraData(slug); return d && veoCameraModel(d); },
+  prepare: clearOldFirestoreKeys,
+};

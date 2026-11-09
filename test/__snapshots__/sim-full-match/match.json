@@ -816,7 +816,8 @@
       "value": "start",
       "half": 1,
       "t": 60,
-      "time": "00:00"
+      "time": "00:00",
+      "cue": "halfStart"
     },
     {
       "id": "veo-lo-3000",
@@ -825,7 +826,8 @@
       "how": "throw",
       "half": 1,
       "t": 303,
-      "time": "04:03"
+      "time": "04:03",
+      "cue": "lineout"
     },
     {
       "id": "veo-sc-4200",
@@ -834,7 +836,8 @@
       "how": "feed",
       "half": 1,
       "t": 423,
-      "time": "06:03"
+      "time": "06:03",
+      "cue": "scrum"
     },
     {
       "id": "veo-score-6000",
@@ -843,7 +846,8 @@
       "label": "Try",
       "half": 1,
       "t": 603,
-      "time": "09:03"
+      "time": "09:03",
+      "cue": "try"
     },
     {
       "id": "veo-score-6600",
@@ -852,7 +856,8 @@
       "label": "Conversion",
       "half": 1,
       "t": 663,
-      "time": "10:03"
+      "time": "10:03",
+      "cue": "conversion"
     },
     {
       "id": "veo-lo-9000",
@@ -861,7 +866,8 @@
       "how": "throw",
       "half": 1,
       "t": 902.9999999999999,
-      "time": "14:03"
+      "time": "14:03",
+      "cue": "lineout"
     },
     {
       "id": "veo-half-24600",
@@ -869,7 +875,8 @@
       "value": "end",
       "half": 1,
       "t": 2463,
-      "time": "40:03"
+      "time": "40:03",
+      "cue": "halfEnd"
     },
     {
       "id": "veo-half-27000",
@@ -877,7 +884,8 @@
       "value": "start",
       "half": 2,
       "t": 2700,
-      "time": "00:00"
+      "time": "00:00",
+      "cue": "halfStart"
     },
     {
       "id": "veo-sc-30000",
@@ -886,7 +894,8 @@
       "how": "feed",
       "half": 2,
       "t": 3003,
-      "time": "05:03"
+      "time": "05:03",
+      "cue": "scrum"
     },
     {
       "id": "veo-score-33000",
@@ -895,7 +904,8 @@
       "label": "Try",
       "half": 2,
       "t": 3303,
-      "time": "10:03"
+      "time": "10:03",
+      "cue": "try"
     },
     {
       "id": "veo-score-33600",
@@ -904,7 +914,8 @@
       "label": "Conversion",
       "half": 2,
       "t": 3363,
-      "time": "11:03"
+      "time": "11:03",
+      "cue": "conversion"
     },
     {
       "id": "veo-lo-36000",
@@ -913,7 +924,8 @@
       "how": "throw",
       "half": 2,
       "t": 3602.9999999999995,
-      "time": "15:03"
+      "time": "15:03",
+      "cue": "lineout"
     },
     {
       "id": "veo-half-51000",
@@ -921,7 +933,8 @@
       "value": "end",
       "half": 2,
       "t": 5103,
-      "time": "40:03"
+      "time": "40:03",
+      "cue": "halfEnd"
     }
   ],
   "dismissed": [],

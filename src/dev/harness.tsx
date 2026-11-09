@@ -1,5 +1,9 @@
 /* Dev only (npm run dev, then /harness.html): the extension's panel
-   without Veo. A fake video clock stands in for the <video>, as the host;
+   without Veo. A fake video source stands in for Veo's page: a fake clock
+   as its player, five fake markers as its cues, its records giving the
+   names and a recording that started at 10:00, and no camera (so no
+   placing on the video), the way a source without Veo's extras would be.
+   It's mounted by the same host as Veo's (ext/host.ts).
    /harness.html?follower opens a window that follows it, as a detached
    window follows the Veo tab (over a BroadcastChannel instead of a port),
    and /harness.html?follower&kind=<kind> any of the other windows
@@ -8,70 +12,59 @@
    Not part of either build. */
 
 import { startApp } from '../app';
-import { state } from '../state';
-import { changed, subscribe } from '../store';
-import { suggestFromTrack } from '../engines';
-import type { TimeSource } from '../types';
-import type { VeoMarker } from '../ext/veo';
-import { veoTrackMarks } from '../ext/veoMarks';
-import { setExternalMarks } from '../track';
+import { subscribe } from '../store';
 import { broadcastBus } from '../session/bus';
-import { onCommand, postVideo } from '../session/link';
 import { remoteTime } from '../session/remote-time';
-import { videoLabelAt } from '../session/video';
 import { mountPanel } from '../ext/ui/Panel';
 import { mountWin } from '../ext/ui/windows';
 import { WINDOWS, isWinKind, type WinKind } from '../windowDefs';
 import { setWindowHost, type WindowHost } from '../windows';
-import { listPlace, openingPass, passKey, watchScan } from '../ext/passes';
+import { listPlace, passKey } from '../ext/passes';
 import { fixTagMode } from '../tagging';
-import { createPlayFollower } from '../ext/play';
-import { startPad } from '../ext/pad';
 import { padSocket } from '../padLink';
+import { mountRecording } from '../ext/host';
+import { veoCue } from '../ext/veo';
+import type { Player, VideoSource } from '../ext/source';
 
 const params = new URLSearchParams(location.search);
 const follower = params.has('follower');
 const k = params.get('kind');
 const kind: WinKind | null = follower ? (isWinKind(k) ? k : 'panel') : null;
-const fake = {t: 0, paused: true, rate: 1, muted: false, at: Date.now()};
-const now = () => fake.paused ? fake.t : fake.t + (Date.now() - fake.at) / 1000 * fake.rate;
-const DURATION = 5400;
-const set = (t: number) => { fake.t = Math.min(DURATION, Math.max(0, t)); fake.at = Date.now(); };
-// The halves as the Veo tab has them: H1's start as corrected in Confirm.
-const starts = () => [state.veoTimes['veo-half-600'] ?? 60, 2700];
-const send = () => postVideo({t: now(), at: Date.now(), paused: fake.paused, rate: fake.rate, muted: fake.muted, duration: DURATION,
-  halfStarts: starts(), markers: [{label: 'Lineout', seconds: 300}, {label: 'Scrum', seconds: 420}], cam: null, noCam: true});
 
-const fakeTime: TimeSource = {
-  seconds: now, label: () => videoLabelAt(now(), starts()), labelAt: t => videoLabelAt(t, starts()),
-  seek: s => { set(s); send(); }, play: () => { set(now()); fake.paused = false; send(); }, pause: () => { set(now()); fake.paused = true; send(); },
-  playing: () => !fake.paused, half: () => now() >= 2700 ? 2 : 1,
+/* The fake video: a clock that runs while "playing". */
+const DURATION = 5400;
+const fake = {t: 0, paused: true, rate: 1, muted: false, at: Date.now()};
+const now = () => fake.paused ? fake.t : Math.min(DURATION, fake.t + (Date.now() - fake.at) / 1000 * fake.rate);
+const set = (t: number) => { fake.t = Math.min(DURATION, Math.max(0, t)); fake.at = Date.now(); };
+const watchers = new Set<(what: 'time' | 'state' | 'meta') => void>();
+const tell = (what: 'time' | 'state' | 'meta') => { for(const fn of [...watchers]) fn(what); };
+const fakePlayer: Player = {
+  time: now, duration: () => DURATION, paused: () => fake.paused, rate: () => fake.rate, muted: () => fake.muted,
+  status: () => 'ready', rates: [1, 1.5, 2, 3, 5],
+  play: () => { set(now()); fake.paused = false; tell('state'); },
+  pause: () => { set(now()); fake.paused = true; tell('state'); },
+  seek: s => { set(s); tell('time'); },
+  setRate: r => { set(now()); fake.rate = r; tell('state'); },
+  setMuted: m => { fake.muted = m; tell('state'); },
+  watch: fn => { watchers.add(fn); return () => { watchers.delete(fn); }; },
 };
 
-if(!follower){
-  onCommand('seek', (s: number) => fakeTime.seek(s));
-  onCommand('play', () => fakeTime.play!());
-  onCommand('pause', () => fakeTime.pause!());
-  onCommand('togglePlay', () => fake.paused ? fakeTime.play!() : fakeTime.pause!());
-  onCommand('skip', (d: number) => fakeTime.seek(now() + d));
-  // Track's ⇧← ⇧→, over the fake markers (no Veo delays here).
-  onCommand('nextVeoEvent', (d: number) => {
-    const ts = [300, 420], t = now();
-    const to = d < 0 ? ts.filter(x => x - 3 < t - 1).pop() : ts.find(x => x > t + 3.5);
-    if(to !== undefined){ fakeTime.seek(to - 3); fakeTime.play!(); }
-  });
-  onCommand('rate', (r: number) => { set(now()); fake.rate = r; send(); });
-  onCommand('toggleMute', () => { fake.muted = !fake.muted; send(); });
-  // What each pass plays, as on Veo.
-  const followPlay = createPlayFollower(s => fakeTime.seek(s), () => fakeTime.pause!());
-  setInterval(() => {
-    document.getElementById('fakevideo')!.textContent = 'video '+now().toFixed(1)+' s'+(fake.paused ? ' (paused)' : '');
-    if(fake.paused) return;
-    send();
-    watchScan();
-    followPlay(now(), true, DURATION);
-  }, 250);
-}
+/* Veo's page, as far as a source goes: its markers through Veo's own
+   reading of them (veoCue: kinds, ids and delays as Veo's). */
+const MARKERS = [
+  {label: 'Half start', seconds: 60}, {label: 'Lineout', seconds: 300}, {label: 'Scrum', seconds: 420},
+  {label: 'Try', seconds: 500}, {label: 'Conversion', seconds: 560}, {label: 'Half start', seconds: 2700},
+];
+const today = new Date();
+const FAKE: VideoSource = {
+  id: 'veo', name: 'Veo',
+  recording: () => 'harness',
+  player: () => fakePlayer,
+  clubId: key => 'harness-'+key,
+  storageKey: key => 'livetag:'+key,
+  cues: () => MARKERS.map(veoCue),
+  info: async () => ({teams: ['Harness XV', 'Visitors'], recordedFrom: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 10, 0).getTime()}),
+};
 
 /* Windows as Windows ▾ opens them, each named for its kind (so asking
    again finds the open one). No ports here, as the Veo tab has: the host
@@ -85,46 +78,41 @@ const harnessWindows: WindowHost = {
   countsAnnounced: true,
 };
 
-startApp({timeSource: follower ? remoteTime : fakeTime, storage: {load: async () => null, save: () => {}, clear: () => {}},
-  session: {bus: broadcastBus('livetag-harness'), role: follower ? 'follower' : 'host'}, followOnly: follower}).then(ok => {
-  if(follower && !ok){ document.body.textContent = 'No harness host open.'; return; }
-  fixTagMode('detailed');
-  if(!follower){ state.view = 'tag'; send(); }
-  // The StreamDock pad, if its plugin is running: straight to it from here.
-  if(!follower) startPad(padSocket());
-  const host = document.getElementById('host')!;
-  setWindowHost(harnessWindows, kind);
-  if(kind && kind !== 'panel'){ mountWin(host, kind); return; }
-  if(follower) host.style.setProperty('--livetag-w', '100vw');
-  // Docked, the host is the panel's width, and wider with the list beside it.
-  else subscribe(() => host.style.setProperty('--livetag-w', listPlace() === 'side' ? '800px' : '440px'));
-  mountPanel(host, {veo: true, detached: follower}, {hide: () => { if(follower) window.close(); }});
-  // The fake markers as Veo's marks (content.ts readVeo), so Confirm has
-  // something to ask about. Dismissed ones go, as in the Veo tab.
-  const veo: VeoMarker[] = [
-    {label: 'Half start', seconds: 60}, {label: 'Lineout', seconds: 300}, {label: 'Scrum', seconds: 420},
-    {label: 'Try', seconds: 500}, {label: 'Conversion', seconds: 560},
-  ];
-  // Corrected in Confirm as the Veo tab does (state.veoTimes), keeping Veo's own time.
-  let dis: string | null = null;
-  const applyVeo = () => {
-    const sig = state.dismissed.join()+JSON.stringify(state.veoTimes);
-    if(sig === dis) return;
-    dis = sig;
-    setExternalMarks(veoTrackMarks(veo).filter(m => !state.dismissed.includes(m.id)));
-    send();
-  };
-  // The pass to open on, as the Veo tab picks it; with no names to keep
-  // and no camera, the harness counts Setup as done.
-  if(!follower){ applyVeo(); openingPass(true); changed(); }
-  // As the Veo tab does: the host keeps the suggestions and app-made events
-  // (goal kicks) in line with every change.
-  subscribe(() => { if(follower) return; applyVeo(); if(suggestFromTrack()) changed(); });
-});
+const host = document.getElementById('host')!;
+const bus = broadcastBus('livetag-harness');
 
-document.addEventListener('keydown', e => {
-  if(e.metaKey || e.ctrlKey || e.altKey) return;
-  const target = e.composedPath()[0] as Element | undefined;
-  const inField = !!target?.closest?.('input, textarea, select');
-  if(passKey({key: e.key, shift: e.shiftKey, repeat: e.repeat, down: true, inField, onNudge: target?.id === 'ltNudgeRange'})){ e.preventDefault(); e.stopPropagation(); }
-}, true);
+if(!follower){
+  // The clock ticks on while playing, as a <video> sends time updates.
+  setInterval(() => {
+    document.getElementById('fakevideo')!.textContent = 'video '+now().toFixed(1)+' s'+(fake.paused ? ' (paused)' : '');
+    if(!fake.paused) tell('time');
+  }, 250);
+  // Docked, the host is the panel's width, and wider with the list beside it.
+  subscribe(() => host.style.setProperty('--livetag-w', listPlace() === 'side' ? '800px' : '440px'));
+  void mountRecording(FAKE, 'harness', {
+    storage: {load: async () => null, save: () => {}, clear: () => {}},
+    bus,
+    panel: {el: host, env: {veo: true}, controls: {hide: () => {}}},
+    // The StreamDock pad, if its plugin is running: straight to it from here.
+    pad: padSocket(),
+    isCurrent: () => true,
+    afterStart: () => setWindowHost(harnessWindows),
+  });
+} else {
+  startApp({timeSource: remoteTime, storage: {load: async () => null, save: () => {}, clear: () => {}},
+    session: {bus, role: 'follower'}, followOnly: true}).then(ok => {
+    if(!ok){ document.body.textContent = 'No harness host open.'; return; }
+    fixTagMode('detailed');
+    setWindowHost(harnessWindows, kind);
+    if(kind && kind !== 'panel'){ mountWin(host, kind); return; }
+    host.style.setProperty('--livetag-w', '100vw');
+    mountPanel(host, {veo: true, detached: true}, {hide: () => window.close()});
+  });
+  // The pass keys anywhere in a follower window, as a detached window takes them.
+  document.addEventListener('keydown', e => {
+    if(e.metaKey || e.ctrlKey || e.altKey) return;
+    const target = e.composedPath()[0] as Element | undefined;
+    const inField = !!target?.closest?.('input, textarea, select');
+    if(passKey({key: e.key, shift: e.shiftKey, repeat: e.repeat, down: true, inField, onNudge: target?.id === 'ltNudgeRange'})){ e.preventDefault(); e.stopPropagation(); }
+  }, true);
+}

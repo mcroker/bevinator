@@ -296,6 +296,8 @@ export function cleanTypes(v: unknown): string[] | null {
 export const cleanSport = (v: unknown): SportKey => SPORT_KEYS.find(k => k === v) ?? 'rugby';
 /** A match date: YYYY-MM-DD, else unknown. */
 export const cleanDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+/** A kick-off time: HH:MM (24-hour), else unknown. */
+export const cleanTime = (v: unknown) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : '';
 export const cleanName = (v: unknown) => typeof v === 'string' ? v.slice(0, 80) : '';
 /** The Report's summary: free text, as typed. */
 export const cleanSummary = (v: unknown) => typeof v === 'string' ? v.slice(0, 4000) : '';

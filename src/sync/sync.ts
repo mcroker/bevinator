@@ -30,7 +30,7 @@ import { currentAccount } from './account';
 import { state, type ShareStatus, type View } from '../state';
 import { changed } from '../store';
 import { isSuggested } from '../catalogue';
-import { cleanCamera, cleanCard, cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad, cleanSummary, cleanTeamProgress, cleanVeoTimes, cleanDate, cleanSport } from '../sanitize';
+import { cleanCamera, cleanCard, cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad, cleanSummary, cleanTeamProgress, cleanVeoTimes, cleanDate, cleanSport, cleanTime } from '../sanitize';
 import { snapshot } from '../persistence';
 import { refreshObservationsIfUntouched } from '../observations';
 import { applySharedClock, sharedClock, type SharedClock } from '../clock';
@@ -202,6 +202,7 @@ function applyMatch(d: DocumentData){
   if(!isEditing('summary')) state.summary = cleanSummary(d.summary);
   state.date = cleanDate(d.date);
   state.sport = cleanSport(d.sport);
+  state.time = cleanTime(d.time);
 
   /* Untouched observations are drafted from the numbers on each device,
      so only edited text is shared. */
@@ -316,6 +317,7 @@ function seedOps(): Op[] {
     ...(st.date ? {date: st.date} : {}),
     // Only another sport is written: missing reads as rugby (cleanSport).
     ...(st.sport && st.sport !== 'rugby' ? {sport: st.sport} : {}),
+    ...(st.time ? {time: st.time} : {}),
     ...(st.veoTimes && Object.keys(st.veoTimes).length ? {veoTimes: st.veoTimes} : {}),
     createdBy: currentAccount().email ?? '', updatedAt: Date.now(),
     ...(seedVeoSlug ? {veoSlug: seedVeoSlug} : {}),
@@ -384,6 +386,7 @@ export function pushCard(){ pushMatch({card: state.card}); }
 export function pushTeams(){ pushMatch({team: state.team, opp: state.opp}); }
 
 export function pushDate(){ pushMatch({date: state.date}); }
+export function pushTime(){ pushMatch({time: state.time}); }
 
 export function pushSummary(){ pushMatch({summary: state.summary}); }
 export function pushObservations(){ pushMatch({observations: state.observations, observationsTouched: state.observationsTouched}); }
@@ -452,6 +455,7 @@ export function forwardOp(op: LocalOp){
       if('card' in f) write(updateDoc(matchRef(), {card: state.card ?? deleteField()}));
       if('veoTimes' in f) write(updateDoc(matchRef(), {veoTimes: state.veoTimes}));
       if('date' in f) write(updateDoc(matchRef(), {date: state.date}));
+      if('time' in f) write(updateDoc(matchRef(), {time: state.time}));
       if(f.progress) writeProgress();
       if('summary' in f){
         clearTimeout(summaryTimer);
@@ -550,6 +554,7 @@ export async function uploadSaved(id: string, raw: Record<string, unknown>, veoS
       ...(cleanSummary(raw.summary) ? {summary: cleanSummary(raw.summary)} : {}),
       ...(cleanDate(raw.date) ? {date: cleanDate(raw.date)} : {}),
       ...(cleanSport(raw.sport) !== 'rugby' ? {sport: cleanSport(raw.sport)} : {}),
+      ...(cleanTime(raw.time) ? {time: cleanTime(raw.time)} : {}),
     }));
     putAll(new Set());
     result = 'created';
@@ -575,7 +580,7 @@ export async function uploadSaved(id: string, raw: Record<string, unknown>, veoS
    THE CLUB'S MATCHES
 ---------------------------------------------------------------- */
 
-export interface MatchSummary { id: string; team: string; opp: string; date: string; createdAt: number; updatedAt: number; createdBy: string; veoSlug: string }
+export interface MatchSummary { id: string; team: string; opp: string; date: string; time: string; createdAt: number; updatedAt: number; createdBy: string; veoSlug: string }
 
 /** The club's matches, newest first, as they change. By createdAt, which
     every match has (updatedAt came later). */
@@ -587,7 +592,7 @@ export function watchMatches(onList: (list: MatchSummary[]) => void, onError: (c
       const str = (v: unknown, n: number) => typeof v === 'string' ? v.slice(0, n) : '';
       onList(s.docs.map(x => {
         const createdAt = Number(x.get('createdAt')) || 0;
-        return {id: x.id, team: str(x.get('team'), 80), opp: str(x.get('opp'), 80), date: cleanDate(x.get('date')), createdAt,
+        return {id: x.id, team: str(x.get('team'), 80), opp: str(x.get('opp'), 80), date: cleanDate(x.get('date')), time: cleanTime(x.get('time')), createdAt,
           updatedAt: Number(x.get('updatedAt')) || createdAt, createdBy: str(x.get('createdBy'), 120), veoSlug: str(x.get('veoSlug'), 120)};
       }));
     }, e => onError((e as {code?: string}).code || 'error'));

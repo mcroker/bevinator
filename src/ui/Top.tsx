@@ -6,7 +6,7 @@ import { state, TABS, type Tab } from '../state';
 import type { Half } from '../types';
 import { useEnv, useStore, useTick } from './hooks';
 import { Info, SharedInput, Toggle } from './common';
-import { setDate, setHalf, setTab, setTagMode, setTeams, undoLast, undoState } from '../tagging';
+import { setDate, setTime, setHalf, setTab, setTagMode, setTeams, undoLast, undoState } from '../tagging';
 import { discardSaved, resumeSaved } from '../persistence';
 import { computeStats } from '../stats';
 import { APP_VERSION } from '../constants';
@@ -59,6 +59,7 @@ export function Header(){
       {!env.veo && <div className="named-input">
         <label htmlFor="matchDate">Date</label>
         <input id="matchDate" type="date" value={state.date} onChange={e => setDate(e.target.value)} title="The match's date"/>
+        <input id="matchTime" type="time" value={state.time} onChange={e => setTime(e.target.value)} title="Kick-off" aria-label="Kick-off"/>
       </div>}
       <HalfToggle/>
     </div>

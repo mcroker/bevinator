@@ -7,7 +7,7 @@
 import { state } from '../state';
 import type { CameraSetup, MapItem, MatchCard, Observations, Player, Snapshot, TagEvent, TrackMark, Workflow } from '../types';
 import {
-  cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanName, cleanSquad, cleanSummary, cleanTypes, cleanVeoTimes, cleanDate,
+  cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanName, cleanSquad, cleanSummary, cleanTypes, cleanVeoTimes, cleanDate, cleanTime,
 } from '../sanitize';
 import { applySharedClock, type SharedClock } from '../clock';
 import { validId } from '../ids';
@@ -28,6 +28,7 @@ export interface MatchFields {
   card?: MatchCard | null;
   summary?: string;
   date?: string;
+  time?: string;
   /** This person's progress moved (state.progress): the host writes it as their entry on the match doc. */
   progress?: true;
 }
@@ -134,6 +135,7 @@ export function applyMatchFields(f: MatchFields){
   if('veoTimes' in f) state.veoTimes = cleanVeoTimes(f.veoTimes);
   if('summary' in f) state.summary = cleanSummary(f.summary);
   if('date' in f) state.date = cleanDate(f.date);
+  if('time' in f) state.time = cleanTime(f.time);
   if('observationsTouched' in f) state.observationsTouched = !!f.observationsTouched;
   if(f.observations && typeof f.observations === 'object'){
     const o = f.observations;

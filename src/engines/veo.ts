@@ -89,8 +89,8 @@ function veoEvents(out: Made[]){
     for(const m of ext){
       // By Veo's own time, so a marker moved in Confirm keeps its event.
       const at = half+'-'+Math.round(m.veoT ?? m.t);
-      if(m.id.startsWith('veo-lo-') || m.id.startsWith('veo-sc-')){
-        const lo = m.id.startsWith('veo-lo-'), type: EventType = lo ? 'lineout' : 'scrum';
+      if(m.cue === 'lineout' || m.cue === 'scrum'){
+        const lo = m.cue === 'lineout', type: EventType = lo ? 'lineout' : 'scrum';
         if(taggedNear([type], half, m.t - 8, m.t + 8)) continue;
         const e = made('auto-'+(lo ? 'lo' : 'sc')+'-'+at, type, m, {from: m.id});
         // The throw or feed as already chosen on it, for the winner's guess.

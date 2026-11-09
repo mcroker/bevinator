@@ -2,7 +2,7 @@ import { oppName, state, teamName } from './state';
 import { changed, subscribe } from './store';
 import { FILE_FORMAT, FILE_FORMATS_ACCEPTED, FILE_VERSION, STORAGE_KEY } from './constants';
 import type { PitchMap, Snapshot, TagEvent, TrackMark } from './types';
-import { cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanProgress, cleanSquad, cleanSummary, cleanTypes, cleanVeoTimes, cleanDate, cleanSport } from './sanitize';
+import { cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanProgress, cleanSquad, cleanSummary, cleanTypes, cleanVeoTimes, cleanDate, cleanSport, cleanTime } from './sanitize';
 import { validId } from './ids';
 import { toggleClock } from './clock';
 import { keepTagMode, setHalf } from './tagging';
@@ -24,6 +24,7 @@ export function snapshot(): Snapshot {
     opp: oppName() || '',
     date: state.date,
     sport: state.sport,
+    time: state.time,
     currentHalf: state.currentHalf,
     pendingKickId: state.pendingKickId,
     clockSeconds: state.clockSeconds,
@@ -93,6 +94,7 @@ export function applySnapshot(st: Partial<Snapshot>){
   state.veoTimes = cleanVeoTimes(st.veoTimes);
   state.summary = cleanSummary(st.summary);
   state.date = cleanDate(st.date);
+  state.time = cleanTime(st.time);
   state.progress = cleanProgress(st.progress);
   const types = cleanTypes(st.playerTypes);
   if(types) state.playerTypes = types;

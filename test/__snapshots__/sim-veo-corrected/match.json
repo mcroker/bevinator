@@ -256,6 +256,7 @@
       "half": 1,
       "t": 62,
       "time": "00:00",
+      "cue": "halfStart",
       "veoT": 75
     },
     {
@@ -265,7 +266,8 @@
       "how": "throw",
       "half": 1,
       "t": 303,
-      "time": "04:01"
+      "time": "04:01",
+      "cue": "lineout"
     },
     {
       "id": "veo-sc-4200",
@@ -274,7 +276,8 @@
       "how": "feed",
       "half": 1,
       "t": 423,
-      "time": "06:01"
+      "time": "06:01",
+      "cue": "scrum"
     },
     {
       "id": "veo-score-5000",
@@ -283,7 +286,8 @@
       "label": "Try",
       "half": 1,
       "t": 503,
-      "time": "07:21"
+      "time": "07:21",
+      "cue": "try"
     },
     {
       "id": "veo-score-15000",
@@ -292,7 +296,8 @@
       "label": "Try",
       "half": 1,
       "t": 1503,
-      "time": "24:01"
+      "time": "24:01",
+      "cue": "try"
     },
     {
       "id": "veo-half-27000",
@@ -300,7 +305,8 @@
       "value": "start",
       "half": 2,
       "t": 2700,
-      "time": "00:00"
+      "time": "00:00",
+      "cue": "halfStart"
     },
     {
       "id": "veo-lo-29000",
@@ -309,7 +315,8 @@
       "how": "throw",
       "half": 2,
       "t": 2903.0000000000005,
-      "time": "03:23"
+      "time": "03:23",
+      "cue": "lineout"
     }
   ],
   "dismissed": [

@@ -39,7 +39,8 @@ function initialState(){ return {
   marks: [] as TrackMark[],     // Pass 1: zone and possession, ball live/dead, clock on/off
   team: '',
   opp: '',
-  date: '',     // the match's date, YYYY-MM-DD ('' unknown; the extension takes it from Veo) (shared)
+  date: '',     // the match's date, YYYY-MM-DD ('' unknown; the extension takes it from the video source) (shared)
+  time: '',     // its kick-off, HH:MM local ('' unknown; the extension takes it from the video source at H1 start) (shared)
   // Which sport (sports/index.ts): set when the match is made, never changed after (shared; missing reads as rugby).
   sport: 'rugby' as SportKey,
   workflow: 'full' as Workflow, // 'reduced' (Simplified) skips Track (1), Locate (4), Rucks (5) and Players (6)

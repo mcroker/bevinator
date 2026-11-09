@@ -1,0 +1,116 @@
+/* What the host makes of its source's cues (source.ts Cue: Veo's markers)
+   and player, apart from the page itself (the source reads that), so the
+   host (host.ts), the harness and the tests' simulated Veo all run the
+   same code, whichever source it is. */
+
+import { state } from '../state';
+import { fmtClock } from '../clock';
+import { patchEvent, putMark } from '../sync/sync';
+import { halfOf, halvesKnown, videoLabelAt } from '../session/video';
+import type { Cue, Player, SourceInfo } from './source';
+import type { HalfNum, TimeSource, TrackMark } from '../types';
+
+/* The source's cues as they are now: set by the host (setCues), read
+   wherever the halves are wanted. */
+let cuesNow: () => Cue[] = () => [];
+export const setCues = (fn: () => Cue[]) => { cuesNow = fn; };
+export const currentCues = () => cuesNow();
+
+/** Where a cue counts from: the source's time plus its delay, unless
+    Confirm corrected it (state.veoTimes, by the cue's id). */
+export const cueOwn = (c: Cue) => Math.max(0, c.seconds + c.delay);
+export function cueAt(c: Cue): number {
+  const t = c.id ? state.veoTimes[c.id] : undefined;
+  return t ?? cueOwn(c);
+}
+
+/* The source's half starts, less any rejected (✕): a stray one would
+   otherwise set the halves; at their corrected time. */
+export const cueHalfStarts = (cs: Cue[]) =>
+  cs.filter(c => c.kind === 'halfStart' && !!c.id && !state.dismissed.includes(c.id)).map(cueAt).sort((a, b) => a - b);
+/** Trace's own Half start for a half (its button, or the half's first click). */
+export const ownStart = (h: HalfNum) => state.marks.filter(m => m.kind === 'period' && m.value === 'start' && m.half === h).map(m => m.t).sort((a, b) => a - b)[0];
+/* Where the halves start: the source's two half starts, else Trace's own
+   second-half start with whichever first-half start there is (the
+   source's before it, else Trace's, else the video's start). Without it,
+   every cue counted as the first half's, so a second-half try was read
+   with the first half's attack and given to the wrong side. */
+export function halfStarts(cs = currentCues()): number[] {
+  const src = cueHalfStarts(cs);
+  if(halvesKnown(src)) return src;
+  const h2 = ownStart(2);
+  if(h2 == null) return src;
+  return [src.find(t => t < h2) ?? ownStart(1) ?? 0, h2];
+}
+
+/** For the windows (queues, the timeline, jumps): every cue, at its
+    corrected time, less the delay they add back. */
+export const cueWindowMarkers = (cs: Cue[]) => cs.map(c => ({label: c.label, seconds: cueAt(c) - c.delay}));
+
+/** The half starts and ends as Track's half marks, tries and conversions
+    as dead ball, lineouts and scrums as the restart. Not yet less the
+    dismissed (the caller filters, as it reapplies them). */
+export function cueTrackMarks(cs: Cue[]): TrackMark[] {
+  const starts = halfStarts(cs);
+  const at = (c: Cue) => {
+    const s = cueAt(c), own = cueOwn(c);
+    const h = halfOf(s, starts);
+    return {half: h, t: s, time: fmtClock(starts.length ? s - (starts[h - 1] ?? 0) : s), cue: c.kind!, ...(s !== own ? {veoT: own} : {})};
+  };
+  return cs.flatMap((c): TrackMark[] => {
+    const id = c.id;
+    if(!id || !c.kind) return [];
+    if(c.kind === 'halfStart' || c.kind === 'halfEnd') return [{id, kind: 'period', value: c.kind === 'halfStart' ? 'start' : 'end', ...at(c)}];
+    if(c.kind === 'try' || c.kind === 'conversion') return [{id, kind: 'ball', value: 'dead', label: c.kind === 'try' ? 'Try' : 'Conversion', ...at(c)}];
+    // Lineouts and scrums are the restart: the ball goes live.
+    return [{id, kind: 'ball', value: 'live', how: c.kind === 'lineout' ? 'throw' : 'feed', ...at(c)}];
+  });
+}
+
+/** A player as the app's clock: tags read as match time in the half. */
+export function playerTime(player: () => Player | null): TimeSource {
+  return {
+    seconds: () => player()?.time() ?? 0,
+    label: () => videoLabelAt(player()?.time() ?? 0, halfStarts()),
+    labelAt: t => videoLabelAt(t, halfStarts()),
+    seek: s => player()?.seek(s),
+    play: () => player()?.play(),
+    pause: () => player()?.pause(),
+    playing: () => { const p = player(); return !!p && !p.paused(); },
+    half: () => {
+      const p = player();
+      const starts = halfStarts();
+      return p && halvesKnown(starts) ? halfOf(p.time(), starts) : null;
+    },
+  };
+}
+
+/* Events tagged before the source marked the halves, or on the wrong
+   manual button, take their half from where they sit in the video. */
+export function rehalveEvents(starts: number[]): boolean {
+  let moved = false;
+  for(const e of state.events){
+    if(e.videoTime == null) continue;
+    const h = halfOf(e.videoTime, starts);
+    if(e.half !== h){ e.half = h; patchEvent(e.id, {half: h}); moved = true; }
+  }
+  for(const m of state.marks){
+    const h = halfOf(m.t, starts);
+    if(m.half !== h){ m.half = h; putMark(m); moved = true; }
+  }
+  return moved;
+}
+
+/* The match's date and kick-off time in this browser's time zone. */
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const dayOf = (ms: number) => { const d = new Date(ms); return d.getFullYear()+'-'+pad2(d.getMonth() + 1)+'-'+pad2(d.getDate()); };
+const timeOf = (ms: number) => { const d = new Date(ms); return pad2(d.getHours())+':'+pad2(d.getMinutes()); };
+
+/** The date and kick-off time the source's records give: the recording's
+    start plus the first half's start, else the recording's start (date
+    only), else the source's own date. */
+export function whenFrom(info: SourceInfo, h1: number | undefined): {date: string; time: string} {
+  if(info.recordedFrom == null) return {date: info.date ?? '', time: ''};
+  const at = info.recordedFrom + (h1 ?? 0) * 1000;
+  return {date: dayOf(at), time: h1 == null ? '' : timeOf(at)};
+}

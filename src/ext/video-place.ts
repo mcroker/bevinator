@@ -10,10 +10,10 @@ import { activeMap } from '../maps/pitch';
 import { PITCH_H, PITCH_W } from '../maps/tools';
 import { sport } from '../sports';
 import {
-  calibrationFromPoints, contentRect, defaultCalibration, groundToPitch, groundToVideo,
-  lookAlong, pitchToGround, videoToGround, type CalPoint, type CalPoints, type Calibration, type Ground,
+  calibrationFromPoints, contentRect, defaultCalibration, groundToPitch,
+  lookAlong, pitchToGround, type CalPoint, type CalPoints, type Calibration, type CameraModel, type Ground,
 } from './projection';
-import { CAM_FPS, cameraDirAt, findVideo, isStandardView, type CameraData } from './veo';
+import type { Player } from './source';
 import { say as sayIn } from '../flash';
 import type { CamState } from '../session/video';
 import { KEY, keyFor } from '../keys';
@@ -107,8 +107,10 @@ export type ControlsFn = () => {key: string; label: string; on: boolean; title?:
 
 /** `kickOff`: the first half's start in video seconds, if Veo has it, so the
     direction step can show it. */
-export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 1 | 2, onChange: () => void,
+export function createVideoPlace(camera: CameraModel, player: Player, slug: string, halfNow: () => 1 | 2, onChange: () => void,
   kickOff: () => number | null = () => null): VideoPlace {
+  // What's drawn over the picture needs the <video> itself.
+  const findVideo = () => player.element?.() ?? null;
   let onClick: ClickFn | null = null;
   let overlay: OverlayFn | null = null;
   let pins: PinsFn | null = null;
@@ -294,7 +296,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
 
   // Calibrating can start from Maps or from Setup; say it in both.
   const say = (text: string) => { for(const k of ['vid', 'setup', 'track', 'confirm', 'review'] as const) sayIn(k, text); };
-  const calibration = () => cal || defaultCalibration(data);
+  const calibration = () => cal || defaultCalibration(camera);
   const calibrating = () => mode === 'cal';
 
   const fromMatch = () => {
@@ -345,7 +347,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     if(layer.style.display === 'none') return;
     const v = findVideo();
     if(!v){ layer.style.width = '0'; return; }
-    const r = contentRect(v);
+    const r = contentRect(v, camera.aspect);
     const key = [r.left, r.top, r.width, r.height].map(Math.round).join(',');
     if(key !== lastRect){
       lastRect = key;
@@ -394,7 +396,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     const {y0, y1, colour} = band;
     const ring = [...edge({x: 0, y: y0}, {x: PITCH_W, y: y0}), ...edge({x: PITCH_W, y: y0}, {x: PITCH_W, y: y1}),
       ...edge({x: PITCH_W, y: y1}, {x: 0, y: y1}), ...edge({x: 0, y: y1}, {x: 0, y: y0})];
-    const pts = ring.map(p => groundToVideo(data, t, pitchToGround(data, c, left ? p : turnRound(p))))
+    const pts = ring.map(p => camera.toVideo(t, pitchToGround(camera, c, left ? p : turnRound(p))))
       .filter((q): q is {u: number; v: number} => !!q && q.u > -2 && q.u < 3 && q.v > -2 && q.v < 3);
     if(pts.length < 3) return;
     g.beginPath();
@@ -420,7 +422,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     const list = pins && firstHalfLeft !== null ? pins() : [];
     const dpr = window.devicePixelRatio || 1, W = canvas.width, H = canvas.height, t = v.currentTime, c = calibration();
     const toVideo = (pin: VideoPin, p: PitchPoint) => {
-      const q = groundToVideo(data, t, pitchToGround(data, c, attacksLeft(firstHalfLeft!, pin.half) ? p : turnRound(p)));
+      const q = camera.toVideo(t, pitchToGround(camera, c, attacksLeft(firstHalfLeft!, pin.half) ? p : turnRound(p)));
       return q && q.u > -0.1 && q.u < 1.1 && q.v > -0.1 && q.v < 1.1 ? q : null;
     };
     const grip: {id: string; which: 'pos' | 'end'; u: number; v: number}[] = [];
@@ -501,9 +503,9 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   /* Map point (attack up) under a spot on the video, for the pin's half. */
   function mapAt(uv: {u: number; v: number}, half: 1 | 2): PitchPoint | null {
     const v = findVideo();
-    const g = v && firstHalfLeft !== null ? videoToGround(data, v.currentTime, uv.u, uv.v) : null;
+    const g = v && firstHalfLeft !== null ? camera.toGround(v.currentTime, uv.u, uv.v) : null;
     if(!g) return null;
-    const p = groundToPitch(data, calibration(), g);
+    const p = groundToPitch(camera, calibration(), g);
     return attacksLeft(firstHalfLeft!, half) ? p : turnRound(p);
   }
   const pinHalf = (id: string) => pins?.().find(p => p.id === id)?.half ?? halfNow();
@@ -513,7 +515,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     const el = e.currentTarget as HTMLDivElement;
     const which = el.dataset.which === 'end' ? 'end' : 'pos';
     drag = {id: el.dataset.id!, which, p: null};
-    findVideo()?.pause();
+    player.pause();
     el.style.cursor = 'grabbing';
     el.setPointerCapture(e.pointerId);
   }
@@ -537,7 +539,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     if(!g) return;
     g.clearRect(0, 0, canvas.width, canvas.height);
     const v = findVideo();
-    if(!v || !isStandardView(v)) return;
+    if(!v || camera.usable(v)) return;
     drawBand(g, v);
     drawPins(g, v);
     paintControls();
@@ -553,7 +555,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
       let pen = false;
       for(let i = 0; i <= 48; i++){
         const p = {x: from.x + (to.x - from.x) * i / 48, y: from.y + (to.y - from.y) * i / 48};
-        const q = groundToVideo(data, t, pitchToGround(data, c, p));
+        const q = camera.toVideo(t, pitchToGround(camera, c, p));
         if(!q || q.u < -2 || q.u > 3 || q.v < -2 || q.v > 3){ pen = false; continue; }
         if(pen) g.lineTo(q.u * W, q.v * H); else g.moveTo(q.u * W, q.v * H);
         pen = true;
@@ -576,7 +578,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     const r = 11 * dpr, arm = 20 * dpr;
     const shown = STEPS.flatMap((s, i) => s.key !== 'attack' && pts[s.key] ? [{p: pts[s.key]!, label: s.short, on: mode === 'cal' && i === step}] : []);
     shown.forEach(({p, label, on}) => {
-      const q = groundToVideo(data, v.currentTime, p);
+      const q = camera.toVideo(v.currentTime, p);
       if(!q || q.u < -0.1 || q.u > 1.1 || q.v < -0.1 || q.v > 1.1) return;
       const x = q.u * W, y = q.v * H;
       g.globalAlpha = 1;
@@ -618,8 +620,9 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   function groundAt(uv: {u: number; v: number}): Ground | null {
     const v = findVideo();
     if(!v) return null;
-    if(!isStandardView(v)){ say('Switch Veo to its standard (follow-cam) view to place on the video.'); return null; }
-    const g = videoToGround(data, v.currentTime, uv.u, uv.v);
+    const why = camera.usable(v);
+    if(why){ say(why); return null; }
+    const g = camera.toGround(v.currentTime, uv.u, uv.v);
     if(!g) say('That spot is above the horizon. Click on the grass.');
     return g;
   }
@@ -631,7 +634,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     let best: CalPoint | null = null, bestD = 18;
     for(const s of STEPS){
       if(s.key === 'attack' || !pts[s.key]) continue;
-      const q = groundToVideo(data, v.currentTime, pts[s.key]!);
+      const q = camera.toVideo(v.currentTime, pts[s.key]!);
       if(!q) continue;
       const d = Math.hypot((q.u - uv.u) * r.width, (q.v - uv.v) * r.height);
       if(d < bestD){ best = s.key; bestD = d; }
@@ -643,7 +646,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     e.preventDefault();
     e.stopPropagation();
     // Tracking keeps the video playing: that's what makes it quick.
-    if(mode !== 'track') findVideo()?.pause();
+    if(mode !== 'track') player.pause();
     down = uvOf(e);
     if(mode === 'cal'){
       dragging = markerAt(down);
@@ -663,7 +666,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     if(!dragging){ layer.style.cursor = markerAt(uv) ? 'grab' : 'crosshair'; return; }
     layer.style.cursor = 'grabbing';
     const v = findVideo();
-    const g = v && videoToGround(data, v.currentTime, uv.u, uv.v);
+    const g = v && camera.toGround(v.currentTime, uv.u, uv.v);
     if(!g) return;
     pts = {...pts, [dragging]: g};
     const c = calibrationFromPoints(pts);
@@ -709,7 +712,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     const c = calibration();
     // Ends change at half time.
     const left = attacksLeft(firstHalfLeft, halfNow());
-    const toMap = (g: Ground) => { const p = groundToPitch(data, c, g); return left ? p : turnRound(p); };
+    const toMap = (g: Ground) => { const p = groundToPitch(camera, c, g); return left ? p : turnRound(p); };
     if(mode === 'track'){
       if(!onClick) return;
       const side = e.ctrlKey ? null : e.shiftKey ? 'opp' : 'us';
@@ -739,16 +742,15 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
      picture, zoomed in and still, at least 30 s apart, best first. Every
      half second of the recording is tried; it's quick. */
   function viewsFor(targets: Ground[]): number[] {
-    const v = findVideo();
-    const end = Math.min(data.dirs.length / 3 / CAM_FPS, v && Number.isFinite(v.duration) ? v.duration : Infinity);
+    const end = Math.min(camera.covers, player.duration() || Infinity);
     const scored: {t: number; s: number}[] = [];
     for(let t = 1; t < end - 1; t += 0.5){
-      const a = cameraDirAt(data, t), b = cameraDirAt(data, t + 0.5);
-      const still = Math.abs(a.yaw - b.yaw) + Math.abs(a.pitch - b.pitch);
+      const a = camera.view(t), b = camera.view(t + 0.5);
+      const still = Math.abs(a.pan - b.pan) + Math.abs(a.tilt - b.tilt);
       for(const g of targets){
-        const q = groundToVideo(data, t, g);
+        const q = camera.toVideo(t, g);
         if(!q || q.u < .12 || q.u > .88 || q.v < .15 || q.v > .85) continue;
-        scored.push({t, s: Math.abs(q.u - .5) + Math.abs(q.v - .55) * .6 + a.vfov * .4 + still * 4});
+        scored.push({t, s: Math.abs(q.u - .5) + Math.abs(q.v - .55) * .6 + a.fov * .4 + still * 4});
       }
     }
     scored.sort((x, y) => x.s - y.s);
@@ -761,10 +763,8 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   }
 
   function seekTo(t: number){
-    const v = findVideo();
-    if(!v) return;
-    v.pause();
-    v.currentTime = t;
+    player.pause();
+    player.seek(t);
   }
 
   /* A step on show: the video goes to a view of its spot (of the point
@@ -776,7 +776,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     viewIx = 0;
     if(s.key !== 'attack'){
       const p = pts[s.key];
-      views = viewsFor(p ? [p] : (s.target ?? []).map(q => pitchToGround(data, calibration(), q)));
+      views = viewsFor(p ? [p] : (s.target ?? []).map(q => pitchToGround(camera, calibration(), q)));
       if(views.length) seekTo(views[0]);
       else say('No clear view of that in this recording: find one and click it, or skip.');
     }
@@ -791,7 +791,7 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     if(action === 'view' && views.length){ viewIx = (viewIx + 1) % views.length; seekTo(views[viewIx]); paint(); return; }
     if(action === 'clear' && s.key !== 'attack'){ const {[s.key]: _gone, ...rest} = pts; pts = rest; savePoints(); return; }
     if(action === 'left' || action === 'right'){ setAttack(action === 'left'); return; }
-    if(action === 'kickoff'){ const t = kickOff(); const v = findVideo(); if(t !== null && v){ v.currentTime = t; v.play().catch(() => {}); } return; }
+    if(action === 'kickoff'){ const t = kickOff(); if(t !== null){ player.seek(t); player.play(); } return; }
     if(action === 'close') finish();
   }
 
@@ -842,10 +842,8 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
   };
   document.addEventListener('keydown', onKey, true);
 
-  /* Media events don't bubble; catch them on the way down, as content.ts does. */
-  const onMedia = (e: Event) => { if(e.target === findVideo()) drawLines(); };
-  const MEDIA = ['pause', 'play', 'seeked', 'loadedmetadata'];
-  MEDIA.forEach(t => document.addEventListener(t, onMedia, true));
+  // Redrawn as the video moves or stops (the lines only while paused).
+  const offPlayer = player.watch(() => drawLines());
   window.addEventListener('resize', layout);
   const timer = setInterval(layout, 500);
 
@@ -893,14 +891,14 @@ export function createVideoPlace(data: CameraData, slug: string, halfNow: () => 
     toggleAttack(){ setAttack(!firstHalfLeft); },
     status: () => ({calibrated: !!cal, attack: firstHalfLeft === null ? null : firstHalfLeft ? 'left' : 'right',
       place: mode === 'place', lines, calibrating: calibrating(), points: Object.keys(pts).length}),
-    lookAt: seconds => lookAlong(data, calibration(), seconds),
+    lookAt: seconds => lookAlong(camera, calibration(), seconds),
     destroy(){
       offCamera();
       cancelAnimationFrame(raf);
       clearInterval(timer);
       window.removeEventListener('resize', layout);
       document.removeEventListener('keydown', onKey, true);
-      MEDIA.forEach(t => document.removeEventListener(t, onMedia, true));
+      offPlayer();
       layer.remove();
     },
   };
