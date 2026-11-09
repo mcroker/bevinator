@@ -14,7 +14,7 @@ const GOAL_W = 36.6, GOAL_D = 20;   // goal: 7.32 m wide, drawn 2 m behind the l
 const THIRDS = [425, 775];
 
 function markings(): string {
-  const FIELD = '#F5F5F5', EDGE = '#9BA0A6', SOLID = '#A7A7A7', MID = '#C2C2C2', FAINT = '#DADADA';
+  const FIELD = '#F5F5F5', EDGE = '#9BA0A6', SOLID = '#A7A7A7', MID = '#C2C2C2', FAINT = '#CFCFCF';  // faint as rugby's 10 m lines
   const line = (x1: number, y1: number, x2: number, y2: number, c: string, w: number, dash?: string) =>
     '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" stroke-width="'+w+'"'+(dash ? ' stroke-dasharray="'+dash+'"' : '')+'/>';
   const rect = (x: number, y: number, w: number, h: number, c: string, sw: number) =>
@@ -28,7 +28,7 @@ function markings(): string {
   g += line(LEFT, HALF, RIGHT, HALF, MID, 2);
   g += '<circle cx="'+MID_X+'" cy="'+HALF+'" r="'+R+'" fill="none" stroke="'+MID+'" stroke-width="2"/>' + dot(MID_X, HALF);
   // the thirds, faint and dashed (not painted: Trace's zones)
-  for(const y of THIRDS) g += line(LEFT, y, RIGHT, y, FAINT, 1.6, '18 16');
+  for(const y of THIRDS) g += line(LEFT, y, RIGHT, y, FAINT, 1.8, '22 16');
   // each end: penalty area, goal area, spot, arc, goal
   for(const [y0, dir] of [[TOP, 1], [BOT, -1]] as const){
     const box = dir > 0 ? y0 : y0 - BOX, six = dir > 0 ? y0 : y0 - SIX;
