@@ -1288,6 +1288,10 @@ export interface Discrete {
   open: (x: Item, play: boolean) => void;
   /** Its own rows' clip, also their Queue window (any other row: its plain clip). */
   clip: (x: Item) => Segment | null;
+  /** Its clip takes any row, choosing for itself (Confirm's events it asks
+      about, Check's turnovers and entries, which aren't its own kind of row),
+      so the clip played on opening is the one that ends it (itemClip). */
+  clipAll?: boolean;
   /** Done before the rest: Next to do and Accept's move to next take these first (Confirm's half markers). */
   first?: (x: Item) => boolean;
   /** Its own rows offer ▶ Play advantage when one may still have been in play (itemAdvantage). */
@@ -1404,7 +1408,7 @@ function playItem(view: View, x: Item){
   if(c) playClip(x.id, c);
 }
 /** A row's clip on a discrete pass: its own kind's, else its plain one. */
-export const itemClip = (view: View, x: Item): Segment | null => { const d = discreteOf(view); return d?.own(x) ? d.clip(x) : plainClip(x); };
+export const itemClip = (view: View, x: Item): Segment | null => { const d = discreteOf(view); return d && (d.clipAll || d.own(x)) ? d.clip(x) : plainClip(x); };
 
 /** On a pass that offers it (Check's dead balls), an advantage that may still have
     been in play at its own row's moment (track.ts advantageInPlay). */
@@ -1629,7 +1633,7 @@ const DEFS: Record<View, PassSpec> = {
     // The set pieces and scores it asks about, and the half starts and ends.
     listKeys: {marks: ['veo:half', 'period'], types: {asks: 'confirm'}, engines: ['veo']},
     discrete: {noun: 'item', stage: 'confirm', list: 'confirm', markTodo: confirmMarkTodo, own: confirmOwn,
-      openId: confirmOpenId, open: (x, play) => openMarker(x, play), clip: confirmClip,
+      openId: confirmOpenId, open: (x, play) => openMarker(x, play), clip: confirmClip, clipAll: true,
       // The halves first: every try's and set piece's side reads its half's attack.
       first: x => isMark(x) && x.kind === 'period',
       // A half's start or end: only its time to put right.
@@ -1682,7 +1686,7 @@ const DEFS: Record<View, PassSpec> = {
     // What Trace gave: its dead balls and the events the rules make from its clicks.
     listKeys: {marks: ['dead'], types: {types: sport().passes?.check?.list ?? []}, engines: [SPORT_ENGINES]},
     discrete: {noun: 'item', stage: 'check', list: 'check', markTodo: checkMarkTodo, own: x => isMark(x) && isCheckItem(x),
-      openId: () => state.checkId, open: (x, play) => openCheck(x, play), clip: checkClip, advantage: true,
+      openId: () => state.checkId, open: (x, play) => openCheck(x, play), clip: checkClip, clipAll: true, advantage: true,
       reaches: e => !!whistleOf(e),
       fields: x => { const ev = checkEvent(x as TrackMark); return ev ? offenceSpec(ev) : null; },
       // On the pad, once answered with an offence, its fields take the keys.
