@@ -20,7 +20,6 @@ DEFENCE
   Opposition 22m Entries: 0 (no opposition entries)
 
 ATTACK
-  Gainline Success: 0% (no carries logged)
   Carries: 0
   Handling Errors: 0 (no carries logged)
   22m Entries: 0 (no entries yet)
@@ -55,7 +54,6 @@ DEFENCE
   Opposition 22m Entries: 0 (no opposition entries)
 
 ATTACK
-  Gainline Success: 0% (no carries logged)
   Carries: 0
   Handling Errors: 0 (no carries logged)
   22m Entries: 0 (no entries yet)
@@ -93,7 +91,6 @@ DEFENCE
   Opposition 22m Entries: 0 (no opposition entries)
 
 ATTACK
-  Gainline Success: 0% (no carries logged)
   Carries: 0
   Handling Errors: 0 (no carries logged)
   22m Entries: 0 (no entries yet)
@@ -118,11 +115,10 @@ KICKING
   #11: 0 / 0 / 0 / 0 / 0 / 0 / 0
 
 -- EVENT LOG --
-[04:03] H1 — Lineout · to review
 [00:20] H1 — Tackle · Made
 [00:35] H1 — Team Pass
 [00:50] H1 — Penalty · conceded by them · Kick to touch
 [01:30] H1 — Handling Error
 [05:40] H1 — Try · scored by us · #11
-[01:00] H2 — Penalty · conceded by us · Tap
 [05:40] H1 — Goal kick · to review · Conversion
+[01:00] H2 — Penalty · conceded by us · Tap

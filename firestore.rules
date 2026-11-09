@@ -18,6 +18,9 @@ service cloud.firestore {
     function isAdmin() { return isMember() && get(memberDoc()).data.role == 'admin'; }
     function data() { return request.resource.data; }
     function shortString(v, n) { return v is string && v.size() <= n; }
+    // A period's number (stored as `half`): up to the most any sport has (football's extra time: 4).
+    // test/unit/rules.test.ts checks every sport's periods fit.
+    function period(v) { return v is int && v >= 1 && v <= 4; }
 
     // members/{lower-case email}: role 'admin' | 'coach', name. Each person
     // may check their own entry; admins see and keep the whole list.
@@ -52,8 +55,14 @@ service cloud.firestore {
                                   'observations', 'observationsTouched', 'clock', 'squad', 'dismissed', 'accepted',
                                   'createdBy', 'updatedAt', 'veoSlug', 'camera', 'card', 'veoTimes', 'summary', 'progress', 'date', 'sport', 'time',
                                   'workflow', 'custom'])
-        && (!('camera' in data()) || data().camera is map)
-        && (!('card' in data()) || data().card is map)
+        // Sizes, so one faulty client can't fill the doc to its 1 MB limit
+        // (every write to it would then fail). Counts, not exact keys: an
+        // update is checked whole, and older builds' docs may hold keys this
+        // build no longer writes. sanitize.ts checks the rest on reading.
+        && (!('camera' in data()) || (data().camera is map && data().camera.size() <= 6))
+        && (!('card' in data()) || (data().card is map && data().card.size() <= 8
+              && (!('scoring' in data().card) || (data().card.scoring is list && data().card.scoring.size() <= 100))))
+        && (!('observations' in data()) || (data().observations is map && data().observations.size() <= 12))
         && (!('progress' in data()) || (data().progress is map && data().progress.size() <= 50))
         && (!('veoTimes' in data()) || (data().veoTimes is map && data().veoTimes.size() <= 500))
         && (!('squad' in data()) || (data().squad is list && data().squad.size() <= 60))
@@ -66,7 +75,9 @@ service cloud.firestore {
         && (!('time' in data()) || shortString(data().time, 5))
         // workflow.ts: a preset or Custom, and Custom's settings (lists of keys).
         && (!('workflow' in data()) || data().workflow in ['simple', 'default', 'full', 'custom'])
-        && (!('custom' in data()) || (data().custom is map && data().custom.size() <= 4))
+        && (!('custom' in data()) || (data().custom is map && data().custom.size() <= 4
+              && data().custom.get('passes', []).size() <= 30 && data().custom.get('locate', []).size() <= 200
+              && data().custom.get('players', []).size() <= 200 && data().custom.get('off', []).size() <= 500))
         // The sport (src/sports): written when it isn't the default, or by
         // Setup's Set sport, which the app allows only while nothing is
         // tagged (these rules can't count the events), so it may change.
@@ -83,14 +94,17 @@ service cloud.firestore {
           && (!('by' in data()) || shortString(data().by, 24))
           && (!('verdict' in data()) || data().verdict in ['accepted', 'rejected'])
           && (!('declined' in data()) || (data().declined is list && data().declined.size() <= 10))
-          && data().half in [1, 2]
+          && period(data().half)
           && shortString(data().time, 8)
           // outcome: several keys joined with ',' when they're `multi` (a kick's good results).
           && (!('outcome' in data()) || shortString(data().outcome, 160))
           && (!('attrs' in data()) || (data().attrs is map && data().attrs.size() <= 10))
           && (!('players' in data()) || (data().players is list && data().players.size() <= 15))
-          && (!('pos' in data()) || data().pos is map)
-          && (!('end' in data()) || data().end is map)
+          && (!('pos' in data()) || (data().pos is map && data().pos.keys().hasOnly(['x', 'y'])))
+          && (!('end' in data()) || (data().end is map && data().end.keys().hasOnly(['x', 'y'])))
+          && (!('auto' in data()) || (data().auto is map && data().auto.size() <= 8))
+          && (!('needs' in data()) || (data().needs is list && data().needs.size() <= 10))
+          && (!('link' in data()) || shortString(data().link, 64))
           && (!('dur' in data()) || data().dur is number);
       }
 
@@ -102,7 +116,7 @@ service cloud.firestore {
                                     'reason', 'to', 'option', 'ev', 'how', 'tv'])
           && data().kind in ['zone', 'ball', 'clock', 'period', 'kick']
           && shortString(data().value, 12)
-          && data().half in [1, 2]
+          && period(data().half)
           && data().t is number
           && shortString(data().time, 8);
       }

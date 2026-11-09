@@ -10,7 +10,7 @@ import { useState, type ReactNode } from 'react';
 import { state, type MsgKey, type View } from '../../state';
 import type { TagEvent, TrackMark } from '../../types';
 import { changed } from '../../store';
-import { useStore, useVideo } from '../../ui/hooks';
+import { useStore, useVideo, useVideoSelect } from '../../ui/hooks';
 import { Info, Msg } from '../../ui/common';
 import { NameInputs, Scorebar } from '../../ui/Top';
 import { ClubBar } from './Club';
@@ -56,6 +56,8 @@ import { closeWindow } from '../../windows';
    it the furthest anyone on the match has got. */
 export function PassBar(){
   useStore();
+  // The video's length and its periods (each pass's share of game time), not its every tick.
+  useVideoSelect(() => Math.round(getVideo()?.duration ?? 0) + '|' + (getVideo()?.periodStarts ?? []).join(','));
   const vid = getVideo(), starts = vid?.periodStarts ?? [];
   const where = (p: Progress) => (starts.length && p.t < starts[0] ? 'before kick-off'
     : videoLabelAt(p.t, starts)+(periodsKnown(starts) ? ' in '+periodWords(periodOf(p.t, starts)).short : ''))+' · '+pct(p)+'%';

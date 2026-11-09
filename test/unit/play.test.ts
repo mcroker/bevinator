@@ -260,6 +260,38 @@ describe('a discrete pass', () => {
     expect(pause).not.toHaveBeenCalled();
   });
 
+  // A seek just past the end (+5 two seconds before it) once paused there,
+  // as anything up to 5 s after the end counted as the clip running out.
+  test('+5 past its end ends it without a pause; so does Play after a seek there while paused', () => {
+    const lo = event('lineout', 300);
+    state.events = [lo];
+    state.clip = lo.id;
+    const {f, pause} = follower('review');
+    f(303.5, true, DUR);
+    f(308.5, true, DUR);
+    expect(state.clip).toBeNull();
+    expect(pause).not.toHaveBeenCalled();
+    state.clip = lo.id;
+    f(300, false, DUR);
+    f(307, false, DUR);
+    f(307, true, DUR);
+    expect(state.clip).toBeNull();
+    expect(pause).not.toHaveBeenCalled();
+  });
+
+  // A clip past the video's end: the video stops there, paused, so the
+  // clip was never seen to end and stayed open for good.
+  test("a clip running past the video's end ends with it", () => {
+    const lo = event('lineout', DUR - 2);
+    state.events = [lo];
+    state.clip = lo.id;
+    const {f} = follower('review');
+    f(DUR - 3, true, DUR);
+    expect(state.clip).toBe(lo.id);
+    f(DUR, false, DUR);
+    expect(state.clip).toBeNull();
+  });
+
   test('the clip waits while paused', () => {
     const lo = event('lineout', 300);
     state.events = [lo];

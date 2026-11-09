@@ -154,6 +154,25 @@ describe("Trace's click on the video", () => {
     return got.mock.calls;
   }
 
+  // Esc while placing once also reached the host's pass keys (both on the
+  // document, capture phase), so it rejected the open suggestion as well.
+  test('Esc stops placing and goes no further', () => {
+    state.camera = {...state.camera, attack: 'left', cal: undefined, pts: {}};
+    const vp = createVideoPlace(flat, {...fakePlayer(), element: () => video}, 'fake', () => 1, () => {});
+    const host = vi.fn();
+    document.addEventListener('keydown', host, true);
+    vp.togglePlace();
+    expect(vp.status().place).toBe(true);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    expect(vp.status().place).toBe(false);
+    expect(host).not.toHaveBeenCalled();
+    // Not placing: Esc is the pass's again.
+    document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    expect(host).toHaveBeenCalledTimes(1);
+    document.removeEventListener('keydown', host, true);
+    vp.destroy();
+  });
+
   test('attacking left, the map point is the camera\'s frame', () => {
     const calls = clickAt('left', .75, .5);
     expect(calls).toHaveLength(1);

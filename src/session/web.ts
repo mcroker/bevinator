@@ -7,7 +7,8 @@
 import { state } from '../state';
 import { changed } from '../store';
 import { bothBus, broadcastBus, storageBus, type Bus } from './bus';
-import { onHostLost, promote, wasSynced, type Role } from './link';
+import { onHostLost, promote, wasHostArmed, wasSynced, type Role } from './link';
+import { offerResume } from '../persistence';
 import { joinSharing } from '../sync/sync';
 import { WINDOWS } from '../windowDefs';
 
@@ -33,14 +34,15 @@ async function claimHost(onTakeOver: () => void): Promise<Role | null> {
 }
 
 /** This window's bus and part, before the app mounts. */
-export async function webSession(): Promise<{bus: Bus; role: Role}> {
+export async function webSession(): Promise<{bus: Bus; role: Role; lockHeld: boolean}> {
   // file:// pages may not reach each other over BroadcastChannel; the
   // storage event always does. Both, each message taken once.
   const bus = location.protocol === 'file:' ? bothBus(broadcastBus('livetag'), storageBus('livetag')) : broadcastBus('livetag');
-  const role = await claimHost(takeOver) ?? 'follower';
+  const role = await claimHost(takeOver);
   // No locks: if the host closes, the first follower to hear it takes over.
   onHostLost(() => { if(!('locks' in navigator)) takeOver(); });
-  return {bus, role};
+  // A follower by the lock: another window is the host, however slow to answer.
+  return {bus, role: role ?? 'follower', lockHeld: role === 'follower'};
 }
 
 function takeOver(){
@@ -49,6 +51,9 @@ function takeOver(){
   // goes on to offer the autosave as usual. Arming the save here would
   // overwrite it with an empty match.
   if(!wasSynced()) return;
+  // The old host was still asking whether to resume its autosave: ask
+  // here, rather than save what this window holds over it.
+  if(!wasHostArmed()){ void offerResume(); return; }
   state.storageArmed = true;
   // The shared match was the old host's to follow: follow it from here.
   const code = state.share.code;

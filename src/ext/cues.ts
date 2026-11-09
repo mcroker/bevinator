@@ -78,13 +78,21 @@ export function cueTrackMarks(cs: Cue[]): TrackMark[] {
   });
 }
 
+/** A time to seek to, kept within the video: setting it to the very end
+    ends the video, and Veo's player with it, so a little short of that. */
+export function withinVideo(p: Player, s: number): number {
+  const d = p.duration();
+  return Math.max(0, Math.min(Number.isFinite(d) && d > 0 ? d - END_GAP : Infinity, s));
+}
+const END_GAP = 0.25;
+
 /** A player as the app's clock: tags read as match time in the half. */
 export function playerTime(player: () => Player | null): TimeSource {
   return {
     seconds: () => player()?.time() ?? 0,
     label: () => videoLabelAt(player()?.time() ?? 0, periodStarts()),
     labelAt: t => videoLabelAt(t, periodStarts()),
-    seek: s => player()?.seek(s),
+    seek: s => { const p = player(); p?.seek(withinVideo(p, s)); },
     play: () => player()?.play(),
     pause: () => player()?.pause(),
     playing: () => { const p = player(); return !!p && !p.paused(); },

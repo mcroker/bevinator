@@ -10,7 +10,7 @@ import { keepTagMode, setHalf } from './tagging';
 import { defaultMaps } from './maps/tools';
 import { readWorkflow } from './workflow';
 import { observationKeys } from './observations';
-import { isSharing, sharedCode } from './sync/sync';
+import { isSharing, sharedCode, unsentWrites } from './sync/sync';
 import { isHost, publish, syncAll } from './session/link';
 import { flash } from './flash';
 
@@ -124,11 +124,12 @@ export function saveState(){
   if(!state.storageArmed || !isHost()) return;
   try{
     // matchId: the club match it's a copy of, so it isn't offered for upload.
-    storage.save(JSON.stringify({...snapshot(), matchId: sharedCode()}));
+    // unsent: some of it hadn't reached the club yet (sync.ts unsentWrites).
+    storage.save(JSON.stringify({...snapshot(), matchId: sharedCode(), ...(unsentWrites() ? {unsent: true} : {})}));
   }catch(e){ /* private browsing or storage full — the tool still works, it just won't remember */ }
 }
 
-type SavedSnapshot = Partial<Snapshot> & { events: Snapshot['events']; matchId?: string | null };
+type SavedSnapshot = Partial<Snapshot> & { events: Snapshot['events']; matchId?: string | null; unsent?: boolean };
 
 async function readSaved(): Promise<SavedSnapshot | null> {
   try{
@@ -168,6 +169,9 @@ export async function offerResume(){
 
 /** The club match the autosave was a copy of, if it was one. */
 export const savedMatchId = () => savedState?.matchId ?? null;
+
+/** The autosave had changes the club match hadn't got when it was last saved. */
+export const savedUnsent = () => savedState?.unsent === true;
 
 export function resumeSaved(){
   if(savedState && !applySnapshot(savedState)) return;

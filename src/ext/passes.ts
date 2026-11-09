@@ -652,8 +652,8 @@ export function nudgePoss(){
 export function nudgeLabel(): string {
   const n = state.nudge;
   if(!n) return '';
-  const half = (state.marks.find(x => x.id === n.id) ?? state.events.find(x => x.id === n.id))?.half ?? '';
-  return 'H'+half+' '+timeLabelAt(n.t0 + n.off)+' · '+(n.off === 0 ? 'original' : (n.off > 0 ? '+' : '−')+Math.abs(n.off).toFixed(1)+' s');
+  const half = (state.marks.find(x => x.id === n.id) ?? state.events.find(x => x.id === n.id))?.half;
+  return (half ? periodWords(half).short+' ' : '')+timeLabelAt(n.t0 + n.off)+' · '+(n.off === 0 ? 'original' : (n.off > 0 ? '+' : '−')+Math.abs(n.off).toFixed(1)+' s');
 }
 
 export function closeNudge(save: boolean){

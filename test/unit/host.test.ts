@@ -50,13 +50,17 @@ describe('mounting', () => {
     expect(state.tagMode).toBe('detailed');
   });
 
-  test('a recording gone while it loaded mounts nothing', async () => {
+  // Nor opens the pad's link: opened before, it was never closed, and its
+  // port could later take the pad from the recording on show.
+  test('a recording gone while it loaded mounts nothing, and opens no pad link', async () => {
+    const pad = vi.fn();
     const r = await mountRecording(fakeSource(p), 'fake', {
       storage: memoryStorage(), bus: nullBus(),
       panel: {el: document.createElement('div'), env: {veo: true}, controls: {hide: () => {}}},
-      isCurrent: () => false,
+      isCurrent: () => false, pad,
     });
     expect(r).toBeNull();
+    expect(pad).not.toHaveBeenCalled();
   });
 
   test('afterStart runs before the panel', async () => {
@@ -83,16 +87,20 @@ describe("the video's commands", () => {
     expect(p.time()).toBe(0);
   });
 
-  test('skip stays within the video', async () => {
+  // Short of its very end, which ends the video (and Veo's player with it);
+  // a seek asked for past it too (the timeline, ⏭), not only +5.
+  test('skip and seek stay within the video, short of its end', async () => {
     await mount();
     command('seek', 3);
     command('skip', -5);
     expect(p.time()).toBe(0);
     command('seek', 5398);
     command('skip', 5);
-    expect(p.seeks.at(-1)).toBe(5400);
+    expect(p.seeks.at(-1)).toBe(5399.75);
     command('skip', 'x');
-    expect(p.time()).toBe(5400);
+    expect(p.time()).toBe(5399.75);
+    command('seek', 6000);
+    expect(p.time()).toBe(5399.75);
   });
 
   test("a rate is snapped to the nearest the player has", async () => {

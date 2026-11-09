@@ -49,7 +49,7 @@ export function rugbyStats({evs, count, countBy}: Counter){
   const gainlineMade = count('carry', 'gainline') + carryBreaks;
   const gainlineNo = count('carry', 'noGainline');
   const carries = gainlineMade + gainlineNo;
-  const gainlinePct = carries ? Math.round((gainlineMade/carries)*100) : 0;
+  const gainlinePct = carries ? Math.round((gainlineMade/carries)*100) : null;
 
   const handlingErrors = count('handlingError', undefined, {side:'us'});
   const oppHandlingErrors = count('handlingError', undefined, {side:'opp'});

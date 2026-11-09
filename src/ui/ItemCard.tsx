@@ -5,6 +5,7 @@
    its discrete def's `own`, `fields`, `choices`, `row`, `clip`, and its
    keys for the foot), never a copy of the card. */
 
+import { periodWords } from '../periods';
 import type { ReactNode } from 'react';
 import type { View } from '../state';
 import type { TagEvent, TrackMark } from '../types';
@@ -73,7 +74,7 @@ export function ItemCard({view, x}: {view: View; x: Item}){
         title: e.auto ? 'Not right: the suggestion goes, for good' : 'Delete this event'},
       btn(rej, {del: true}), btn(acc, {sug: !!e?.auto})];
   return <>
-    <ItemLine t={'H'+x.half+' '+x.time} label={e ? suggestedLabel(e) : isExternal(x as TrackMark) ? veoName(x as TrackMark) : markLabel(x as TrackMark)}
+    <ItemLine t={periodWords(x.half).short+' '+x.time} label={e ? suggestedLabel(e) : isExternal(x as TrackMark) ? veoName(x as TrackMark) : markLabel(x as TrackMark)}
       ctx={e && eventWhere(e)} todo={todo}
       badge={e && isRejected(e) ? 'Rejected' : e?.auto ? 'Suggested' : todo ? 'To do' : 'Done'}/>
     {e?.auto && <div className="rv-why">{suggestionReason(e)}</div>}

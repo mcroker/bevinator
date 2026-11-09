@@ -98,20 +98,20 @@ DISCIPLINE
   Penalty Kicks: 1 – 0 (1 of ours scored)
 
 -- EVENT LOG --
-[02:22] H1 — Throw-in · us
-[04:22] H1 — Corner · us
-[14:02] H1 — Free kick · us
-[05:02] H2 — Goal kick · them
-[13:22] H2 — Penalty kick · Scored · us
-[13:32] H2 — Goal · us
-[04:00] H1 — Shot · Off target · us
-[07:00] H1 — Shot · On target · us
-[07:18] H1 — Goal · us
-[09:00] H1 — Tackle · to review · us
-[13:50] H1 — Foul · us
-[13:10] H2 — Foul · them
 [00:40] H1 — Pass · to review · us
 [00:50] H1 — Pass · to review · us
 [01:10] H1 — Cross · to review · us
+[02:22] H1 — Throw-in · us
+[04:00] H1 — Shot · Off target · us
+[04:22] H1 — Corner · us
+[07:00] H1 — Shot · On target · us
+[07:18] H1 — Goal · us
+[09:00] H1 — Tackle · to review · us
 [10:40] H1 — Interception · us
 [11:00] H1 — Card · Yellow · us
+[13:50] H1 — Foul · us
+[14:02] H1 — Free kick · us
+[05:02] H2 — Goal kick · them
+[13:10] H2 — Foul · them
+[13:22] H2 — Penalty kick · Scored · us
+[13:32] H2 — Goal · us

@@ -31,7 +31,7 @@ const store = (saved: string | null = null) => {
 const settle = async () => { for(let i = 0; i < 6; i++) await new Promise(r => setTimeout(r, 0)); };
 
 /** A window: fresh modules, so its state, session and link are its own. */
-async function openWindow(bus: Bus | null, role: Role, opts: {followOnly?: boolean; storage?: ReturnType<typeof store>} = {}){
+async function openWindow(bus: Bus | null, role: Role, opts: {followOnly?: boolean; storage?: ReturnType<typeof store>; lockHeld?: boolean} = {}){
   vi.resetModules();
   await (await import('../../src/sports')).activateSport();
   const app = await import('../../src/app');
@@ -42,7 +42,7 @@ async function openWindow(bus: Bus | null, role: Role, opts: {followOnly?: boole
   const video = await import('../../src/session/video');
   const remote = await import('../../src/session/remote-time');
   const storage = opts.storage ?? store();
-  const synced = await app.startApp({storage, ...(bus ? {session: {bus, role}} : {}), followOnly: opts.followOnly});
+  const synced = await app.startApp({storage, ...(bus ? {session: {bus, role, lockHeld: opts.lockHeld}} : {}), followOnly: opts.followOnly});
   return {app, link, state, changed, tagging, video, remote, storage, synced};
 }
 type Win = Awaited<ReturnType<typeof openWindow>>;
@@ -185,6 +185,28 @@ describe('changes, both ways', () => {
   });
 });
 
+describe("a sync crossing a follower's change", () => {
+  // The host's sync, sent before the follower's tag reached it, once wiped
+  // the tag (and its place in the work) from the follower until the next.
+  test("the follower's tag and its pass stay; the host has them too", async () => {
+    const {host, follower} = await pair();
+    host.link.syncAll();
+    follower.tagging.log('carry');
+    follower.state.view = 'tag';
+    follower.changed();
+    await settle();
+    expect(follower.state.events.map(e => e.type)).toEqual(['tackle', 'carry']);
+    expect(follower.state.view).toBe('tag');
+    expect(host.state.events.map(e => e.type)).toEqual(['tackle', 'carry']);
+    expect(host.state.view).toBe('tag');
+    // Once the host has it, a later sync is taken as it is.
+    host.state.view = 'stats';
+    host.link.syncAll();
+    await settle();
+    expect(follower.state.view).toBe('stats');
+  });
+});
+
 describe('the video and the host', () => {
   test("commands run on the host, whichever window sends them", async () => {
     const {host, follower} = await pair();
@@ -276,7 +298,7 @@ describe('the video and the host', () => {
 describe('taking over from the host (web)', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  async function webFollower(start: boolean){
+  async function webFollower(start: boolean, storage = store()){
     vi.resetModules();
     await (await import('../../src/sports')).activateSport();
     const web = await import('../../src/session/web');
@@ -286,7 +308,7 @@ describe('taking over from the host (web)', () => {
     vi.stubGlobal('navigator', {});
     const session = await web.webSession();
     expect(session.role).toBe('follower');
-    if(start) await app.startApp({storage: store(), session, followOnly: true});
+    if(start) await app.startApp({storage, session, followOnly: true});
     else link.connect(session.bus, 'follower');
     const w = {link, state} as unknown as Win;
     open.push(w);
@@ -312,6 +334,41 @@ describe('taking over from the host (web)', () => {
     bus.close();
     expect(f.link.isHost()).toBe(true);
     expect(f.link.wasSynced()).toBe(false);
+    expect(f.state.storageArmed).toBe(false);
+  });
+
+  // The old host was still asking whether to resume: taking over armed
+  // the autosave and saved the empty match over the one being asked about.
+  test('the host still asking about its autosave: the one taking over asks too, and saves nothing', async () => {
+    const saved = JSON.stringify({events: [{id: 'savedtag1', type: 'tackle', half: 1, time: '01:00'}], team: 'Saved'});
+    const disk = store(saved);
+    const host = await win((await import('../../src/session/bus')).broadcastBus('livetag'), 'host', {storage: disk});
+    expect(host.state.resumeText).toBeTruthy();
+    expect(host.state.storageArmed).toBe(false);
+    const f = await webFollower(true, disk);
+    host.link.disconnect();
+    await settle();
+    expect(f.link.isHost()).toBe(true);
+    expect(f.state.storageArmed).toBe(false);
+    expect(f.state.resumeText).toBeTruthy();
+    expect(disk.saved).toBe(saved);
+  });
+});
+
+describe('a follower by the lock', () => {
+  // Its first hello went unheard (the host still starting): it made itself
+  // host too, and both autosaved and wrote to the club.
+  test('asks again until the host answers, and never makes itself host', async () => {
+    const net = channel();
+    const following = openWindow(net(), 'follower', {lockHeld: true});
+    await new Promise(r => setTimeout(r, 900));
+    const host = await win(net(), 'host');
+    host.state.team = 'Tigers';
+    host.changed();
+    const f = await following;
+    open.push(f);
+    expect(f.synced).toBe(true);
+    expect(f.link.isHost()).toBe(false);
     expect(f.state.storageArmed).toBe(false);
   });
 });

@@ -9,9 +9,25 @@ import type { CardTeam, MatchCard } from '../../../sport-sdk/data';
 
 interface Run { x: number; y: number; s: string }
 
+/* A page's text is a few kilobytes: a stream that inflates past this is
+   no match card's, and is given up rather than fill the memory. */
+const INFLATE_MAX = 8 << 20;
+
 async function inflate(b: Uint8Array): Promise<string> {
-  const out = new Blob([new Uint8Array(b)]).stream().pipeThrough(new DecompressionStream('deflate'));
-  return latin1(new Uint8Array(await new Response(out).arrayBuffer()));
+  const reader = new Blob([new Uint8Array(b)]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for(;;){
+    const {done, value} = await reader.read();
+    if(done) break;
+    size += value.length;
+    if(size > INFLATE_MAX){ void reader.cancel(); throw new Error('Too big for a match card page.'); }
+    parts.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for(const p of parts){ all.set(p, at); at += p.length; }
+  return latin1(all);
 }
 
 const latin1 = (b: Uint8Array) => { let s = ''; for(let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return s; };
@@ -59,9 +75,11 @@ function runs(content: string): Run[] {
   for(let m; (m = tok.exec(content));){
     const t = m[0];
     if(t[0] === '('){ (arr ?? ops).push(unescape(t.slice(1, -1))); continue; }
-    if(t[0] === '<'){ ops.push(''); continue; }
+    // A hex string: a CID one, a blank on the card (show), inside a TJ array too.
+    if(t[0] === '<'){ (arr ?? ops).push(''); continue; }
     if(t === '['){ arr = []; continue; }
-    if(t === ']'){ ops.push(arr!.join('')); arr = null; continue; }
+    // A stray ] (no array open) is nothing, not a crash.
+    if(t === ']'){ if(arr) ops.push(arr.join('')); arr = null; continue; }
     if(/^-?[\d.]/.test(t)){ if(!arr) ops.push(Number(t)); continue; }
     if(t[0] === '/'){ ops.push(t); continue; }
     const n = (i: number) => Number(ops[ops.length - i]) || 0;

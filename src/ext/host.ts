@@ -22,7 +22,7 @@ import type { TrackMark } from '../types';
 import { disconnect, onCommand, postVideo } from '../session/link';
 import type { Bus } from '../session/bus';
 import { getVideo, periodOf, periodsKnown, type VideoState } from '../session/video';
-import { cueAt, cueTrackMarks, cueWindowMarkers, periodStarts, ownStart, playerTime, rehalveEvents, setCues, whenFrom } from './cues';
+import { cueAt, cueTrackMarks, cueWindowMarkers, periodStarts, ownStart, playerTime, rehalveEvents, setCues, whenFrom, withinVideo } from './cues';
 import type { Player, SourceInfo, VideoSource } from './source';
 import { movePlace } from '../measure';
 import { createVideoPlace, type VideoPlace } from './video-place';
@@ -39,7 +39,9 @@ export interface HostDeps {
   bus: Bus;
   /** Where the panel goes, and its controls (Hide / Show). */
   panel: {el: HTMLElement; env: Env; controls: PanelControls};
-  pad?: PadLink;
+  /** Opens the pad's link, once the recording has mounted: opened before,
+      a mount given up (the page moved on) left it open for good. */
+  pad?: () => PadLink;
   /** Still the recording on show (the page may have moved on while loading). */
   isCurrent(): boolean;
   /** Right after the session starts, before the panel mounts: the build's
@@ -67,7 +69,7 @@ export async function mountRecording(source: VideoSource, key: string, deps: Hos
   deps.afterStart?.();
 
   const panel = mountPanel(deps.panel.el, deps.panel.env, deps.panel.controls);
-  const stopPad = deps.pad ? startPad(deps.pad) : () => {};
+  const stopPad = deps.pad ? startPad(deps.pad()) : () => {};
 
   /* ---- the video, as every window sees it ---- */
 
@@ -105,10 +107,10 @@ export async function mountRecording(source: VideoSource, key: string, deps: Hos
   onCommand('pause', () => time.pause!());
   onCommand('togglePlay', () => { const p = player(); if(p){ if(p.paused()) p.play(); else p.pause(); } });
   onCommand('toggleMute', () => { const p = player(); if(p) p.setMuted(!p.muted()); });
-  // Kept within the video: past its end would end it (and Veo's player with it).
+  // Kept within the video (withinVideo): its very end would end Veo's player.
   onCommand('skip', (d: number) => {
     const p = player(); if(!p) return;
-    p.seek(Math.min(p.duration() || Infinity, Math.max(0, p.time() + (Number(d) || 0))));
+    p.seek(withinVideo(p, p.time() + (Number(d) || 0)));
   });
   // Only a speed the player can do: the nearest it has.
   onCommand('rate', (r: number) => {

@@ -853,12 +853,19 @@ export function createVideoPlace(camera: CameraModel, player: Player, slug: stri
   // would open and eat the pointerup, so the click never landed.
   layer.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); });
 
+  /* Esc ends placing or the calibration, and only that: on the window, in
+     the capture phase, so it runs before the host's pass keys (on the
+     document), which would otherwise also reject the open suggestion. */
   const onKey = (e: KeyboardEvent) => {
     if(e.key !== KEY.reject || mode === 'off' || mode === 'track') return;
+    const target = (e.composedPath()[0] ?? e.target) as Element | null;
+    if(target?.closest?.('input, textarea, select, [contenteditable]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
     if(calibrating()) finish();
     else { mode = 'off'; say(''); paint(); }
   };
-  document.addEventListener('keydown', onKey, true);
+  window.addEventListener('keydown', onKey, true);
 
   // Redrawn as the video moves or stops (the lines only while paused).
   const offPlayer = player.watch(() => drawLines());
@@ -916,7 +923,7 @@ export function createVideoPlace(camera: CameraModel, player: Player, slug: stri
       cancelAnimationFrame(raf);
       clearInterval(timer);
       window.removeEventListener('resize', layout);
-      document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keydown', onKey, true);
       offPlayer();
       layer.remove();
     },

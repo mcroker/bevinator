@@ -59,7 +59,7 @@ export function rugbyObservations(s: Stats, [a, b]: Stats[]): Observations {
 
   /* ---- attack ---- */
   if(s.carries){
-    const p = s.gainlinePct;
+    const p = s.gainlinePct ?? 0;  // with carries, always a number
     const from = s.carries+' '+plural(s.carries,'carry','carries');
     if(s.carries < 10) A.push('Gainline success of '+p+'% from '+from+'. Too few carries to read much into the percentage.');
     else if(p >= 50) A.push('Gainline success of '+p+'% from '+from+'. Anything near half is the mark to hold and it is a good indicator of dominance.');

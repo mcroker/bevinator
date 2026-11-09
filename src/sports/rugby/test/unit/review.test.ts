@@ -16,9 +16,28 @@ import {
   setDate, setTab, setTagMode, setTeams, setTime, startPrompt, tagButtons, undoLast, undoState,
 } from '../../../../tagging';
 import { chooseOn } from '../../../../review';
+import { eventSeconds } from '../../../../track';
 
 const HALVES = [{label: 'Half start', seconds: 60}, {label: 'Half start', seconds: 2700}];
 const ev = (type: string) => state.events.filter(e => e.type === type);
+
+describe('an event tagged with no video, against a recording', () => {
+  // A web-tagged event (no videoTime) was read as video seconds: its
+  // match-clock 00:30 put it at the video's 30 s, before the kick-off.
+  // And Review mixed video time with tag order, which isn't an order.
+  test("sits at its time on the half's scale, in Review's order too", async () => {
+    const v = await simVeo(HALVES);
+    v.view('tag').at(100).key('t');
+    const tk = ev('tackle')[0];
+    // Kick-off at the video's 60 s: the tackle at 100 s reads 00:40.
+    expect(tk.time).toBe('00:40');
+    const web = {id: 'webtag001', type: 'carry', half: 1 as const, time: '00:30'};
+    state.events.push(web);
+    expect(eventSeconds(web)).toBe(90);
+    v.view('review');
+    expect(ordered().map(e => e.id)).toEqual([web.id, tk.id]);
+  });
+});
 
 describe('Details', () => {
   test('steps through its list, plays each clip, and Accept moves to the next still to do', async () => {

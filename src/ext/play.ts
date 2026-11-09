@@ -100,10 +100,15 @@ function createProgress(){
       box (`followItem`);
     - continuous (Trace, Tag): plays on through its filter's spans.
     Nothing here is one pass's own. */
+/* The most a time update moves on by playing: updates come about four
+   times a second, and the host's own each second, at up to 3× (the speed
+   button's most; Trace's 5× scan isn't on a discrete pass). +5 is more. */
+const RUN_STEP = 3.5;
+
 export function createPlayFollower(seek: (s: number) => void, pause: () => void){
   const playlist = createPlaylist(seek, pause);
   const strict = createPlaylist(seek, pause, undefined, true);
-  let sig = '', choice = '';
+  let sig = '', choice = '', clipPrev = NaN;
   const progress = createProgress();
   return (t: number, playing: boolean, duration: number) => {
     progress(t, playing);
@@ -113,11 +118,25 @@ export function createPlayFollower(seek: (s: number) => void, pause: () => void)
        playback pauses there for the answer; a seek out of it ends it
        where it is. */
     const clip = def.clip?.now();
+    const prev = clipPrev;
+    clipPrev = clip ? t : NaN;
     if(clip){
-      if(!playing) return;
-      if(t >= clip.start - 1 && t < clip.end) return;
+      // A clip running past the video's end ends with the video (which
+      // stops there, so it would never be seen to run out, and the box
+      // would stop following the video).
+      const end = duration > 0 && Number.isFinite(duration) ? Math.min(clip.end, duration - 0.5) : clip.end;
+      if(!playing){
+        if(t >= end && end < clip.end){ def.clip!.end(); changed(); }
+        return;
+      }
+      const inClip = (x: number) => x >= clip.start - 1 && x < end;
+      if(inClip(t)) return;
       def.clip!.end();
-      if(t >= clip.end && t <= clip.end + 5 && def.kind === 'discrete') pause();
+      /* It ran out only if it played there from inside it: a small step
+         from the last time seen in it. A seek past its end (+5, the
+         timeline, or one made while paused) ends it where it is. */
+      const ranOut = inClip(prev) && t >= end && t - prev <= RUN_STEP;
+      if(ranOut && def.kind === 'discrete') pause();
       changed();
       return;
     }

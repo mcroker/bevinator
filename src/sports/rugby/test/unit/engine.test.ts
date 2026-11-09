@@ -8,6 +8,7 @@ import { state } from '../../../../state';
 import { simVeo } from '../../../../../test/sim/veo';
 import { log } from '../../../../tagging';
 import { removeEvent } from '../../../../tagging';
+import { suggestFromTrack } from '../../../../engines';
 
 const HALVES = [{label: 'Half start', seconds: 60}, {label: 'Half start', seconds: 2700}];
 const ev = (type: string) => state.events.filter(e => e.type === type);
@@ -121,5 +122,17 @@ describe('goal kicks', () => {
     gk.videoTime = 140;
     v.settle();
     expect(ev('goalKick')[0].videoTime).toBe(140);
+  });
+});
+
+describe("Veo's markers", () => {
+  // Two markers of one kind in the same rounded second once shared one id:
+  // each run moved the suggestion from one to the other, without end.
+  test('two of one kind within a second are two suggestions, and settle', async () => {
+    const v = await simVeo([...HALVES, {label: 'Scrum', seconds: 400.1}, {label: 'Scrum', seconds: 400.4}]);
+    v.settle();
+    expect(ev('scrum').map(e => e.auto?.from)).toHaveLength(2);
+    expect(new Set(ev('scrum').map(e => e.id)).size).toBe(2);
+    expect(suggestFromTrack()).toBe(0);
   });
 });

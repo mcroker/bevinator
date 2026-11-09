@@ -62,7 +62,7 @@ export const METRICS: Metric[] = [
     about: 'entries into our 22', define: 'Times the opposition brings the ball into the team’s 22.'},
 
   // Attack
-  {key: 'gainline', label: 'Gainline Success', tone: 'pos', value: s => s.gainlinePct+'%',
+  {key: 'gainline', label: 'Gainline Success', tone: 'pos', value: s => pc(s.gainlinePct),
     sub: s => s.carries ? s.gainlineMade+' of '+s.carries+' carries' : 'no carries logged',
     about: 'share of carries', define: 'Carries that get past the point of contact, as a share of all carries.'},
   {key: 'carries', label: 'Carries', value: s => s.carries,

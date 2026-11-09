@@ -93,7 +93,7 @@ if(!follower){
     bus,
     panel: {el: host, env: {veo: true}, controls: {hide: () => {}}},
     // The StreamDock pad, if its plugin is running: straight to it from here.
-    pad: padSocket(),
+    pad: padSocket,
     isCurrent: () => true,
     // Set sport: into the address, which the harness boots on (harness.tsx).
     keepSport: k => { const u = new URL(location.href); u.searchParams.set('sport', k); history.replaceState(null, '', u.toString()); },

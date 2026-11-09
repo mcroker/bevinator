@@ -17,6 +17,12 @@ export function useVideo(): number {
   return useSyncExternalStore(subscribeVideo, videoVersion);
 }
 
+/** Re-render only when what `sel` picks from the video changes (a
+    string, number or flag): not five times a second as it plays. */
+export function useVideoSelect<T extends string | number | boolean | null>(sel: () => T): T {
+  return useSyncExternalStore(subscribeVideo, sel);
+}
+
 /** Re-render every `ms` (the running clock, a playing video's time). */
 export function useTick(ms: number, on = true){
   const [, set] = useState(0);

@@ -77,9 +77,13 @@ sd.on('message', data => {
 sd.on('close', () => process.exit(0));
 sd.on('error', () => process.exit(1));
 
-/* Live Tag's end. Only the extension or a page on this machine may
-   connect: not any website open in the browser. */
-const allowed = (origin = '') => /^chrome-extension:\/\//.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+/* Live Tag's end. Only Live Tag's extension or a page on this machine (the
+   dev harness) may connect: not any website open in the browser, nor any
+   other extension (a new connection takes the pad from the one before).
+   The extension's id is fixed by the `key` in its manifest, the same in
+   every coach's copy. */
+const EXTENSION = 'chrome-extension://gghknablagiagplbnbjbmhfinebnonca';
+const allowed = (origin = '') => origin === EXTENSION || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 // LIVETAG_PAD_PORT: another port, to test a build beside the one StreamDock runs.
 const server = new WebSocketServer({host: '127.0.0.1', port: Number(process.env.LIVETAG_PAD_PORT) || PAD_PORT, verifyClient: ({origin}: {origin: string}) => allowed(origin)});
 server.on('error', () => {}); // the port taken: the keys stay idle

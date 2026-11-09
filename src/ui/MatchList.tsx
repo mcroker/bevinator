@@ -7,6 +7,7 @@
    a tap seeks. Every list has its time layout (Stacked / Time, in its head),
    one per list (`state.listTime`). */
 
+import { periodWords } from '../periods';
 import { createContext, useContext, type ReactNode } from 'react';
 import { state } from '../state';
 import { changed } from '../store';
@@ -14,7 +15,7 @@ import type { Half, TrackMark } from '../types';
 import { TimeLayoutSelect } from './timeLayout';
 import { isRejected, suggestedLabel, toneOf } from '../catalogue';
 import { restoreSuggestion } from '../engines';
-import { eventSeconds, markLabel } from '../track';
+import { eventSeconds, markLabel, withTrackCache } from '../track';
 import { canSeek } from '../clock';
 import { Info } from './common';
 import { LogList, type LogRow } from './LogList';
@@ -42,9 +43,9 @@ export const rejectedRow = (x: Source): Partial<LogRow> => isMark(x) || !isRejec
 
 /** A row as every list shows it, before the pass adds its own. */
 function baseRow(x: Source): LogRow {
-  if(isMark(x)) return {id: 'm'+x.id, t: x.t, when: 'H'+x.half+' '+x.time, label: markLabel(x),
+  if(isMark(x)) return {id: 'm'+x.id, t: x.t, when: periodWords(x.half).short+' '+x.time, label: markLabel(x),
     cls: x.kind === 'ball' && x.value === 'dead' ? 'k-dead' : 'k-'+x.kind};
-  return {id: x.id, t: eventSeconds(x) ?? NaN, when: 'H'+x.half+' '+x.time,
+  return {id: x.id, t: eventSeconds(x) ?? NaN, when: periodWords(x.half).short+' '+x.time,
     label: suggestedLabel(x), cls: 'rv-ev tone-'+toneOf(x)+(x.auto ? ' unconfirmed' : '')};
 }
 
@@ -120,10 +121,11 @@ export function MatchList({list, half = 'all', todo, openId = null, onOpen, deco
 }){
   const tools = useContext(ListToolsContext);
   const any = sources(half).length > 0;
-  const rows = listItems(list, half, todo).map(x => {
+  // Rendering only reads: Trace's play worked out once for every row.
+  const rows = withTrackCache(() => listItems(list, half, todo).map(x => {
     const r: LogRow = {...baseRow(x), open: openId != null && x.id === openId, todo: todo(x), onPick: onOpen && (() => onOpen(x)), ...decorate(x), ...rejectedRow(x)};
     return {...r, cls: (r.cls ?? '')+faintCls(list, x)};
-  });
+  }));
   return <>
     <div className="lt-track-head">
       <span>{title}</span>

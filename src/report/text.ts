@@ -3,11 +3,12 @@
    words (report/metric.ts) and the sport's hooks. A metric with no value
    yet is left out, and a section with none left. */
 
-import { periodNums } from '../periods';
+import { periodNums, periodWords } from '../periods';
+import { eventSeconds } from '../track';
 import { oppName, state, teamName } from '../state';
 import { computeStats } from '../stats';
 import { fmtDate } from '../clock';
-import { eventLabel } from '../catalogue';
+import { eventLabel, isSuggested } from '../catalogue';
 import { sportLogic } from '../sports';
 import { namedPlayers, playerEvents, playerNum, playerStats, playerTag } from '../players';
 import { blocksFor, columnsShown, type ShownSection } from './index';
@@ -16,8 +17,13 @@ import { reportPeriods, period } from './periods';
 import type { Half, MatchStats, TagEvent } from '../types';
 import type { Block, ReportDef, SectionDef } from './types';
 
-const hasEvents = (h: Half) => h === 'all' ? state.events.length > 0 : state.events.some(e => e.half === h);
-const eventLine = (e: TagEvent) => '['+e.time+'] H'+e.half+' — '+eventLabel(e)+'\n';
+/* The events every number counts: a suggestion (taken nowhere yet, or
+   rejected) isn't one, as in stats and players. The log is in match order. */
+const counted = () => state.events.filter(e => !isSuggested(e));
+const hasEvents = (h: Half) => counted().some(e => h === 'all' || e.half === h);
+const logged = () => counted().map((e, i) => ({e, i}))
+  .sort((a, b) => a.e.half - b.e.half || (eventSeconds(a.e) ?? 0) - (eventSeconds(b.e) ?? 0) || a.i - b.i).map(x => x.e);
+const eventLine = (e: TagEvent) => '['+e.time+'] '+periodWords(e.half).short+' — '+eventLabel(e)+'\n';
 
 function sectionText(sec: ShownSection, s: MatchStats): string {
   let rows = '';
@@ -75,7 +81,7 @@ function blockText(b: Block, player?: number): string {
       return sportLogic().observationSections.map(([k, name]) => obs[k]?.length ? name.toUpperCase()+'\n'+obs[k].map(b => '  • '+b+'\n').join('')+'\n' : '').join('');
     }
     case 'maps': return '';
-    case 'eventLog': return '-- EVENT LOG --\n'+state.events.map(eventLine).join('');
+    case 'eventLog': return '-- EVENT LOG --\n'+logged().map(eventLine).join('');
   }
 }
 

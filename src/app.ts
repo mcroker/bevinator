@@ -24,8 +24,10 @@ export interface StartOptions {
   /** Told when this device starts or stops following a shared match. */
   onShareChange?: (id: string | null) => void;
   /** This person's other windows on the match, and this one's part. A
-      follower with no host to answer becomes the host. */
-  session?: {bus: Bus; role: Role};
+      follower with no host to answer becomes the host, unless another
+      window holds the host's lock (`lockHeld`, the web's Web Lock): then
+      it asks again until the host answers, or the lock passes to it. */
+  session?: {bus: Bus; role: Role; lockHeld?: boolean};
   /** A window that can never be the host (detached from the Veo tab):
       with no host to answer, it doesn't start at all. */
   followOnly?: boolean;
@@ -69,7 +71,10 @@ export async function startApp(opts: StartOptions): Promise<boolean> {
   state.activeMapId = state.maps[0].id;
 
   if(opts.session) connect(opts.session.bus, opts.session.role);
-  const synced = opts.session?.role === 'follower' && await requestSync(opts.followOnly ? 3000 : 600);
+  let synced = opts.session?.role === 'follower' && await requestSync(opts.followOnly ? 3000 : 600);
+  // The host is there but still starting (its first hello went unheard):
+  // two hosts would both autosave and both write to the club.
+  while(!synced && opts.session?.lockHeld && !isHost()) synced = await requestSync(1000);
   if(!synced && opts.followOnly) return false;
   if(!synced){
     promote();

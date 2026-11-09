@@ -10,7 +10,7 @@ import {
   advantageInPlay, awaitingPlace, colourCause, contextAt, contextLabel, deadSpans, eventContext, gameSpans, kickAfter, liveSpans,
   markLabel, markPeriod, markRestart, marksIn, moveEvent, moveMark, moveToVideo, canMoveToVideo, offenceTime, offenderAtAdvantage,
   removeAllMarks, removeMark, restartOf, restartTeam, setMarkPoss, setStoppageReason, stoppageOf, toggleBall, trackedEntries,
-  whistleEvent, whistleOf, zoneAt, markDead, halfOver, currentStoppage, ballLiveAt, markZoneKey, toggleMatchClock,
+  whistleEvent, whistleOf, zoneAt, markDead, halfOver, currentStoppage, ballLiveAt, markZoneKey, toggleMatchClock, eventById, withTrackCache,
 } from '../../../../track';
 import { log } from '../../../../tagging';
 import { undoLast } from '../../../../tagging';
@@ -373,5 +373,36 @@ describe('the numbers from Trace', () => {
     v.at(60);
     toggleMatchClock();
     expect(contextAt(61, 1).clock).toBe('off');
+  });
+});
+
+describe("Trace's play, looked up fast", () => {
+  // Each mark's event was found by scanning every event, for every mark,
+  // for every event's context: half a second on a long match.
+  test('an event by id follows the list as it changes', () => {
+    const a = {id: 'evtaaaa1', type: 'tackle', half: 1 as const, time: '00:10'};
+    const b = {id: 'evtbbbb1', type: 'carry', half: 1 as const, time: '00:20'};
+    state.events = [a];
+    expect(eventById('evtaaaa1')).toBe(a);
+    state.events.push(b);
+    expect(eventById('evtbbbb1')).toBe(b);
+    state.events = state.events.filter(e => e !== a);
+    expect(eventById('evtaaaa1')).toBeUndefined();
+    const b2 = {...b};
+    state.events[0] = b2;
+    expect(eventById('evtbbbb1')).toBe(b2);
+  });
+
+  test("kept only while code that just reads it runs, and can't be changed there", () => {
+    state.marks = [{id: 'mk000001', kind: 'zone', value: 'oppHalf', poss: 'us', t: 10, half: 1, time: '00:10'}];
+    withTrackCache(() => {
+      const first = marksIn(1);
+      expect(marksIn(1)).toBe(first);
+      expect(() => first.push(first[0])).toThrow();
+    });
+    const out = marksIn(1);
+    state.marks = [...state.marks, {id: 'mk000002', kind: 'ball', value: 'dead', t: 20, half: 1, time: '00:20'}];
+    expect(marksIn(1)).not.toBe(out);
+    expect(marksIn(1)).toHaveLength(2);
   });
 });

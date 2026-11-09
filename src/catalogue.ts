@@ -517,7 +517,8 @@ function measureLabel(e: TagEvent): string {
   }
   const gain = metresGained(e);
   if(gain === null) return '';
-  if(e.type === 'kick') return Math.round(metresLong(e)!)+' m, '+(gain >= 0 ? '+' : '')+Math.round(gain)+' m territory';
+  // Placed from and to (a kick from hand): how far, and the ground made.
+  if(def(e.type).locate?.steps.includes('pos')) return Math.round(metresLong(e)!)+' m, '+(gain >= 0 ? '+' : '')+Math.round(gain)+' m territory';
   return (gain >= 0 ? '+' : '')+Math.round(gain)+' m';
 }
 

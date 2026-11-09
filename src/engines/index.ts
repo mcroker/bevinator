@@ -16,6 +16,7 @@ import { isOpenSuggestion, isRejected, isSuggested } from '../catalogue';
 import { markRejected, saveEdit } from '../tagging';
 import { deleteEvent, patchEvent, putEvent } from '../sync/sync';
 import { blanks } from '../infer';
+import { withTrackCache } from '../track';
 import type { Engine, EngineId, Made, Rule } from './types';
 import { VEO } from './veo';
 import { sportLogic } from '../sports';
@@ -69,7 +70,10 @@ const declined = (e: TagEvent, rule: string) => !!e.declined?.includes(rule) || 
 
 /** Bring the fill guesses into line. A suggestion with no rule (an older
     build's) is left as it is. A type takes the first fill rule that applies. */
-function fillEvents(): number {
+/* A guess only sets an event's `auto`, which Trace's play doesn't read
+   (a guessed winner doesn't count): worked out once for every guess. */
+function fillEvents(): number { return withTrackCache(fillAll); }
+function fillAll(): number {
   let n = 0;
   const fills = rulesOf('fill');
   for(const e of state.events){
@@ -90,12 +94,13 @@ function fillEvents(): number {
 function makeEvents(): number {
   const want: Made[] = [];
   const ready = new Set(engines().filter(g => !g.ready || g.ready()).map(g => g.id));
-  for(const {g, r} of rulesOf('make')){
+  // The rules only read: Trace's play worked out once for all of them.
+  withTrackCache(() => { for(const {g, r} of rulesOf('make')){
     const out: Made[] = [];
     r.make(out);
     for(const w of out){ w.auto.rule = r.id; w.by = g.id; }
     want.push(...out);
-  }
+  } });
   const ids = new Set(want.map(w => w.id));
   let n = 0;
   // An open suggestion whose evidence has gone goes too (unless its engine's

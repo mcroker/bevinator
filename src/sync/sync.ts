@@ -121,6 +121,8 @@ export function stopSharing(){
   if(touchTimer && matchId && db) write(updateDoc(matchRef(), {updatedAt: Date.now()}));
   clearTimeout(touchTimer);
   touchTimer = undefined;
+  // Typed fields still to write go to this match now, never the next one.
+  flushWrites();
   unsubs.forEach(u => u());
   unsubs = [];
   matchId = null;
@@ -228,10 +230,11 @@ function applyMatch(d: DocumentData){
   if(Array.isArray(d.accepted)) state.accepted = cleanIds(d.accepted);
   state.veoTimes = cleanVeoTimes(d.veoTimes);
   state.teamProgress = cleanTeamProgress(d.progress);
-  // A name being typed here wins over the echo of an older one.
-  if(typeof d.team === 'string' && !isEditing('team')) state.team = d.team.slice(0, 80);
-  if(typeof d.opp === 'string' && !isEditing('opp')) state.opp = d.opp.slice(0, 80);
-  if(!isEditing('summary')) state.summary = cleanSummary(d.summary);
+  // A name being typed here, or in any window of this session (its write
+  // still to land: heldField), wins over the echo of an older one.
+  if(typeof d.team === 'string' && !isEditing('team') && !heldField('team')) state.team = d.team.slice(0, 80);
+  if(typeof d.opp === 'string' && !isEditing('opp') && !heldField('team')) state.opp = d.opp.slice(0, 80);
+  if(!isEditing('summary') && !heldField('summary')) state.summary = cleanSummary(d.summary);
   state.date = cleanDate(d.date);
   state.sport = pageSport() as SportKey;
   state.time = cleanTime(d.time);
@@ -241,7 +244,8 @@ function applyMatch(d: DocumentData){
 
   /* Untouched observations are drafted from the numbers on each device,
      so only edited text is shared. */
-  if(d.observationsTouched){
+  if(heldField('obs')){ /* this session's edit, still to land */ }
+  else if(d.observationsTouched){
     state.observationsTouched = true;
     const o = d.observations || {};
     for(const k of observationKeys()){
@@ -338,25 +342,43 @@ function commitAll(ops: Op[]){
   }
 }
 
-/** The whole local match as writes, for sharing it or replacing it. */
-function seedOps(): Op[] {
+/** The match doc's fields from the local match. A field the match hasn't
+    got is left out (`absent` undefined) or, when replacing, deleted. */
+export function matchDocFields(absent?: unknown): DocumentData {
   const st = snapshot();
-  const base = Date.now() - state.events.length;
-  const ops: Op[] = [b => b.set(matchRef(), {
-    format: st.format, version: st.version, createdAt: Date.now(),
+  const opt = (has: unknown, v: unknown) => has ? v : absent;
+  const f: DocumentData = {
+    format: st.format, version: st.version,
     team: st.team, opp: st.opp,
     observations: st.observations, observationsTouched: st.observationsTouched, squad: st.squad ?? [], dismissed: st.dismissed ?? [], accepted: st.accepted ?? [],
     clock: sharedClock(), camera: st.camera ?? {},
-    ...(st.card ? {card: st.card} : {}),
-    ...(st.summary ? {summary: st.summary} : {}),
-    ...(st.date ? {date: st.date} : {}),
+    // The workflow chosen before sharing: without it everyone else stays on their own default.
+    workflow: state.workflow,
+    custom: opt(state.custom, state.custom),
+    card: opt(st.card, st.card),
+    summary: opt(st.summary, st.summary),
+    date: opt(st.date, st.date),
     // Only another sport is written: missing reads as rugby (cleanSport).
-    ...(st.sport && st.sport !== DEFAULT_SPORT ? {sport: st.sport} : {}),
-    ...(st.time ? {time: st.time} : {}),
-    ...(st.veoTimes && Object.keys(st.veoTimes).length ? {veoTimes: st.veoTimes} : {}),
-    createdBy: currentAccount().email ?? '', updatedAt: Date.now(),
-    ...(seedVeoSlug ? {veoSlug: seedVeoSlug} : {}),
-  })];
+    sport: opt(st.sport && st.sport !== DEFAULT_SPORT, st.sport),
+    time: opt(st.time, st.time),
+    veoTimes: opt(st.veoTimes && Object.keys(st.veoTimes).length, st.veoTimes),
+    updatedAt: Date.now(),
+  };
+  for(const k of Object.keys(f)) if(f[k] === undefined) delete f[k];
+  return f;
+}
+
+/** The whole local match as writes, for sharing it, or with `replace` for
+    replacing it: then the doc is merged, so who made it, its Veo recording
+    and everyone's progress stay, and what the file hasn't got is deleted. */
+function seedOps(replace = false): Op[] {
+  const base = Date.now() - state.events.length;
+  const ops: Op[] = [replace
+    ? b => b.set(matchRef(), matchDocFields(deleteField()), {merge: true})
+    : b => b.set(matchRef(), {
+      ...matchDocFields(), createdAt: Date.now(), createdBy: currentAccount().email ?? '',
+      ...(seedVeoSlug ? {veoSlug: seedVeoSlug} : {}),
+    })];
   state.events.forEach((e, i) => ops.push(b => b.set(doc(sub('events'), e.id), {...e, at: base + i})));
   state.marks.forEach(m => ops.push(b => b.set(doc(sub('marks'), m.id), m)));
   state.maps.forEach((m, i) => {
@@ -375,7 +397,7 @@ export function replaceShared(){
   for(const [name, s] of [['events', eventsSnap], ['marks', marksSnap], ['maps', mapsSnap], ['mapItems', itemsSnap]] as const){
     s?.docs.forEach(d => { if(!keep.has(d.id)) ops.push(b => b.delete(doc(sub(name), d.id))); });
   }
-  commitAll(ops.concat(seedOps()));
+  commitAll(ops.concat(seedOps(true)));
 }
 
 export function putEvent(e: TagEvent){ publish({k: 'event', e}); }
@@ -440,10 +462,44 @@ export function pushWorkflow(){ pushMatch({workflow: state.workflow, custom: sta
 /* ---- the host's writes to Firestore ---- */
 
 const mapPatches = new Map<string, ReturnType<typeof setTimeout>>();
-let teamTimer: ReturnType<typeof setTimeout> | undefined;
-let summaryTimer: ReturnType<typeof setTimeout> | undefined;
-let obsTimer: ReturnType<typeof setTimeout> | undefined;
 
+/* Typed fields (the names, the summary, the observations) are written a
+   moment after the last key. Until that write has reached Firestore, a
+   match-doc snapshot (anyone's progress, another field) would put the old
+   value back here, and the timer would then write it: so a field is held
+   (`heldField`) from the op until its write settles, and applyMatch leaves
+   it alone. The timer belongs to the match it was set on. */
+const typed = new Map<string, {timer: ReturnType<typeof setTimeout>; run: () => void}>();
+const inFlight = new Map<string, number>();
+let writeGen = 0;
+const heldField = (group: string) => typed.has(group) || (inFlight.get(group) ?? 0) > 0;
+function writeLater(group: string, ms: number, fields: () => Record<string, unknown> | null){
+  clearTimeout(typed.get(group)?.timer);
+  const run = () => {
+    typed.delete(group);
+    const f = matchId && db ? fields() : null;
+    if(!f) return;
+    const gen = writeGen;
+    inFlight.set(group, (inFlight.get(group) ?? 0) + 1);
+    const p = updateDoc(matchRef(), f);
+    write(p);
+    p.catch(() => {}).finally(() => { if(gen === writeGen) inFlight.set(group, Math.max(0, (inFlight.get(group) ?? 1) - 1)); });
+  };
+  typed.set(group, {timer: setTimeout(run, ms), run});
+}
+/** Leaving the match: what's still to write goes now, to this match, and
+    nothing is left to land on the next one. */
+function flushWrites(){
+  for(const {timer, run} of [...typed.values()]){ clearTimeout(timer); run(); }
+  typed.clear();
+  inFlight.clear();
+  writeGen++;
+  mapPatches.forEach(t => clearTimeout(t));
+  mapPatches.clear();
+  clearTimeout(progressTimer);
+  progressTimer = undefined;
+  progressDirty = false;
+}
 
 /** A change made in this session, on its way to the shared match. */
 export function forwardOp(op: LocalOp){
@@ -497,19 +553,15 @@ export function forwardOp(op: LocalOp){
       if('workflow' in f) write(updateDoc(matchRef(), {workflow: state.workflow, custom: state.custom ?? deleteField()}));
       if(f.progress) writeProgress();
       if('summary' in f){
-        clearTimeout(summaryTimer);
-        summaryTimer = setTimeout(() => { if(matchId) write(updateDoc(matchRef(), {summary: state.summary})); }, 500);
+        writeLater('summary', 500, () => ({summary: state.summary}));
       }
       if('team' in f || 'opp' in f){
-        clearTimeout(teamTimer);
-        teamTimer = setTimeout(() => { if(matchId) write(updateDoc(matchRef(), {team: state.team, opp: state.opp})); }, 400);
+        writeLater('team', 400, () => ({team: state.team, opp: state.opp}));
       }
       // Only the sections that changed, so two people editing different
       // sections don't undo each other.
       if('observations' in f || 'observationsTouched' in f){
-        clearTimeout(obsTimer);
-        obsTimer = setTimeout(() => {
-          if(!matchId) return;
+        writeLater('obs', 500, () => {
           const patch: Record<string, unknown> = {observationsTouched: state.observationsTouched};
           if(state.observationsTouched){
             for(const k of observationKeys()){
@@ -517,8 +569,8 @@ export function forwardOp(op: LocalOp){
               if(now.join('\n') !== (lastObs[k] ?? []).join('\n')) patch['observations.'+k] = now;
             }
           }
-          write(updateDoc(matchRef(), patch));
-        }, 500);
+          return patch;
+        });
       }
       return;
     }
@@ -665,6 +717,12 @@ const PARTS = ['match', 'events', 'marks', 'maps', 'mapItems'];
     halves) must wait, or they rewrite it from a fraction of it. Always
     true when not sharing. */
 export const matchLoaded = () => !matchId || PARTS.every(p => fromServer.has(p));
+
+/** Some of this device's writes haven't reached the server yet (offline,
+    or on their way). The extension's Firestore cache is in memory, so the
+    autosave says so (persistence.ts `unsent`): reopened, its tags are
+    brought to the match again rather than taken as already there. */
+export const unsentWrites = () => !!matchId && [...meta.values()].some(m => m.hasPendingWrites);
 
 function track(name: string, m: SnapshotMetadata){
   meta.set(name, m);

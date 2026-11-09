@@ -107,7 +107,10 @@ chrome.runtime.onConnect.addListener(port => {
       else { padShape = null; for(const p of padPorts) p.postMessage(m); }
     });
   }
-  padClaim(port);
+  // Only a tab that's on show claims it (it says so, 'claim'): ports from
+  // tabs behind reconnect whenever this worker restarts, and once took the
+  // pad from the tab in use. With no owner yet, the first has it.
+  if(!padOwner) padClaim(port);
   port.onMessage.addListener((m: {t?: string}) => {
     if(m?.t === 'claim') padClaim(port);
     else if(m?.t === 'keys' && port === padOwner) pad?.send(m as ToPad);

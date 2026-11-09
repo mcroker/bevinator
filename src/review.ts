@@ -16,7 +16,7 @@ import { state } from './state';
 import { changed } from './store';
 import type { EventType, TagEvent, TrackMark } from './types';
 import { CATALOGUE, attrOpts, cleanValue, def, liveAttrs, needsReview, openQuestions, playOnFor, isRejected } from './catalogue';
-import { offenceTime } from './track';
+import { eventSeconds, offenceTime } from './track';
 import { acceptAll, acceptSuggestion, suggestFromTrack, suggestionWhy } from './engines';
 import { isClickStep, pendingStep, syncGoalPoints } from './measure';
 import { playClip, type Span } from './clip';
@@ -43,14 +43,16 @@ export const reviewTodo = (x: Item) => !isMark(x) && toDetail(x);
     event and mark through the tab's filter (listFilter.ts). */
 export const reviewItems = () => listItems('review', state.currentHalf, reviewTodo);
 
-/* The half being looked at, in match order: video time where both have
-   one, else the order they were tagged. */
+/* The half being looked at, in match order: by period, then time (on the
+   marks' scale, so a web-tagged event sits among the video's), then the
+   order they were tagged. One key each, so the order is a total one: a
+   rule mixing video time and tag order wasn't (A < B < C < A). */
 export function ordered(): TagEvent[] {
-  const idx = new Map(state.events.map((e, i) => [e.id, i]));
   return state.events
-    .filter(e => (state.currentHalf === 'all' || e.half === state.currentHalf) && !isRejected(e))
-    .sort((a, b) => a.half - b.half
-      || (a.videoTime != null && b.videoTime != null ? a.videoTime - b.videoTime : idx.get(a.id)! - idx.get(b.id)!));
+    .map((e, i) => ({e, i, t: eventSeconds(e) ?? Infinity}))
+    .filter(({e}) => (state.currentHalf === 'all' || e.half === state.currentHalf) && !isRejected(e))
+    .sort((a, b) => a.e.half - b.e.half || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0) || a.i - b.i)
+    .map(x => x.e);
 }
 
 export const openEvent = (): TagEvent | null => state.events.find(e => e.id === state.reviewId) ?? null;

@@ -8,7 +8,7 @@
    ball-in-play, possession and territory.
 ---------------------------------------------------------------- */
 
-import { changed } from './store';
+import { changed, perVersion } from './store';
 import { state } from './state';
 import type { EventType, Half, PeriodNum, Stoppage, TagEvent, TrackMark, ZoneKey } from './types';
 import { canSeek, currentSeconds, currentTime, currentVideoSeconds, timeLabelAt, videoHalf } from './clock';
@@ -18,7 +18,7 @@ import { removeEvent, saveEdit, tagPlay } from './tagging';
 import { CENTRE_RESTART, DEAD_REASONS, RESTART_HOWS, STOPPAGE_KEYS, awardTypes, restartName, def, isSuggested, optionName, roleKey, winnerOf, type Restart, isRejected } from './catalogue';
 import { copyMark, noteUndo, undoGroup } from './undo';
 import { sport, type ZoneDef } from './sports';
-import { endsSwapped, periodCount, periodNums } from './periods';
+import { endsSwapped, periodCount, periodNums, periodWords } from './periods';
 
 /* Why the ball went dead, and what restarts it: the catalogue's
    DEAD_REASONS. A penalty, free kick or handling error is also an event:
@@ -80,7 +80,27 @@ function eventPoints(half: Half): TrackMark[] {
 
 /** The marks of play in a half (or both), in time order: Trace's, Veo's
     half starts and ends, and the points its events make (eventPoints). */
+/* Trace's play, worked out once for a stretch of code that only reads it
+   (the rules' guesses, a list's rows): every event's context read it
+   afresh, sorted. Outside such a stretch it's worked out on each call, as
+   code that changes the marks reads them straight after. Frozen while
+   kept, so a caller changing it fails rather than corrupting the rest. */
+let kept: Map<Half, readonly TrackMark[]> | null = null;
+export function withTrackCache<T>(fn: () => T): T {
+  if(kept) return fn();
+  kept = new Map();
+  try { return fn(); } finally { kept = null; }
+}
+
 export function marksIn(half: Half): TrackMark[] {
+  const k = kept?.get(half);
+  if(k) return k as TrackMark[];
+  const out = marksInNow(half);
+  kept?.set(half, Object.freeze(out));
+  return out;
+}
+
+function marksInNow(half: Half): TrackMark[] {
   const all = [...state.marks, ...state.external.filter(m => m.kind === 'period'), ...eventPoints(half)]
     .filter(m => half === 'all' || m.half === half)
     .sort((a, b) => a.half - b.half || a.t - b.t);
@@ -149,13 +169,31 @@ export function colourCause(t: number, half: PeriodNum): string | null {
 /** A set piece's restart (its event's point of play): whose ball not yet known. */
 export const isSetPieceRestart = (m: TrackMark) => m.kind === 'ball' && m.value === 'live' && fromEvent(m) && putsIn(m.how);
 /** A dead ball made from an event that stops play (a try's: eventPoints). */
-const stopsPlay = (m: TrackMark) => { const e = fromEvent(m) && state.events.find(x => x.id === m.event); return !!e && !!def(e.type).stops; };
+const stopsPlay = (m: TrackMark) => { const e = fromEvent(m) && eventById(m.event); return !!e && !!def(e.type).stops; };
 /** A restart that is a set piece's put-in (a throw, a feed). */
 const putsIn = (how: string | undefined) => !!how && !!RESTART_HOWS[how]?.putIn;
 
+/* An event by id, without a scan of every event: stepping through Trace's
+   play looked up each mark's event, every mark, for every event's context
+   (half a second on a long match). Each hit is checked against the list
+   as it is now, so an event added, removed or replaced is never missed. */
+let byId: {list: TagEvent[]; at: Map<string, number>} | null = null;
+export function eventById(id: string | undefined): TagEvent | undefined {
+  if(!id) return undefined;
+  const list = state.events;
+  for(let pass = 0; pass < 2; pass++){
+    if(byId?.list !== list || pass){
+      byId = {list, at: new Map(list.map((e, i) => [e.id, i]))};
+    }
+    const i = byId.at.get(id);
+    if(i !== undefined && list[i]?.id === id) return list[i];
+  }
+  return undefined;
+}
+
 /** The set piece a restart is: the event it was made from. */
 export const setPieceEventFor = (m: TrackMark): TagEvent | undefined =>
-  isSetPieceRestart(m) ? state.events.find(e => e.id === m.event) : undefined;
+  isSetPieceRestart(m) ? eventById(m.event) : undefined;
 
 /** A set piece given a penalty or free kick (its Awarded, PK / FK): the
     whistle has gone, so from its restart the ball is dead until the next
@@ -231,11 +269,32 @@ export function awaitingPlace(t: number, half: PeriodNum): boolean {
   return last?.kind !== 'zone' && !(c.zone && c.poss);
 }
 
-/** An event's moment on the same scale as the marks. */
+const clockSecs = (time: string) => {
+  const m = /^(\d{1,3}):(\d{2})$/.exec(time);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+
+/* What to add to a time label to put it on the marks' scale in a half:
+   0 where the marks are on the match clock (the web), the period's start
+   in the video where they're on a recording. Read from the half's first
+   mark (Trace's, else the source's) that has both. */
+const clockOffset = perVersion((half: PeriodNum): number => {
+  for(const m of [...state.marks, ...state.external]){
+    if(m.half !== half) continue;
+    const c = clockSecs(m.time);
+    if(c !== null) return m.t - c;
+  }
+  return 0;
+});
+
+/** An event's moment on the same scale as the marks. One tagged with no
+    video (the web build's, opened against a recording) is placed by its
+    time label, on the half's scale: without that, its match-clock time
+    was read as video seconds. */
 export function eventSeconds(e: TagEvent): number | null {
   if(e.videoTime != null) return e.videoTime;
-  const m = /^(\d{1,3}):(\d{2})$/.exec(e.time);
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  const c = clockSecs(e.time);
+  return c === null ? null : c + clockOffset(e.half);
 }
 
 export function eventContext(e: TagEvent): Context | null {
@@ -902,7 +961,7 @@ export function markLabel(m: TrackMark): string {
   if(m.kind === 'ball' && m.value === 'dead') return 'Ball dead';
   if(m.kind === 'kick') return 'Kick (ball dead)';
   if(m.kind === 'ball') return 'Ball live';
-  if(m.kind === 'period') return 'H'+m.half+(m.value === 'start' ? ' start' : ' end · final whistle')+(isExternal(m) ? ' (from Veo)' : '');
+  if(m.kind === 'period') return (m.value === 'start' ? periodWords(m.half).start : periodWords(m.half).short+' end · final whistle')+(isExternal(m) ? ' (from Veo)' : '');
   return m.value === 'off' ? 'Clock stopped' : 'Clock running';
 }
 

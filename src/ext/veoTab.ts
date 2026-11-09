@@ -11,7 +11,7 @@ import { state } from '../state';
 import { changed, subscribe } from '../store';
 import { flashShareMsg, isSharing, joinSharing, startSharing, stopSharing, uploadSaved } from '../sync/sync';
 import { cleanCamera } from '../sanitize';
-import { savedMatchId, type StorageAdapter } from '../persistence';
+import { savedMatchId, savedUnsent, type StorageAdapter } from '../persistence';
 import { auth, memoryAuth } from '../sync/firebase';
 import { currentAccount, setSignIn, signIn, signInWithIdToken, signOut, subscribeAccount, watchAccount } from '../sync/account';
 import { signOut as firebaseSignOut } from 'firebase/auth';
@@ -106,12 +106,15 @@ async function uploadSaves(){
 /* One club match per recording (veo-<slug>), so everyone tagging it lands
    on the same one. This device's save goes up with it, unless it's only a
    copy of that match (savedMatchId): a copy's tags are there already, and
-   sending them again would bring back any removed since. */
+   sending them again would bring back any removed since. Unless it had
+   changes the club hadn't got (savedUnsent: the tab closed offline, and
+   the in-memory cache's queued writes went with it): then its tags the
+   match hasn't got go up with it. */
 function saveToClub(){
   const entry = current;
   if(!entry || isSharing() || currentAccount().status !== 'in') return;
   const id = entry.source.clubId(entry.key);
-  if(savedMatchId() === id) joinSharing(id);
+  if(savedMatchId() === id) joinSharing(id, savedUnsent());
   else startSharing(id, entry.key);
 }
 
@@ -127,6 +130,7 @@ function padPort(): PadLink {
     if(stopped) return;
     try { port = chrome.runtime.connect({name: 'livetag-pad'}); } catch { return; } // the extension was reloaded
     port.onMessage.addListener(m => fn(m));
+    claim(); // on show: the pad is this tab's (the worker gives it to no one else)
     port.onDisconnect.addListener(() => {
       void chrome.runtime.lastError;
       port = null;
@@ -227,7 +231,7 @@ async function mount(source: VideoSource, key: string){
       hide: () => { hidden = true; layout(); },
       show: () => { hidden = false; layout(); },
     }},
-    pad: padPort(),
+    pad: padPort,
     isCurrent: () => current === entry,
     keepSport: k => rememberSport(key, k, true),
     afterStart: () => {

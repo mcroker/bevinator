@@ -17,6 +17,7 @@ import type { PeriodNum, TagEvent, TrackMark } from '../types';
 import { attacksLeft, isExternal, marksIn } from '../track';
 import { lastPoss, made, taggedNear, type Why } from '../infer';
 import { sport, sportLogic, type CueDef } from '../sports';
+import { roleKey } from '../catalogue';
 import type { Engine, Made } from './types';
 
 /** What a marker of Veo's means in the sport, if anything. */
@@ -91,15 +92,23 @@ function scoreSide(half: PeriodNum, m: TrackMark, ext: TrackMark[]): Why<'us' | 
 
 function veoEvents(out: Made[]){
   for(const half of periodNums()){
-    const ext = veoMarkers(half);
+    const ext = veoMarkers(half), ids = new Set<string>();
     for(const m of ext){
-      // By Veo's own time, so a marker moved in Confirm keeps its event.
-      const at = half+'-'+Math.round(m.veoT ?? m.t);
       const c = cueOf(m);
       if(!c || taggedNear([c.type], half, m.t - c.near, m.t + c.near)) continue;
-      const side = c.side ? scoreSide(half, m, ext)?.value : undefined;
-      const e = made('auto-'+c.id+'-'+at, c.type, m, {from: m.id, ...(c.outcome ? {outcome: c.outcome} : {}), ...(side ? {attrs: {side}} : {})});
-      if(c.side && !side) e.needs = ['side'];
+      // By Veo's own time, so a marker moved in Confirm keeps its event. A
+      // second of one kind in the same second gets its tenths too: with one
+      // id between them the suggestion swapped from one to the other on
+      // every run. The first keeps the plain id, as stored before.
+      const vt = m.veoT ?? m.t;
+      let id = 'auto-'+c.id+'-'+half+'-'+Math.round(vt);
+      if(ids.has(id)) id += '-'+Math.round(vt * 10);
+      ids.add(id);
+      // Whose: the type's side detail (role 'side'), whatever the sport calls it.
+      const key = c.side ? roleKey(c.type, 'side') : undefined;
+      const side = key ? scoreSide(half, m, ext)?.value : undefined;
+      const e = made(id, c.type, m, {from: m.id, ...(c.outcome ? {outcome: c.outcome} : {}), ...(key && side ? {attrs: {[key]: side}} : {})});
+      if(key && !side) e.needs = [key];
       // The sport's guess, with what's already chosen on it (a set piece's throw).
       const g = sportLogic().cueGuess?.({...e, attrs: state.events.find(x => x.id === e.id)?.attrs});
       if(g?.outcome) e.auto.outcome = g.outcome;

@@ -21,3 +21,12 @@ test("rugby's card: its tries, then the score, beside what was tagged", async ()
   await tick();
   expect(cardCheck()).toBeNull();
 });
+
+// A stray ] in a page's text (no array open) threw a TypeError, shown as
+// the import's message: now it's nothing, and a card with no team sheet
+// says so.
+test('a PDF with a stray ] reads as no team sheet, not a crash', async () => {
+  const {readMatchCard} = await import('../../logic/cardpdf');
+  const pdf = new TextEncoder().encode('%PDF-1.4\n1 0 obj\n<< /Length 30 >>\nstream\nBT ] (Hello) Tj [ <00> (A) ] TJ ET\nendstream\nendobj\n');
+  await expect(readMatchCard(pdf)).rejects.toThrow('No team sheet');
+});

@@ -2,6 +2,7 @@
    TAGGING
 ---------------------------------------------------------------- */
 
+import { periodWords } from './periods';
 import { state, type Tab } from './state';
 import { changed } from './store';
 import type { EventType, Half, PeriodNum, TagEvent, TagMode } from './types';
@@ -340,7 +341,7 @@ onUndoChange(() => changed());
 
 function undoLabel(entry: UndoEntry): string {
   switch(entry.t){
-    case 'event+': { const e = state.events.find(x => x.id === entry.id); return e ? 'H'+e.half+' '+e.time+' — '+eventLabel(e) : 'a tag'; }
+    case 'event+': { const e = state.events.find(x => x.id === entry.id); return e ? periodWords(e.half).short+' '+e.time+' — '+eventLabel(e) : 'a tag'; }
     case 'event-': return 'removing '+eventLabel(entry.e);
     case 'mark+': { const m = state.marks.find(x => x.id === entry.id); return m ? markLabel(m) : 'a tracked change'; }
     case 'mark-': return 'removing '+markLabel(entry.m);

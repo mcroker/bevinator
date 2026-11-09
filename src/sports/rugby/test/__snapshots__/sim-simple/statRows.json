@@ -216,17 +216,17 @@
     "rows": [
       {
         "1": {
-          "value": "0%",
+          "value": "—",
           "sub": "no carries logged"
         },
         "2": {
-          "value": "0%",
+          "value": "—",
           "sub": "no carries logged"
         },
         "key": "gainline",
         "label": "Gainline Success",
         "all": {
-          "value": "0%",
+          "value": "—",
           "sub": "no carries logged"
         }
       },

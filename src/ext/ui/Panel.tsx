@@ -9,7 +9,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { state, type Tab, type View } from '../../state';
 import { sport } from '../../sports';
 import { APP_VERSION } from '../../constants';
-import { useStore, useVideo, EnvContext, useEnv, type Env } from '../../ui/hooks';
+import { useStore, useVideoSelect, EnvContext, useEnv, type Env } from '../../ui/hooks';
 import { changed } from '../../store';
 import { modeClasses } from '../../ui/WebApp';
 import { HalfToggle, ResumeNote, Tabs, UndoBar } from '../../ui/Top';
@@ -129,7 +129,11 @@ const PASS_CARDS: Record<View, (edit: (id: string) => void) => ReactNode> = {
 
 function Panel({controls}: {controls: PanelControls}){
   useStore();
-  useVideo();
+  /* Only what the root reads of the video: the whole panel redrew on every
+     time update (about five a second while playing). What follows the
+     video subscribes itself (useVideo: the cards, the pad, the lists, the
+     match bar). */
+  useVideoSelect(() => periodsKnown(getVideo()?.periodStarts ?? []) + '|' + !!getVideo()?.cam);
   const v = state.view;
   const cls = 'app veo-mode'+modeClasses()+' '+v+'-view'+(state.allTags ? ' all-tags' : '')
     +(periodsKnown(getVideo()?.periodStarts ?? []) ? '' : ' no-halves')+(getVideo()?.cam ? ' has-camera' : '');

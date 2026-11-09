@@ -28,7 +28,6 @@ DEFENCE
   Opposition 22m Entries: 0 (no opposition entries)
 
 ATTACK
-  Gainline Success: 0% (no carries logged)
   Carries: 0
   Handling Errors: 1 (no carries logged)
   22m Entries: 2 (2 carry, 0 kick)
@@ -75,7 +74,6 @@ DEFENCE
   Opposition 22m Entries: 1 (5.0 pts conceded per entry)
 
 ATTACK
-  Gainline Success: 0% (no carries logged)
   Carries: 0
   Handling Errors: 0 (no carries logged)
   22m Entries: 1 (1 carry, 0 kick)
@@ -123,7 +121,6 @@ DEFENCE
   Opposition 22m Entries: 1 (5.0 pts conceded per entry)
 
 ATTACK
-  Gainline Success: 0% (no carries logged)
   Carries: 0
   Handling Errors: 1 (no carries logged)
   22m Entries: 3 (3 carry, 0 kick)
@@ -146,15 +143,6 @@ KICKING
     No Advantage: 0 (kicks still to review)
 
 -- EVENT LOG --
-[04:03] H1 — Lineout · thrown by us · won by us
-[06:03] H1 — Scrum · fed by them · won by them
-[09:03] H1 — Try · scored by us
-[10:03] H1 — Conversion · Made · kicked by us
-[14:03] H1 — Lineout · thrown by us · won by them
-[05:03] H2 — Scrum · fed by them · won by us · Penalty
-[10:03] H2 — Try · scored by them
-[11:03] H2 — Conversion · to review
-[15:03] H2 — Lineout · thrown by us · won by us
 [00:20] H1 — Tackle · Made · by us
 [00:25] H1 — Tackle · Missed · by us
 [00:35] H1 — Turnover · won by us
@@ -163,29 +151,36 @@ KICKING
 [00:50] H1 — Kick from Hand · to review · kicked by us
 [01:05] H1 — Advantage · to them
 [01:20] H1 — Penalty
+[04:03] H1 — Lineout · thrown by us · won by us
 [04:06] H1 — 22m Entry · entered by us · carried
 [04:30] H1 — Carry · to review
 [04:40] H1 — Team Pass
 [05:00] H1 — Handling Error · by us
+[06:03] H1 — Scrum · fed by them · won by them
 [06:20] H1 — Turnover · won by us
 [06:40] H1 — 22m Entry · entered by us · carried
 [08:20] H1 — Carry · to review
+[09:03] H1 — Try · scored by us
+[10:03] H1 — Conversion · Made · kicked by us
+[10:03] H1 — Goal kick · to review · Conversion
 [11:30] H1 — Advantage · to them
 [11:40] H1 — Free Kick · Tap
+[14:03] H1 — Lineout · thrown by us · won by them
 [15:40] H1 — Turnover · won by us
-[15:50] H1 — Turnover · to review
-[00:20] H2 — Carry · to review
-[00:30] H2 — Tackle · Made · by them
-[05:06] H2 — 22m Entry · entered by them · carried
-[05:50] H2 — Tackle · Made · by us
-[06:40] H2 — Tackle · Missed · by us
-[15:06] H2 — 22m Entry · entered by us · carried
-[21:40] H2 — Penalty · Tap
 [18:10] H1 — Team Pass
 [18:15] H1 — Carry · to review
 [18:20] H1 — Tackle · Made
 [18:25] H1 — Maul
-[05:50] H2 — Turnover · won by us
-[08:20] H2 — Follow up · to review
-[10:03] H1 — Goal kick · to review · Conversion
+[00:20] H2 — Carry · to review
+[00:30] H2 — Tackle · Made · by them
+[05:03] H2 — Scrum · fed by them · won by us · Penalty
 [05:03] H2 — Penalty · conceded by them · Scrum
+[05:06] H2 — 22m Entry · entered by them · carried
+[05:50] H2 — Tackle · Made · by us
+[05:50] H2 — Turnover · won by us
+[06:40] H2 — Tackle · Missed · by us
+[08:20] H2 — Follow up · to review
+[10:03] H2 — Try · scored by them
+[15:03] H2 — Lineout · thrown by us · won by us
+[15:06] H2 — 22m Entry · entered by us · carried
+[21:40] H2 — Penalty · Tap
