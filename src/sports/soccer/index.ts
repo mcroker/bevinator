@@ -17,14 +17,14 @@ import { MAPS } from './data/maps';
 import { CUES } from './data/cues';
 import { KEYS } from './data/keys';
 import { DEV } from './data/dev';
+import { PERIODS } from './data/periods';
 
 export const soccer = {
   key: 'soccer',
   name: 'Football',
   // Veo's match data names it so (`sport: "football"`, read 9 Nov 2026).
   sources: {veo: ['football', 'soccer']},
-  // Two halves; extra time can make four.
-  periods: {count: 2, max: 4},
+  periods: PERIODS,
   catalogue: DEFS,
   legacy: LEGACY,
   sections: SECTION_NAMES,

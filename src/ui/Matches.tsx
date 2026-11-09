@@ -3,7 +3,8 @@
    is shared from its first tap. Firestore is the host window's: the
    buttons in any window run there (app.ts). */
 
-import { matchHash } from '../webSport';
+import { matchHash, rememberWebSport } from '../webSport';
+import { DEFAULT_SPORT, SPORT_KEYS, SPORTS, knownSport, pageSport, type SportKey } from '../sports';
 import { useEffect, useState } from 'react';
 import { state } from '../state';
 import { useStore } from './hooks';
@@ -36,7 +37,18 @@ function MatchList(){
   // Opening another match replaces what this device holds: a match never
   // uploaded would be lost with it.
   const safe = () => !state.resumeText || confirm('The match on this device isn\'t in the club yet, and opening another replaces it. Carry on without uploading it?');
-  const open = (id: string) => { if(safe()) command('joinShared', id); };
+  // A match of another sport opens on a page of its sport (main.tsx boots on the address's).
+  const open = (m: MatchSummary) => {
+    if(!safe()) return;
+    if(m.sport === pageSport()){ command('joinShared', m.id); return; }
+    const k = knownSport(m.sport);
+    if(!k){ flashShareMsg('That match is of a sport this version of Live Tag doesn\'t know: update it'); return; }
+    rememberWebSport(k);
+    location.hash = 'm='+m.id+'&s='+k;
+    location.reload();
+  };
+  // The page runs one sport: another, chosen for a new match, reloads into it.
+  const pickSport = (k: SportKey) => { if(k === pageSport()) return; rememberWebSport(k); history.replaceState(null, '', location.pathname+location.search); location.reload(); };
   const fresh = () => { if(safe()) command('newMatch'); };
   const fromFile = (ev: React.ChangeEvent<HTMLInputElement>) => {
     const input = ev.target, file = input.files?.[0];
@@ -57,7 +69,11 @@ function MatchList(){
       </span>
     </div>}
     <div className="matches-actions">
-      <button onClick={fresh}>New match</button>
+      <button onClick={fresh}>New {SPORTS[pageSport() as SportKey]?.name ?? ''} match</button>
+      {SPORT_KEYS.length > 1 && <select className="match-sport" value={pageSport()} onChange={e => pickSport(e.target.value as SportKey)}
+        title="The sport of a new match. Choosing another reloads the page into it; a match opened is always its own sport.">
+        {SPORT_KEYS.map(k => <option key={k} value={k}>{SPORTS[k].name}</option>)}
+      </select>}
       <label className="ghost-btn">Open match file<input type="file" accept=".json,application/json" onChange={fromFile} hidden/></label>
       <Msg k="share"/><Msg k="file"/>
     </div>
@@ -67,8 +83,9 @@ function MatchList(){
         : !list ? <p>Loading…</p>
         : !list.length ? <p>No matches yet. Start one with New match.</p>
         : <ul className="match-list">{list.map(m => <li key={m.id}>
-            <button onClick={() => open(m.id)}>
+            <button onClick={() => open(m)}>
               <b>{(m.team || 'Team')+' v '+(m.opp || 'Opposition')}</b>
+              {m.sport !== DEFAULT_SPORT && <span className="match-veo">{SPORTS[m.sport as SportKey]?.name ?? m.sport}</span>}
               {m.veoSlug && <span className="match-veo">Veo</span>}
               <span className="match-when">{m.date ? fmtDate(m.date)+(m.time ? ', '+m.time : '')+' · ' : ''}{when(m.createdAt)}{m.updatedAt > m.createdAt + 60_000 ? ' · last tagged '+when(m.updatedAt) : ''}</span>
             </button>

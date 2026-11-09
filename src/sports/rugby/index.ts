@@ -18,12 +18,14 @@ import { CUES } from './data/cues';
 import { KEYS } from './data/keys';
 import { PASSES } from './data/passes';
 import { DEV } from './data/dev';
+import { PERIODS } from './data/periods';
 
 export const rugby = {
   key: 'rugby',
   name: 'Rugby union',
   // Veo's match data names it so (`sport: "rugby"`, checked 9 Nov 2026).
   sources: {veo: ['rugby']},
+  periods: PERIODS,
   catalogue: DEFS,
   legacy: LEGACY,
   legacyEvent,

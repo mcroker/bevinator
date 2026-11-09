@@ -5,6 +5,7 @@
    cover Veo's player). It only takes clicks while placing or calibrating,
    which also keeps them from reaching Veo's click-to-play. */
 
+import { endsWord, firstAttack, usualWords } from '../periods';
 import { addMapItem, type PitchPoint } from '../maps/interaction';
 import { activeMap } from '../maps/pitch';
 import { PITCH_H, PITCH_W } from '../maps/tools';
@@ -24,6 +25,9 @@ import { cleanCamera } from '../sanitize';
 import { attacksLeft } from '../track';
 import type { CameraSetup, PeriodNum } from '../types';
 
+// A phrase with its first letter in capitals, as a tip's sentence starts.
+const cap = (s: string) => s[0].toUpperCase()+s.slice(1);
+
 type Mode = 'off' | 'place' | 'cal' | 'track';
 
 /* Setup video, the calibration wizard: one step per spot to click, then
@@ -40,7 +44,7 @@ const STEPS: CalStep[] = [
   {key: 'left22', name: 'Left '+LM.name, short: LM.name+' ←', tip: 'Click anywhere on the '+LM.name+' on the camera\'s left.', target: [{x: 350, y: LM.y[0]}]},
   {key: 'right22', name: 'Right '+LM.name, short: LM.name+' →', tip: 'Click anywhere on the '+LM.name+' on the camera\'s right. One '+LM.name+' will do; both are more accurate.', target: [{x: 350, y: LM.y[1]}], optional: true},
   {key: 'touch', name: 'Near touchline', short: 'Touch', tip: 'Click on the near touchline, where the camera has panned to one side. Optional: it places across the pitch exactly.', target: [{x: 0, y: 250}, {x: 0, y: 950}], optional: true},
-  {key: 'attack', name: 'Direction of play', short: 'Attack', tip: 'Which way do we attack in the first half? The second half swaps.'},
+  {key: 'attack', name: 'Direction of play', short: 'Attack', tip: 'Which way do we attack in the first '+usualWords(1).noun+'? '+cap(endsWord())+'.'},
 ];
 
 export interface VideoPlace {
@@ -206,7 +210,7 @@ export function createVideoPlace(camera: CameraModel, player: Player, slug: stri
     if(s.key === 'attack'){
       row.appendChild(btn('← We attack left', {wiz: 'left'}, firstHalfLeft === true));
       row.appendChild(btn('We attack right →', {wiz: 'right'}, firstHalfLeft === false));
-      if(ko !== null) row.appendChild(btn('▶ Kick-off', {wiz: 'kickoff'}, false, 'Play from the first half\'s kick-off'));
+      if(ko !== null) row.appendChild(btn('▶ Kick-off', {wiz: 'kickoff'}, false, 'Play from the first '+usualWords(1).noun+'\'s kick-off'));
     } else {
       if(views.length > 1) row.appendChild(btn('Another view ('+(viewIx + 1)+'/'+views.length+')', {wiz: 'view'}, false, 'Another moment the camera looked there'));
       if(pts[s.key]) row.appendChild(btn('Clear', {wiz: 'clear'}, false, 'Take this point off'));
@@ -722,7 +726,7 @@ export function createVideoPlace(camera: CameraModel, player: Player, slug: stri
     }
 
     if(mode !== 'track' && !activeMap()){ say('Pick or add a map first.'); return; }
-    if(firstHalfLeft === null){ say('Set the H1 attack direction first (Setup), so a click lands at the right end.'); return; }
+    if(firstHalfLeft === null){ say('Set the '+firstAttack()+' direction first (Setup), so a click lands at the right end.'); return; }
     const c = calibration();
     // Ends change at half time.
     const left = attacksLeft(firstHalfLeft, halfNow());
@@ -824,7 +828,7 @@ export function createVideoPlace(camera: CameraModel, player: Player, slug: stri
   function setAttack(left: boolean){
     firstHalfLeft = left;
     setCamera({attack: left ? 'left' : 'right'});
-    say('In the first half we attack towards the camera\'s '+(left ? 'left' : 'right')+'; the second half swaps.');
+    say('In the first '+usualWords(1).noun+' we attack towards the camera\'s '+(left ? 'left' : 'right')+'; '+endsWord()+'.');
     bannerSig = '';
     paint();
   }
@@ -867,7 +871,7 @@ export function createVideoPlace(camera: CameraModel, player: Player, slug: stri
     togglePlace(){
       // Without the direction a click can't be put at the right end.
       if(mode !== 'place' && firstHalfLeft === null){
-        say('Press "H1 attack" to say which way we attack in the first half, then place on the video.');
+        say('Press "'+firstAttack()+'" to say which way we attack in the first '+usualWords(1).noun+', then place on the video.');
         return;
       }
       mode = mode === 'place' ? 'off' : 'place';

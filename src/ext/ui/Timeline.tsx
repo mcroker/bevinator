@@ -9,7 +9,7 @@
    moves every frame while following) is a transform set straight on the
    SVG, outside React, and only the zoom or the match re-renders. */
 
-import { periodNums, periodWords } from '../../periods';
+import { periodNums, periodWords, usualWords } from '../../periods';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { state } from '../../state';
 import { fmtClock, seekVideo } from '../../clock';
@@ -407,7 +407,7 @@ export function Timeline(){
         {ZOOMS.map(([name, s]) => <button key={name} className={(s == null ? span == null || span >= range : s === span && s < range) ? 'active' : ''} onClick={() => zoomTo(s)}>{name}</button>)}
       </span>
       <button className={'tl-follow'+(stacked ? ' active' : '')} disabled={!hs} onClick={() => setStacked(!stackedOn)}
-        title={hs ? 'Show the halves one above the other, each from its kick-off' : 'Needs the second half\'s start: Veo\'s Half start marker or Track\'s'}>Stack halves</button>
+        title={hs ? 'Show the '+usualWords(1).noun+'s one above the other, each from its kick-off' : 'Needs '+usualWords(2).start+': Veo\'s periods or Half start marker, or Track\'s'}>Stack {usualWords(1).noun}s</button>
       <button className={'tl-follow'+(gameOnly ? ' active' : '')} disabled={!game} onClick={() => setGame(!gameOn)}
         title={game ? 'Leave out the time before kick-off, at half-time and after full-time' : 'Needs a half\'s start: Veo\'s Half start marker or Track\'s'}>Game time only</button>
       <button className={'tl-follow'+(follow ? ' active' : '')} onClick={() => setFollow(!follow)}

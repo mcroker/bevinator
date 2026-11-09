@@ -19,12 +19,12 @@ import { MAPS } from './data/maps';
 import { CUES } from './data/cues';
 import { KEYS } from './data/keys';
 import { WORKFLOWS } from './data/workflows';
+import { PERIODS } from './data/periods';
 
 export const STUB = {
   key: 'stub',
   name: 'Stub ball',
-  // Four quarters, ends changing at half-time: the app on a count of periods that isn't two.
-  periods: {count: 4, swapEnds: 'half'},
+  periods: PERIODS,
   catalogue: DEFS,
   legacy: {},
   sections: SECTIONS,

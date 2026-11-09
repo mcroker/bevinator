@@ -3,6 +3,7 @@
    a window detached from it (panel.tsx); the docked one can be hidden,
    the detached one docked again. */
 
+import { periodList, usualWords } from '../../periods';
 import type { ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { state, type Tab, type View } from '../../state';
@@ -144,7 +145,7 @@ function Panel({controls}: {controls: PanelControls}){
       <header><div className="meta-inputs"><HalfToggle/></div></header>
       <ResumeNote/>
       <NowBar/>
-      <div className="viewnote">Match view — showing H1 and H2 combined. Tagging is disabled here because every event has to belong to a half; switch back to H1 or H2 to carry on tagging.</div>
+      <div className="viewnote">{'Match view — showing '+periodList('and')+' combined. Tagging is disabled here because every event has to belong to a '+usualWords(1).noun+'; switch back to '+periodList()+' to carry on tagging.'}</div>
       <div className={'lt-pass lt-pass-'+PASS_DEFS[v].kind}>
         {PASS_CARDS[v](edit)}
         {place === 'below' && <ListPane view={v} where="below"/>}

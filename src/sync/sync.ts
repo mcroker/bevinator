@@ -31,7 +31,7 @@ import { state, type ShareStatus, type View } from '../state';
 import { changed } from '../store';
 import { isSuggested } from '../catalogue';
 import { cleanCamera, cleanCard, cleanEvent, cleanIds, cleanItem, cleanLines, cleanMap, cleanMark, cleanSquad, cleanSummary, cleanTeamProgress, cleanVeoTimes, cleanDate, cleanSport, cleanTime, cleanWorkflow, cleanCapture } from '../sanitize';
-import { DEFAULT_SPORT, isPageSport, pageSport, type SportKey } from '../sports';
+import { DEFAULT_SPORT, isPageSport, matchSport, pageSport, type SportKey } from '../sports';
 import { snapshot } from '../persistence';
 import { observationKeys, refreshObservationsIfUntouched } from '../observations';
 import { applySharedClock, sharedClock, type SharedClock } from '../clock';
@@ -623,7 +623,9 @@ export async function uploadSaved(id: string, raw: Record<string, unknown>, veoS
    THE CLUB'S MATCHES
 ---------------------------------------------------------------- */
 
-export interface MatchSummary { id: string; team: string; opp: string; date: string; time: string; createdAt: number; updatedAt: number; createdBy: string; veoSlug: string }
+export interface MatchSummary { id: string; team: string; opp: string; date: string; time: string; createdAt: number; updatedAt: number; createdBy: string; veoSlug: string;
+  /** Its sport as stored (missing: the default; unknown kept as given). */
+  sport: string }
 
 /** The club's matches, newest first, as they change. By createdAt, which
     every match has (updatedAt came later). */
@@ -636,7 +638,7 @@ export function watchMatches(onList: (list: MatchSummary[]) => void, onError: (c
       onList(s.docs.map(x => {
         const createdAt = Number(x.get('createdAt')) || 0;
         return {id: x.id, team: str(x.get('team'), 80), opp: str(x.get('opp'), 80), date: cleanDate(x.get('date')), time: cleanTime(x.get('time')), createdAt,
-          updatedAt: Number(x.get('updatedAt')) || createdAt, createdBy: str(x.get('createdBy'), 120), veoSlug: str(x.get('veoSlug'), 120)};
+          updatedAt: Number(x.get('updatedAt')) || createdAt, createdBy: str(x.get('createdBy'), 120), veoSlug: str(x.get('veoSlug'), 120), sport: matchSport(x.get('sport'))};
       }));
     }, e => onError((e as {code?: string}).code || 'error'));
   }).catch(e => onError((e as {code?: string})?.code || 'error'));

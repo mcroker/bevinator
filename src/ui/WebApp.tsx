@@ -2,6 +2,7 @@
    match, with the tagging tabs, Review, Maps and Report. Any number of its
    windows can be open on one match (session/web.ts). */
 
+import { periodList, usualWords } from '../periods';
 import { state } from '../state';
 import { capture } from '../workflow';
 import { useStore } from './hooks';
@@ -27,7 +28,7 @@ export function WebApp(){
       <Header/>
       <MatchBar/>
       <div className="topstrip"><Scorebar/><TimeBar/></div>
-      <div className="viewnote">Match view — showing H1 and H2 combined. Tagging is disabled here because every event has to belong to a half; switch back to H1 or H2 to carry on tagging.</div>
+      <div className="viewnote">{'Match view — showing '+periodList('and')+' combined. Tagging is disabled here because every event has to belong to a '+usualWords(1).noun+'; switch back to '+periodList()+' to carry on tagging.'}</div>
       <Tabs/>
       <TagPanels/>
       <ReviewPanel active={state.tab === 'review'}/>

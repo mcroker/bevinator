@@ -3,7 +3,7 @@
    ext/passes.ts and the app's own modules, so they work the same docked
    on Veo's page and in a detached window. */
 
-import { periodWords } from '../../periods';
+import { firstAttack, periodWords, usualWords } from '../../periods';
 import { sportLocked } from '../../sportChoice';
 import { SPORT_KEYS, SPORTS } from '../../sports';
 import { useState, type ReactNode } from 'react';
@@ -107,7 +107,7 @@ export function SetupCard(){
         {cam?.calibrating ? 'Close video setup' : 'Setup video'}</button>
         <Info tip={word('setup.videoTip')}/></li>
       <Check ok={!!cam?.calibrated} title="Pitch calibration" text={cam?.calibrated ? 'Done'+(cam.points ? ' · '+cam.points+' of 5 points' : '') : cam ? word('setup.calibrationTodo') : noCam ? 'Not available: Veo gives no camera data for this recording' : 'Waiting for Veo\'s camera data…'}/>
-      <Check ok={!!cam?.attack} title="H1 attack direction" text={cam?.attack ? 'Towards the camera\'s '+cam.attack : cam ? 'Not set' : 'Needs Veo\'s camera data'}>
+      <Check ok={!!cam?.attack} title={firstAttack()+' direction'} text={cam?.attack ? 'Towards the camera\'s '+cam.attack : cam ? 'Not set' : 'Needs Veo\'s camera data'}>
         <button disabled={!cam} onClick={() => command('toggleAttack')}>Swap</button></Check>
       <li className="lt-chk-mode"><span className="ck">·</span><span className="ct">Workflow</span>
         <WorkflowPick/></li>
@@ -499,7 +499,7 @@ export function VideoMapBar(){
       <Info left tip={cam.calibrated ? 'Calibrated. Pause the video and click where it happened, using the tool picked below.'
         : 'Not calibrated yet: across the pitch is right, but along it can be a few metres out. Calibrate once per match.'}/>
       <button className={cam.attack === null ? 'needed' : ''} onClick={() => command('toggleAttack')}
-        title="Which end we attack in the first half, as the camera sees it. Maps are drawn with our attack going up.">H1 attack {cam.attack === null ? '?' : cam.attack === 'left' ? '←' : '→'}</button>
+        title={'Which end we attack in the first '+usualWords(1).noun+', as the camera sees it. Maps are drawn with our attack going up.'}>{firstAttack()} {cam.attack === null ? '?' : cam.attack === 'left' ? '←' : '→'}</button>
     </div>
     <p className="lt-vidmap-msg"><Msg k="vid"/></p>
   </div>;

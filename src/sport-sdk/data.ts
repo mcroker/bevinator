@@ -8,7 +8,7 @@
    (test/unit/sdk.test.ts checks). */
 
 export type {
-  BarTone, CueDef, GenTool, LegacyEvent, MatchCardDef, PlayerColumn, Sport, SportLogic, SportMaps, SportPitch, SportPlugin, WebCard, WebPanel, ZoneDef,
+  BarTone, CueDef, SportPeriods, GenTool, LegacyEvent, MatchCardDef, PlayerColumn, Sport, SportLogic, SportMaps, SportPitch, SportPlugin, WebCard, WebPanel, ZoneDef,
 } from '../sports/types';
 export type {
   AskField, AttrDef, DeadReason, Def, OutcomeDef, PTagDef, QuickDef, Rel, Restart, RestartHow, Section, Side, Step, Tone, When, WinnerDef,

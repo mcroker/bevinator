@@ -12,6 +12,18 @@ import type { ReportDef } from '../report/types';
 import type { Engine, Guess } from '../engines/types';
 import type { Why } from '../infer';
 import type { MarkerTool } from '../maps/tools';
+import type { PeriodWords } from '../periods';
+
+/** A sport's periods (Sport.periods). */
+export interface SportPeriods {
+  count: number;
+  /** Default: the count. */
+  max?: number;
+  /** Default 'each'. */
+  swapEnds?: 'each' | 'half';
+  /** Its own words for period n of count, where the count's aren't right (cricket's innings). */
+  words?: (n: number, count: number) => PeriodWords;
+}
 
 /** How a share is coloured in a bar (a metric's `bar`, report/metric.ts): ours, theirs, lighter. */
 export type BarTone = 'us' | 'us-light' | 'opp-light' | 'opp';
@@ -122,12 +134,13 @@ export interface CueDef<T extends string = string> {
 export interface Sport<T extends string = string, S extends string = string> {
   key: string;
   name: string;
-  /** Its periods: how many a match has, until its source says (default 2),
-      the most a match can have (`max`, default the count: extra time;
-      a stored period past it is dropped, sanitize.ts cleanPeriod), and
-      whether ends change every period or only at half-time (default
-      every period). Their words come from the count (src/periods.ts). */
-  periods?: {count?: number; max?: number; swapEnds?: 'each' | 'half'};
+  /** Its periods (its data/periods.ts): how many a match has until its
+      source says, the most it can have (extra time: a stored period past
+      it is dropped, sanitize.ts cleanPeriod; the source's starts are
+      capped there too), whether the ends change every period or only at
+      half-time, and, if its periods aren't called halves, quarters or
+      periods by their count (src/periods.ts), its own words for one. */
+  periods: SportPeriods;
   /** What video sources call it, by source (Veo's match data: `sport: "football"`), lower case: a recording's sport (sportFromSource). */
   sources?: Record<string, string[]>;
   /** Every event type: its outcomes, details, buttons, which pass takes it. */

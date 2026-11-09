@@ -19,7 +19,7 @@ const SHAPES: MarkerShape[] = ['triangle','diamond','rect','hept','cross','circl
 
 /** A period's number (stored as `half`): a whole number from 1 to the most the sport's matches have, else none. */
 export const cleanPeriod = (v: unknown): number | null => {
-  const p = sport().periods, most = p?.max ?? p?.count ?? 2;  // periods.ts periodMax (not imported: it reads state)
+  const p = sport().periods, most = p.max ?? p.count;  // periods.ts periodMax (not imported: it reads state)
   return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= most ? v : null;
 };
 

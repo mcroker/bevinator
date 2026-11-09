@@ -30,7 +30,7 @@ export const WINDOWS: Record<WinKind, WinDef> = {
     size: 'strip', menu: true, title: 'Live Tag timeline'},
   list: {name: 'Event list', tip: 'The tab\'s event list in its own window, following the pass on show', size: {width: 380, height: 1000}, menu: true, stepsAside: 'list', title: 'Live Tag list', followsPass: true},
   map: {name: 'Map', tip: 'The pitch maps: those drawn from the events placed, and your own', size: {width: 520, height: 900}, menu: true, title: 'Live Tag maps'},
-  stats: {name: 'Stats', tip: 'H1, H2 and the match side by side, kept up to date as you tag. Put it on a second screen.', size: {width: 760, height: 900}, menu: true, title: 'Live Tag stats'},
+  stats: {name: 'Stats', tip: 'Each period and the match side by side, kept up to date as you tag. Put it on a second screen.', size: {width: 760, height: 900}, menu: true, title: 'Live Tag stats'},
   keys: {name: 'Keys', tip: 'The keyboard shortcuts for the pass on show', size: {width: 380, height: 620}, menu: true, title: 'Live Tag keys', followsPass: true, fit: true},
   control: {name: 'Playback controls', tip: 'The time, half, whose ball and the video\'s buttons, in a small window of their own', size: {width: 480, height: 190}, menu: true, stepsAside: 'control', title: 'Live Tag playback', followsPass: true, fit: true},
 };

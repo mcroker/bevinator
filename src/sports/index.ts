@@ -19,6 +19,7 @@ import { rugby } from './rugby';
 import { soccer } from './soccer';
 import type { Sport, SportLogic, SportPlugin } from './types';
 
+export type { SportPeriods } from './types';
 export type { BarTone, CueDef, PlayerColumn, Sport, SportLogic, SportMaps, SportPitch, SportPlugin, ZoneDef } from './types';
 
 /** Every sport this build knows, by its key (state.sport). */
