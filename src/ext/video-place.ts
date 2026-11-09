@@ -22,7 +22,7 @@ import { changed, subscribe } from '../store';
 import { pushCamera } from '../sync/sync';
 import { cleanCamera } from '../sanitize';
 import { attacksLeft } from '../track';
-import type { CameraSetup } from '../types';
+import type { CameraSetup, PeriodNum } from '../types';
 
 type Mode = 'off' | 'place' | 'cal' | 'track';
 
@@ -97,7 +97,7 @@ export type OverlayFn = () => {y0?: number; y1?: number; colour?: string; words?
 /** A located event: where it was (and, a kick, where it landed), in map
     units with our attack up, as stored; its half says which end that is.
     `open`: the item open on a discrete pass, ringed and draggable. */
-export type VideoPin = {id: string; half: 1 | 2; pos?: PitchPoint; end?: PitchPoint; label: string; tone?: 'us' | 'opp'; open?: boolean};
+export type VideoPin = {id: string; half: PeriodNum; pos?: PitchPoint; end?: PitchPoint; label: string; tone?: 'us' | 'opp'; open?: boolean};
 export type PinsFn = () => VideoPin[];
 export type PinMove = (id: string, which: 'pos' | 'end', p: PitchPoint) => void;
 
@@ -107,7 +107,7 @@ export type ControlsFn = () => {key: string; label: string; on: boolean; title?:
 
 /** `kickOff`: the first half's start in video seconds, if Veo has it, so the
     direction step can show it. */
-export function createVideoPlace(camera: CameraModel, player: Player, slug: string, halfNow: () => 1 | 2, onChange: () => void,
+export function createVideoPlace(camera: CameraModel, player: Player, slug: string, halfNow: () => PeriodNum, onChange: () => void,
   kickOff: () => number | null = () => null): VideoPlace {
   // What's drawn over the picture needs the <video> itself.
   const findVideo = () => player.element?.() ?? null;
@@ -501,7 +501,7 @@ export function createVideoPlace(camera: CameraModel, player: Player, slug: stri
   }
 
   /* Map point (attack up) under a spot on the video, for the pin's half. */
-  function mapAt(uv: {u: number; v: number}, half: 1 | 2): PitchPoint | null {
+  function mapAt(uv: {u: number; v: number}, half: PeriodNum): PitchPoint | null {
     const v = findVideo();
     const g = v && firstHalfLeft !== null ? camera.toGround(v.currentTime, uv.u, uv.v) : null;
     if(!g) return null;

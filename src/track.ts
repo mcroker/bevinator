@@ -18,6 +18,7 @@ import { removeEvent, saveEdit, tagPlay } from './tagging';
 import { CENTRE_RESTART, DEAD_REASONS, RESTART_HOWS, STOPPAGE_KEYS, awardTypes, restartName, def, isSuggested, optionName, roleKey, winnerOf, type Restart, isRejected } from './catalogue';
 import { copyMark, noteUndo, undoGroup } from './undo';
 import { sport, type ZoneDef } from './sports';
+import { endsSwapped, periodCount, periodNums } from './periods';
 
 /* Why the ball went dead, and what restarts it: the catalogue's
    DEAD_REASONS. A penalty, free kick or handling error is also an event:
@@ -317,22 +318,23 @@ export function liveSpans(duration: number): {start: number; end: number}[] {
   return merged;
 }
 
-/** Game time as video spans: each half from its start to its end (Veo's
-    Half start / Half end markers, or Track's), padded 2 s either side.
-    Without an end a half runs to the next half's start; the first half
-    runs on to the end of the video until the second's start is known, so
-    Track can still play on to mark it. null when no half is marked. */
+/** Game time as video spans: each period from its start to its end (Veo's
+    periods or Half start / Half end markers, or Track's), padded 2 s either
+    side. Without an end a period runs to the next one's start; one before
+    the last runs on to the end of the video until the next one's start is
+    known, so Track can still play on to mark it. null when none is marked. */
 export function gameSpans(duration: number): {start: number; end: number}[] | null {
   const ps = marksIn('all').filter(m => m.kind === 'period');
   if(!ps.length) return null;
   const out: {start: number; end: number}[] = [];
-  for(const half of [1, 2] as const){
+  const count = periodCount();
+  for(const half of periodNums(count)){
     const s = ps.find(m => m.half === half && m.value === 'start');
     const e = ps.find(m => m.half === half && m.value === 'end' && (!s || m.t > s.t));
     const next = ps.find(m => m.half > half && m.value === 'start');
     if(!s && !e) continue;
     const start = s?.t ?? (out[out.length - 1]?.end ?? 0);
-    const end = !next && half === 1 ? duration : e?.t ?? next?.t ?? duration;
+    const end = !next && half < count ? duration : e?.t ?? next?.t ?? duration;
     if(end > start) out.push({start: Math.max(0, start - 2), end: Math.min(duration, end + 2)});
   }
   return out.length ? out : null;
@@ -389,7 +391,8 @@ export function markZoneKey(zone: ZoneKey, poss?: 'us' | 'opp'): string | null {
 
 /** Which way we attack on the camera in a half, given H1's (the extension's
     "H1 attack"): the ends change at half-time. */
-export const attacksLeft = (h1Left: boolean, half: PeriodNum) => h1Left === (half === 1);
+/** Whether we attack towards the camera's left in a period, from the first's (ends change as the sport says: endsSwapped). */
+export const attacksLeft = (h1Left: boolean, half: PeriodNum) => h1Left !== endsSwapped(half);
 const SNAP = 2; // seconds
 
 function markZoneNow(zone: ZoneKey, poss?: 'us' | 'opp', p?: {x: number; y: number}): string | null {

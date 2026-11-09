@@ -1,7 +1,8 @@
 import type { flowStats } from './stats';
 import type { EventType, Stoppage } from './catalogue';
 
-export type PeriodNum = 1 | 2;
+/** A period's number, from 1 (src/periods.ts: "half" is its name when there are two). */
+export type PeriodNum = number;
 export type Half = PeriodNum | 'all';
 
 export type { EventType } from './catalogue';

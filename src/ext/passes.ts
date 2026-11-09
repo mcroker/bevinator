@@ -5,6 +5,7 @@
    from it; anything that needs the video itself goes through the clock's
    time source or a command to the Veo tab (session/link.ts). */
 
+import { periodCount, periodNums, periodWords } from '../periods';
 import { state, type ListId, type MsgKey, type PlayFilter, type View } from '../state';
 import { changed } from '../store';
 import { say } from '../flash';
@@ -38,8 +39,8 @@ import { listItems, listOf, plainClip, reveal, rowKey, setListDefaults, shown, S
 import type { ClickFn, ControlsFn } from './video-place';
 import { use } from '../usage';
 
-/** The half the video is in, else the one being tagged. */
-export const halfNow = (): PeriodNum => videoHalf() ?? (state.currentHalf === 2 ? 2 : 1);
+/** The period the video is in, else the one being tagged. */
+export const halfNow = (): PeriodNum => videoHalf() ?? (state.currentHalf === 'all' ? 1 : state.currentHalf);
 const now = () => videoSeconds();
 
 /* Passes marked `wholeMatch` (Details, Stats) open on the whole match;
@@ -125,19 +126,21 @@ export const veoName = (m: TrackMark) => m.kind === 'period' ? 'Half '+m.value :
 
 /** Confirm's items still to do (its list through its filter). */
 const confirmTodo = (): Item[] => { const d = discreteOf('confirm'); return d ? d.items().filter(d.todo) : []; };
-/* ---- the halves (Confirm's head) ----
-   Which half a moment is in decides which way we attack, so whose every
-   try, conversion and set piece is. Veo doesn't always mark the halves:
+/* ---- the periods (Confirm's head) ----
+   Which period a moment is in decides which way we attack, so whose every
+   try, conversion and set piece is. Veo doesn't always mark them:
    Confirm asks for any whistle missing, before the rest, and marks it
    where the video is (Trace's period marks, as its half button). */
 export type HalfWhistle = {half: PeriodNum; value: 'start' | 'end'; name: string};
-const WHISTLES: HalfWhistle[] = [
-  {half: 1, value: 'start', name: 'H1 start'}, {half: 1, value: 'end', name: 'Half-time'},
-  {half: 2, value: 'start', name: 'H2 start'}, {half: 2, value: 'end', name: 'Full-time'},
-];
+/** Every period's start and end, named for how many there are (H1 start, Half-time, …). */
+const whistles = (): HalfWhistle[] => periodNums().flatMap(n => {
+  const w = periodWords(n);
+  return [{half: n, value: 'start' as const, name: w.start}, {half: n, value: 'end' as const, name: w.end}];
+});
 /** Each whistle, with its mark (Veo's, to confirm, or Trace's) if there is one, and roughly where to look if not. */
 export function halfWhistles(){
-  const ws = WHISTLES.map(w => ({...w, mark: marksIn(w.half).find(m => m.kind === 'period' && m.value === w.value), near: whistleNear(w)}));
+  const breaks = breaksNear(), count = periodCount();
+  const ws = whistles().map(w => ({...w, mark: marksIn(w.half).find(m => m.kind === 'period' && m.value === w.value), near: whistleNear(w, breaks, count)}));
   // Not before the whistle before it: the video must be past it to mark this one.
   return ws.map((w, i) => ({...w, after: ws.slice(0, i).map(x => x.mark?.t).filter((t): t is number => t != null).pop()}));
 }
@@ -146,20 +149,26 @@ export function markWhistle(w: HalfWhistle){
   const m = markPeriod(w.value, w.half);
   if(m) say('confirm', markLabel(m));
 }
-/* Where to look: round Veo's other markers. Half-time is the longest gap
-   between them (over 5 min), the match round them; a kick-off comes a
-   while before the first set piece, so 2 min before. */
+/* Where to look: round Veo's other markers. The breaks between periods
+   are the longest gaps between them (over 5 min each), one fewer than the
+   periods, in time order; the match round them. A kick-off comes a while
+   before the first set piece, so 2 min before. */
 const BREAK = 300;
-function whistleNear(w: HalfWhistle): number | undefined {
+type Breaks = {ts: number[]; gaps: number[]};
+function breaksNear(): Breaks {
   const ts = state.external.filter(m => m.kind !== 'period').map(m => m.t).sort((a, b) => a - b);
+  // Each gap by the index of the marker after it, the longest first.
+  const gaps = ts.slice(1).map((t, i) => ({at: i + 1, len: t - ts[i]})).filter(g => g.len > BREAK)
+    .sort((a, b) => b.len - a.len).slice(0, Math.max(0, periodCount() - 1)).map(g => g.at).sort((a, b) => a - b);
+  return {ts, gaps};
+}
+function whistleNear(w: HalfWhistle, {ts, gaps}: Breaks, count: number): number | undefined {
   if(ts.length < 2) return undefined;
-  let gap = 0, at = 0;
-  for(let i = 1; i < ts.length; i++) if(ts[i] - ts[i - 1] > gap){ gap = ts[i] - ts[i - 1]; at = i; }
-  const brk = gap > BREAK;
   if(w.half === 1 && w.value === 'start') return Math.max(0, ts[0] - 120);
-  if(w.half === 2 && w.value === 'end') return ts[ts.length - 1] + 30;
-  if(!brk) return undefined;
-  return w.value === 'end' ? ts[at - 1] + 30 : Math.max(0, ts[at] - 120);
+  if(w.half === count && w.value === 'end') return ts[ts.length - 1] + 30;
+  // Every break found, so the n-th is the one after period n.
+  if(gaps.length !== count - 1) return undefined;
+  return w.value === 'end' ? ts[gaps[w.half - 1] - 1] + 30 : Math.max(0, ts[gaps[w.half - 2]] - 120);
 }
 
 export { suggestedLabel };
@@ -782,8 +791,8 @@ function halfEnd(msg: MsgKey){
   const half = halfNow();
   const m = markPeriod('end');
   if(m) say(msg, markLabel(m));
-  // No half markers from Veo: tagging moves on to the second half.
-  if(half === 1 && !periodsKnown(getVideo()?.periodStarts ?? [])) setHalf(2);
+  // No period markers from Veo: tagging moves on to the next period.
+  if(half < periodCount() && !periodsKnown(getVideo()?.periodStarts ?? [])) setHalf(half + 1);
 }
 
 /* Trace is kept to the minimum at speed: the ball dead (why is worked
@@ -822,13 +831,13 @@ function trackAdds(): AddBtn[] {
 function halfButton(half: PeriodNum, msg: MsgKey): AddBtn {
   const t = now(), marks = marksIn(half);
   const last = marks.filter(m => m.kind === 'period' && m.t <= t).pop();
-  const end = half === 2 ? 'Full-time' : 'Half-time';
-  if(last?.value === 'end') return {id: 'half', label: end, on: true, disabled: true, title: 'This half is over'};
+  const w = periodWords(half), end = w.end, start = w.noun[0].toUpperCase()+w.noun.slice(1)+' start';
+  if(last?.value === 'end') return {id: 'half', label: end, on: true, disabled: true, title: 'This '+w.noun+' is over'};
   if(last || marks.some(m => m.kind === 'zone' && m.t <= t))
-    return {id: 'half', label: end, run: () => halfEnd(msg), title: 'The final whistle of this half: ball dead, clock stopped'};
+    return {id: 'half', label: end, run: () => halfEnd(msg), title: 'The final whistle of this '+w.noun+': ball dead, clock stopped'};
   const later = marks.find(m => m.kind === 'period' && m.value === 'start');
-  return later ? {id: 'half', label: 'Half start', disabled: true, title: 'This half starts at H'+half+' '+later.time+': ⇆ in the list below moves it'}
-    : {id: 'half', label: 'Half start', run: () => { const m = markPeriod('start'); if(m) say(msg, markLabel(m)); }, title: 'The start of this half: ball live, clock running (the first click on the ball does this too)'};
+  return later ? {id: 'half', label: start, disabled: true, title: 'This '+w.noun+' starts at '+w.short+' '+later.time+': ⇆ in the list below moves it'}
+    : {id: 'half', label: start, run: () => { const m = markPeriod('start'); if(m) say(msg, markLabel(m)); }, title: 'The start of this '+w.noun+': ball live, clock running (the first click on the ball does this too)'};
 }
 
 /** What can be added on each pass, at the video's time. */

@@ -12,8 +12,11 @@ describe('loaded data is untrusted', () => {
     expect(validId(NaN)).toBeNull();
   });
 
-  test('an event needs an id, a half and a known type', () => {
+  test('an event needs an id, a period and a known type', () => {
     expect(cleanEvent({id: 1, type: 'tackle', half: 1, time: '01:00'})).toEqual({id: '1', type: 'tackle', half: 1, time: '01:00'});
+    // A period's number: a whole number from 1 to the sport's most (rugby's two).
+    expect(cleanEvent({id: 1, type: 'tackle', half: 0, time: '01:00'})).toBeNull();
+    expect(cleanEvent({id: 1, type: 'tackle', half: 1.5, time: '01:00'})).toBeNull();
     expect(cleanEvent({id: 1, type: 'tackle', half: 3, time: '01:00'})).toBeNull();
     expect(cleanEvent({id: 'a b', type: 'tackle', half: 1})).toBeNull();
     expect(cleanEvent({id: 1, type: 'noSuchType', half: 1})).toBeNull();

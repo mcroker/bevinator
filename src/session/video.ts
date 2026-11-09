@@ -63,7 +63,10 @@ export function videoNow(): number {
    half's kick-off), the way analysts talk about a game. With no half
    markers it is plain video time. */
 export function periodOf(t: number, starts: number[]): PeriodNum {
-  return starts.length > 1 && t >= starts[1] ? 2 : 1;
+  // The last period started by then (any number of them: src/periods.ts).
+  let n = 1;
+  starts.forEach((s, i) => { if(t >= s) n = i + 1; });
+  return n;
 }
 
 /* Both "Half start" markers are needed to tell the halves apart. With

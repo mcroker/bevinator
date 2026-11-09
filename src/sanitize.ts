@@ -17,10 +17,16 @@ const word = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9]{1,40}$/.test
 const colour = (v: unknown) => typeof v === 'string' && /^#[0-9A-Fa-f]{6}$/.test(v) ? v : '#E8452C';
 const SHAPES: MarkerShape[] = ['triangle','diamond','rect','hept','cross','circle'];
 
+/** A period's number (stored as `half`): a whole number from 1 to the most the sport's matches have, else none. */
+export const cleanPeriod = (v: unknown): number | null => {
+  const p = sport().periods, most = p?.max ?? p?.count ?? 2;  // periods.ts periodMax (not imported: it reads state)
+  return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= most ? v : null;
+};
+
 export function cleanEvent(raw: unknown, id?: string): TagEvent | null {
   if(!isObj(raw)) return null;
   const eid = validId(id ?? raw.id);
-  const half = raw.half === 1 || raw.half === 2 ? raw.half : null;
+  const half = cleanPeriod(raw.half);
   // Before v14 the outcome was part of the type (lineoutWon).
   const legacy = typeof raw.type === 'string' && Object.hasOwn(LEGACY, raw.type) ? LEGACY[raw.type] : null;
   const type = legacy ? legacy.type : raw.type;
@@ -122,7 +128,7 @@ export function cleanMark(raw: unknown, id?: string): TrackMark | null {
   if(!isObj(raw)) return null;
   const mid = validId(id ?? raw.id);
   const kind = raw.kind as TrackMark['kind'];
-  const half = raw.half === 1 || raw.half === 2 ? raw.half : null;
+  const half = cleanPeriod(raw.half);
   const t = num(raw.t, 0, 1e6);
   if(!mid || !half || t === null || !Object.hasOwn(MARK_VALUES, kind) || !MARK_VALUES[kind].includes(raw.value as string)) return null;
   const m: TrackMark = {id: mid, kind, value: raw.value as string, half, t,

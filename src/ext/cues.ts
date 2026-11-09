@@ -3,6 +3,7 @@
    host (host.ts), the harness and the tests' simulated Veo all run the
    same code, whichever source it is. */
 
+import { periodMax } from '../periods';
 import { state } from '../state';
 import { fmtClock } from '../clock';
 import { patchEvent, putMark } from '../sync/sync';
@@ -30,19 +31,24 @@ export function cueAt(c: Cue): number {
    otherwise set the halves; at their corrected time. */
 export const cuePeriodStarts = (cs: Cue[]) =>
   cs.filter(c => c.kind === 'halfStart' && !!c.id && !state.dismissed.includes(c.id)).map(cueAt).sort((a, b) => a - b);
-/** Trace's own Half start for a half (its button, or the half's first click). */
+/** Trace's own start of a period (its button, or the period's first click). */
 export const ownStart = (h: PeriodNum) => state.marks.filter(m => m.kind === 'period' && m.value === 'start' && m.half === h).map(m => m.t).sort((a, b) => a - b)[0];
-/* Where the halves start: the source's two half starts, else Trace's own
-   second-half start with whichever first-half start there is (the
-   source's before it, else Trace's, else the video's start). Without it,
-   every cue counted as the first half's, so a second-half try was read
-   with the first half's attack and given to the wrong side. */
+/* Where the periods start: the source's starts (two or more), else Trace's
+   own starts of the later periods with whichever first-period start there
+   is (the source's before them, else Trace's, else the video's start).
+   Without them, every cue counted as the first period's, so a
+   second-half try was read with the first half's attack and given to the
+   wrong side. */
 export function periodStarts(cs = currentCues()): number[] {
-  const src = cuePeriodStarts(cs);
+  // No more than the sport's matches have: a stray start past them (a
+  // marker still to reject) leaves the periods as they were.
+  const src = cuePeriodStarts(cs).slice(0, periodMax());
   if(periodsKnown(src)) return src;
-  const h2 = ownStart(2);
-  if(h2 == null) return src;
-  return [src.find(t => t < h2) ?? ownStart(1) ?? 0, h2];
+  // Trace's own starts of the periods after the first, in order, as far as they go.
+  const later: number[] = [];
+  for(let n = 2; n <= periodMax(); n++){ const t = ownStart(n); if(t == null) break; later.push(t); }
+  if(!later.length) return src;
+  return [src.find(t => t < later[0]) ?? ownStart(1) ?? 0, ...later];
 }
 
 /** For the windows (queues, the timeline, jumps): every cue, at its

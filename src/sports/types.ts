@@ -122,6 +122,12 @@ export interface CueDef<T extends string = string> {
 export interface Sport<T extends string = string, S extends string = string> {
   key: string;
   name: string;
+  /** Its periods: how many a match has, until its source says (default 2),
+      the most a match can have (`max`, default the count: extra time;
+      a stored period past it is dropped, sanitize.ts cleanPeriod), and
+      whether ends change every period or only at half-time (default
+      every period). Their words come from the count (src/periods.ts). */
+  periods?: {count?: number; max?: number; swapEnds?: 'each' | 'half'};
   /** What video sources call it, by source (Veo's match data: `sport: "football"`), lower case: a recording's sport (sportFromSource). */
   sources?: Record<string, string[]>;
   /** Every event type: its outcomes, details, buttons, which pass takes it. */

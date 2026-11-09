@@ -2,7 +2,7 @@ import { oppName, state, teamName } from './state';
 import { changed, subscribe } from './store';
 import { FILE_FORMAT, FILE_FORMATS_ACCEPTED, FILE_VERSION, STORAGE_KEY } from './constants';
 import type { PitchMap, Snapshot, TagEvent, TrackMark } from './types';
-import { cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanProgress, cleanSquad, cleanSummary, cleanVeoTimes, cleanDate, cleanTime } from './sanitize';
+import { cleanCamera, cleanCard, cleanEvent, cleanGenInDeck, cleanIds, cleanLines, cleanMap, cleanMark, cleanName, cleanProgress, cleanSquad, cleanSummary, cleanVeoTimes, cleanDate, cleanTime, cleanPeriod } from './sanitize';
 import { DEFAULT_SPORT, isPageSport, knownSport, matchSport, pageSport, SPORTS, type SportKey } from './sports';
 import { validId } from './ids';
 import { toggleClock } from './clock';
@@ -70,7 +70,7 @@ export function applySnapshot(st: Partial<Snapshot>): boolean {
   state.clockSeconds = typeof st.clockSeconds === 'number' && st.clockSeconds > 0 ? st.clockSeconds : 0;
   state.team = cleanName(st.team);
   state.opp = cleanName(st.opp);
-  setHalf(st.currentHalf === 'all' ? 'all' : st.currentHalf === 2 ? 2 : 1, true);
+  setHalf(st.currentHalf === 'all' ? 'all' : cleanPeriod(st.currentHalf) ?? 1, true);
   state.tagMode = st.tagMode === 'detailed' ? 'detailed' : 'quick';
   ({workflow: state.workflow, custom: state.custom} = readWorkflow(st.workflow, st.custom, st.playerTypes));
   state.genInDeck = cleanGenInDeck(st.genInDeck);

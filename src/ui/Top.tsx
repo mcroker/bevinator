@@ -1,6 +1,7 @@
 /* The top of the app: names and half, the resume prompt, the
    score, the time bar; the tabs; and the undo bar at the bottom. */
 
+import { periodNums, periodWords } from '../periods';
 import { useState } from 'react';
 import { state, TABS, type Tab } from '../state';
 import type { Half } from '../types';
@@ -35,8 +36,7 @@ export function NameInputs(){
 export function HalfToggle(){
   const pick = (h: Half) => setHalf(h);
   return <div className="half-toggle">
-    <button className={state.currentHalf === 1 ? 'active' : ''} onClick={() => pick(1)}>H1</button>
-    <button className={state.currentHalf === 2 ? 'active' : ''} onClick={() => pick(2)}>H2</button>
+    {periodNums().map(n => <button key={n} className={state.currentHalf === n ? 'active' : ''} onClick={() => pick(n)}>{periodWords(n).short}</button>)}
     <button id="allbtn" className={state.currentHalf === 'all' ? 'active' : ''} onClick={() => pick('all')}>Match</button>
   </div>;
 }
