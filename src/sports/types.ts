@@ -5,7 +5,7 @@
 
 import type { DeadReason, Def, RestartHow, Section } from '../catalogue';
 import type { WordKey } from '../words';
-import type { CardTeam, Capture, MatchCard, MatchStats, Observations, PitchMap, Preset, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
+import type { CardTeam, Capture, MarkerShape, MatchCard, MatchStats, Observations, PitchMap, Preset, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
 import type { Counter } from '../stats';
 import type { Metric } from '../report/metric';
 import type { ReportDef } from '../report/types';
@@ -30,6 +30,8 @@ export interface ZoneDef {
   territory?: true;
   /** Getting the ball into it is an entry for this side (rugby's 22s). */
   entry?: 'us' | 'opp';
+  /** Its word on the pad's location key, after our end's or theirs's colour ("Red 22"). */
+  pad: string;
 }
 
 /** The pitch, in map units: 700 across by 1200 long (maps/tools.ts
@@ -46,12 +48,17 @@ export interface SportPitch {
   landmark: {name: string; metres: number; y: [number, number]};
 }
 
-/** Pitch maps drawn by hand. */
+/** A symbol on the maps drawn from the events: its key (stored on their items), name and look. */
+export interface GenTool { key: string; name: string; shape?: MarkerShape; colour: string }
+
+/** Pitch maps: those drawn by hand, and the symbols of those drawn from the events. */
 export interface SportMaps {
   /** The markers to place (their keys are stored in maps). */
   markers: MarkerTool[];
   /** The maps a new match starts with, by name. */
   defaults: string[];
+  /** The symbols its generated maps use (its code's `generatedMaps`), for their names in keys and labels. */
+  generated: GenTool[];
 }
 
 /** A card on one of the web build's tagging tabs (ui/TagPanels.tsx): its
@@ -129,8 +136,8 @@ export interface Sport<T extends string = string, S extends string = string> {
   words: Record<WordKey, string>;
   /** The web build's tagging tabs, by section. */
   webPanels: Partial<Record<Section, WebPanel>>;
-  /** The dev harness's fake Veo markers (src/dev/harness.tsx): Veo's labels, at video seconds. */
-  harnessMarkers: {label: string; seconds: number}[];
+  /** For developing it: the dev harness's fake Veo markers (src/dev/harness.tsx), Veo's labels at video seconds. */
+  dev?: {harnessMarkers?: {label: string; seconds: number}[]};
   /** Why the ball goes dead, and how play restarts after each by the laws,
       most likely first (Check, infer.ts deadReasons). */
   deadReasons: Record<S, DeadReason>;

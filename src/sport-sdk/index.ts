@@ -27,9 +27,6 @@ export type { Engine, EngineId, Guess, Made, Rule } from '../engines/types';
 // Numbers and how reports show them.
 export type { Counter } from '../stats';
 export { NONE, or, pc, plural, signed } from '../report/format';
-// The maps drawn from the events.
-export { registerToolNames } from '../maps/tools';
-export type { GenTool } from '../maps/generated';
 
 /** The match's events, as they are now (read only: a sport changes the
     match only through what its hooks return). */

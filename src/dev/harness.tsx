@@ -53,7 +53,7 @@ const fakePlayer: Player = {
 /* Veo's page, as far as a source goes: the sport's sample markers
    (sports/rugby/index.ts) through Veo's own reading of them (veoCue:
    kinds, ids and delays as Veo's). */
-const MARKERS = sport().harnessMarkers;
+const MARKERS = sport().dev?.harnessMarkers ?? [];
 const today = new Date();
 const FAKE: VideoSource = {
   id: 'veo', name: 'Veo',

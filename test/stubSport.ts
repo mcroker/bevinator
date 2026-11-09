@@ -63,17 +63,16 @@ export const STUB = {
   // Its own letters for its own Tag buttons.
   keys: {pass: 'p', score: 'T'},
   webPanels: {},
-  harnessMarkers: [],
   deadReasons: {other: {name: 'Other', restarts: [['play', 'any']]}},
   restarts: {kickOff: {name: 'kick-off', kind: 'restartKick', centre: true}},
   zones: [
-    {key: 'oppHalf', name: 'Their half', from: 0, to: 600, tone: 'us', territory: true},
-    {key: 'ourHalf', name: 'Our half', from: 600, to: 1200, tone: 'opp'},
+    {key: 'oppHalf', name: 'Their half', from: 0, to: 600, tone: 'us', territory: true, pad: 'half'},
+    {key: 'ourHalf', name: 'Our half', from: 600, to: 1200, tone: 'opp', pad: 'half'},
   ],
   workflows: {simple: capture, default: capture, full: capture},
   pitch: {markings: () => '', lines: {across: [600], along: []}, landmark: {name: 'Line', metres: 20, y: [400, 800]}},
   // Veo's Goal marker: a score, its side from the camera else who had the ball.
   cues: {goal: {label: 'Goal', group: 'goal', delay: 2, type: 'score', id: 'goal', near: 30, side: {}}},
-  maps: {markers: [{key: 'spot', name: 'Spot', shape: 'circle', colour: '#000000'}], defaults: ['Scores']},
+  maps: {markers: [{key: 'spot', name: 'Spot', shape: 'circle', colour: '#000000'}], defaults: ['Scores'], generated: []},
   logic: async () => logic,
 } satisfies SportPlugin<StubType, StubStoppage, StubStats>;

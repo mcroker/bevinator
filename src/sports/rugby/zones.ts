@@ -5,8 +5,8 @@
 import type { ZoneDef } from '../../sport-sdk/data';
 
 export const ZONES: ZoneDef[] = [
-  {key: 'opp22', name: 'Opp 22', from: 100, to: 320, tone: 'us', territory: true, entry: 'us'},
-  {key: 'oppHalf', name: 'Opp half', from: 320, to: 600, tone: 'us-light', territory: true},
-  {key: 'ourHalf', name: 'Our half', from: 600, to: 880, tone: 'opp-light'},
-  {key: 'our22', name: 'Our 22', from: 880, to: 1100, tone: 'opp', entry: 'opp'},
+  {key: 'opp22', name: 'Opp 22', from: 100, to: 320, tone: 'us', territory: true, entry: 'us', pad: '22'},
+  {key: 'oppHalf', name: 'Opp half', from: 320, to: 600, tone: 'us-light', territory: true, pad: 'half'},
+  {key: 'ourHalf', name: 'Our half', from: 600, to: 880, tone: 'opp-light', pad: 'half'},
+  {key: 'our22', name: 'Our 22', from: 880, to: 1100, tone: 'opp', entry: 'opp', pad: '22'},
 ];

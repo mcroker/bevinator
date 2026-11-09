@@ -50,10 +50,6 @@ export function defaultMaps(): PitchMap[] {
   return sport().maps.defaults.map(newMap);
 }
 
-/* Names for the generated maps' symbols (the sport's, sports/<sport>/generated.ts), which can't
-   be imported here: tools.ts stays free of state. */
-const GEN_NAMES: Record<string, string> = {};
-export function registerToolNames(names: Record<string, string>){ Object.assign(GEN_NAMES, names); }
 
 export function toolLabel(key: string): string {
   const m = MARKER_TOOLS.find(t=>t.key===key); if(m) return m.name;
@@ -65,7 +61,8 @@ export function toolLabel(key: string): string {
 export function keyLabel(key: string): string {
   const m = MARKER_TOOLS.find(t=>t.key===key); if(m) return m.name;
   const l = LINE_TOOLS.find(t=>t.key===key); if(l) return l.name;
-  return GEN_NAMES[key] ?? key;
+  // The generated maps' symbols (the sport's `maps.generated`).
+  return sport().maps.generated.find(t => t.key === key)?.name ?? key;
 }
 
 export function isLineTool(key: string){ return LINE_TOOLS.some(t=>t.key===key); }

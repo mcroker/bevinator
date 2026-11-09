@@ -1056,7 +1056,10 @@ function discretePad(view: View): PadKey[] {
      Kick (Scan for the restart in its place after a score). The key
      before it is blank.
    A key that means nothing just now is blank, in its place. */
-const ZONE_WORD: Record<string, string> = {our22: 'Red 22', ourHalf: 'Red half', oppHalf: 'Blue half', opp22: 'Blue 22'};
+/* A zone on the pad: its side's colour (our end red, theirs blue, by its
+   `tone`) and its own word ("Red 22"). */
+const zoneOurs = (z: ZoneKey) => zoneDef(z)?.tone.startsWith('opp') ?? false;
+const zoneWord = (z: ZoneKey) => (zoneOurs(z) ? 'Red ' : 'Blue ')+(zoneDef(z)?.pad ?? z);
 const POSS_WORD = {us: 'Blue', opp: 'Red'};
 type Pick = NonNullable<typeof state.tracePick>;
 /** Half of a position held on the pad, waiting for the other half: only
@@ -1091,7 +1094,7 @@ function tracePad(): PadKey[] {
   const word = (p: 'us' | 'opp') => p === 'us' ? 'our' : 'their';
   if(fresh){
     const then = (what: string) => pick ? '' : ' (then '+what+')';
-    const zones: AddBtn[] = order.map(z => ({id: 'zone-'+z, label: ZONE_WORD[z], tone: z.startsWith('our') ? 'opp' : 'us',
+    const zones: AddBtn[] = order.map(z => ({id: 'zone-'+z, label: zoneWord(z), tone: zoneOurs(z) ? 'opp' : 'us',
       on: pick?.zone === z, title: zoneName(z)+then('whose ball'), run: () => choose({zone: z})}));
     // With the ball dead, a side pressed first is the restart: live at once,
     // their ball where it stopped, playing on (a location after moves it).
@@ -1107,7 +1110,7 @@ function tracePad(): PadKey[] {
   // In play: the ball's zone now, and whose it is.
   const at = c.zone;
   const poss = c.poss;
-  const zones: AddBtn[] = order.map(z => ({id: 'zone-'+z, label: ZONE_WORD[z], tone: z.startsWith('our') ? 'opp' : 'us',
+  const zones: AddBtn[] = order.map(z => ({id: 'zone-'+z, label: zoneWord(z), tone: zoneOurs(z) ? 'opp' : 'us',
     on: at === z, title: zoneName(z)+(poss ? ', still '+word(poss)+' ball' : ''), run: () => mark(z, poss)}));
   const side = (p: 'us' | 'opp'): AddBtn => ({id: 'poss-'+p, label: POSS_WORD[p], tone: p, usage: 'poss-'+p,
     on: poss === p, disabled: !at, title: !at ? 'Press a location first' : word(p)+' ball here',

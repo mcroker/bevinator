@@ -6,12 +6,12 @@
    per-person choice (genInDeck). */
 
 import { state } from '../state';
-import type { MarkerShape, PitchMap } from '../types';
+import type { PitchMap } from '../types';
 import { isSuggested, locateSteps } from '../catalogue';
 import { sportLogic } from '../sports';
 
 /** A generated map's symbol: its key name and look. */
-export interface GenTool { key: string; name: string; shape?: MarkerShape; colour: string }
+export type { GenTool } from '../sports/types';
 
 export const isGenerated = (id: string | null | undefined) => !!id && id.startsWith('gen-');
 

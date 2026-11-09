@@ -2,21 +2,9 @@
    (from → to), goal kicks (made / missed), penalties, ours and conceded
    (by the option taken) and restarts (where they landed). */
 
-import { attrOf, eventSide, registerToolNames, type MapItem, type PitchMap, type TagEvent, type GenTool } from '../../sport-sdk';
+import { attrOf, eventSide, type MapItem, type PitchMap, type TagEvent } from '../../sport-sdk';
 
-/* Their key names and looks; tools.ts looks names up here too. */
-export const GEN_TOOLS: GenTool[] = [
-  {key: 'goalMade', name: 'Goal kick made', shape: 'circle', colour: '#4EA72E'},
-  {key: 'goalMissed', name: 'Goal kick missed', shape: 'cross', colour: '#FF0000'},
-  {key: 'penShot', name: 'Penalty: shot at goal', shape: 'hept', colour: '#4EA72E'},
-  {key: 'penKick', name: 'Penalty: kick to touch', shape: 'hept', colour: '#156082'},
-  {key: 'penTap', name: 'Penalty: tap', shape: 'hept', colour: '#E97132'},
-  {key: 'penScrum', name: 'Penalty: scrum', shape: 'hept', colour: '#A02B93'},
-  {key: 'restartUs', name: 'Our restart landed', shape: 'circle', colour: '#156082'},
-  {key: 'restartOpp', name: 'Their restart landed', shape: 'circle', colour: '#E97132'},
-];
-
-registerToolNames(Object.fromEntries(GEN_TOOLS.map(t => [t.key, t.name])));
+import { GEN_TOOLS } from './maps';
 
 const tool = (key: string) => GEN_TOOLS.find(t => t.key === key)!;
 const marker = (e: TagEvent, key: string, p: {x: number; y: number}): MapItem =>
