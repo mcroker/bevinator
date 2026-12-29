@@ -4,7 +4,7 @@ Team vs Opposition
 
 -- HALF 1 --
 
-(6 events still to review: percentages count reviewed events only)
+(5 events still to review: percentages count reviewed events only)
 
 MATCH FLOW (from Trace)
   Possession: 84% (our share of ball-in-play time: 26:41 to 05:09)
@@ -17,6 +17,7 @@ SCORING
   Tries: 1 – 0 (ours – theirs)
   Team Points: 7 (1T 1C 0P)
   Opposition Points: 0 (0T 0C 0P)
+  Goal Kicking: 100% (1 of 1 made)
 
 DEFENCE
   Tackle Success: 50% (1/2 made)
@@ -97,7 +98,7 @@ KICKING
 
 -- FULL MATCH --
 
-(8 events still to review: percentages count reviewed events only)
+(7 events still to review: percentages count reviewed events only)
 
 MATCH FLOW (from Trace)
   Possession: 85% (our share of ball-in-play time: 59:07 to 10:06)
@@ -110,6 +111,7 @@ SCORING
   Tries: 1 – 1 (ours – theirs)
   Team Points: 7 (1T 1C 0P)
   Opposition Points: 5 (1T 0C 0P)
+  Goal Kicking: 100% (1 of 1 made)
 
 DEFENCE
   Tackle Success: 50% (2/4 made)
@@ -161,8 +163,7 @@ KICKING
 [06:40] H1 — 22m Entry · entered by us · carried
 [08:20] H1 — Carry · to review
 [09:03] H1 — Try · scored by us
-[10:03] H1 — Conversion · Made · kicked by us
-[10:03] H1 — Goal kick · to review · Conversion
+[10:03] H1 — Goal kick · Made · kicked by us · Conversion
 [11:30] H1 — Advantage · to them
 [11:40] H1 — Free Kick · Tap
 [14:03] H1 — Lineout · thrown by us · won by them

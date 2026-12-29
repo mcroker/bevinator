@@ -21,8 +21,8 @@ export function rugbyGeneratedMaps(evs: TagEvent[]): PitchMap[] {
   const maps: PitchMap[] = [
     {id: 'gen-kicks', name: 'Kicks from hand', items: evs.filter(e => e.type === 'kick' && e.pos && e.end).map((e): MapItem =>
       ({id: 'g'+e.id, kind: 'line', tool: 'kick', colour: '#0D1B2A', x1: e.pos!.x, y1: e.pos!.y, x2: e.end!.x, y2: e.end!.y}))},
-    // Ours: goal kicks, and conversions placed in Confirm or Details.
-    {id: 'gen-goals', name: 'Goal kicks', items: evs.filter(e => (e.type === 'goalKick' || (e.type === 'conversion' && attrOf(e, 'side') === 'us')) && e.pos && e.outcome)
+    // Ours, placed in Confirm or Details.
+    {id: 'gen-goals', name: 'Goal kicks', items: evs.filter(e => e.type === 'goalKick' && attrOf(e, 'side') === 'us' && e.pos && e.outcome)
       .map(e => marker(e, e.outcome === 'made' ? 'goalMade' : 'goalMissed', e.pos!))},
     pens('gen-pens', 'Our penalties', 'opp'),
     pens('gen-pens-conceded', 'Penalties conceded', 'us'),

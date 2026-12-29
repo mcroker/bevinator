@@ -165,8 +165,8 @@
       },
       {
         "1": {
-          "value": "—",
-          "sub": "goal kicks placed in Details"
+          "value": "100%",
+          "sub": "1 of 1 made"
         },
         "2": {
           "value": "—",
@@ -175,8 +175,8 @@
         "key": "goals",
         "label": "Goal Kicking",
         "all": {
-          "value": "—",
-          "sub": "goal kicks placed in Details"
+          "value": "100%",
+          "sub": "1 of 1 made"
         }
       },
       {

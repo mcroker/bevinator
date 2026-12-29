@@ -47,7 +47,7 @@ describe('the catalogue', () => {
   test('labels', () => {
     expect(eventLabel(ev({type: 'lineout', outcome: 'lost', attrs: {throw: 'us'}}))).toMatchInlineSnapshot(`"Lineout · thrown by us · won by them"`);
     expect(eventLabel(ev({type: 'tackle', outcome: 'missed', attrs: {side: 'us'}}))).toMatchInlineSnapshot(`"Tackle · Missed · by us"`);
-    expect(eventLabel(ev({type: 'conversion', outcome: 'made', attrs: {side: 'opp'}}))).toMatchInlineSnapshot(`"Conversion · Made · kicked by them"`);
+    expect(eventLabel(ev({type: 'goalKick', outcome: 'made', attrs: {side: 'opp', kind: 'conversion'}}))).toMatchInlineSnapshot(`"Goal kick · Made · kicked by them · Conversion"`);
   });
 
   test('Setup offers the types that name players', () => {

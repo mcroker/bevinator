@@ -4,8 +4,6 @@ Twrfc vs Visitors
 
 -- HALF 1 --
 
-(1 event still to review: percentages count reviewed events only)
-
 MATCH FLOW (from Trace)
   Possession: 78% (our share of ball-in-play time: 05:45 to 01:40)
 
@@ -13,6 +11,7 @@ SCORING
   Tries: 1 – 0 (ours – theirs)
   Team Points: 7 (1T 1C 0P)
   Opposition Points: 0 (0T 0C 0P)
+  Goal Kicking: 100% (1 of 1 made)
 
 DEFENCE
   Tackle Success: 50% (1/2 made)
@@ -84,8 +83,6 @@ KICKING
 
 -- FULL MATCH --
 
-(1 event still to review: percentages count reviewed events only)
-
 MATCH FLOW (from Trace)
   Possession: 78% (our share of ball-in-play time: 05:45 to 01:40)
 
@@ -93,6 +90,7 @@ SCORING
   Tries: 1 – 1 (ours – theirs)
   Team Points: 7 (1T 1C 0P)
   Opposition Points: 7 (1T 1C 0P)
+  Goal Kicking: 100% (1 of 1 made)
 
 DEFENCE
   Tackle Success: 50% (1/2 made)
@@ -146,10 +144,9 @@ KICKING
 [16:00] H1 — 22m Entry · entered by them
 [17:00] H1 — 22m Entry
 [18:00] H1 — Try · scored by us
-[18:40] H1 — Conversion · Made · kicked by us
-[18:00] H1 — Goal kick · to review · Conversion
+[18:40] H1 — Goal kick · Made · kicked by us · Conversion
 [02:00] H2 — Turnover · won by us
 [04:00] H2 — Turnover · won by them
 [06:00] H2 — Penalty
 [08:00] H2 — Try · scored by them
-[08:45] H2 — Conversion · Made · kicked by them
+[08:45] H2 — Goal kick · Made · kicked by them · Conversion

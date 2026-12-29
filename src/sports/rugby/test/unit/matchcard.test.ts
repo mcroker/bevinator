@@ -17,7 +17,7 @@ test("rugby's card: its tries, then the score, beside what was tagged", async ()
   state.events = [ev({id: 't1', attrs: {side: 'us'}})];
   await tick();
   expect(cardCheck()).toBe('Tagged: our tries 1 (card 2), score 5–0 (card 12–0)');
-  state.events = [ev({id: 't1', attrs: {side: 'us'}}), ev({id: 't2', attrs: {side: 'us'}}), ev({id: 'c1', type: 'conversion', outcome: 'made', attrs: {side: 'us'}})];
+  state.events = [ev({id: 't1', attrs: {side: 'us'}}), ev({id: 't2', attrs: {side: 'us'}}), ev({id: 'c1', type: 'goalKick', outcome: 'made', attrs: {side: 'us', kind: 'conversion'}})];
   await tick();
   expect(cardCheck()).toBeNull();
 });

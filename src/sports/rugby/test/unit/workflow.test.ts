@@ -19,7 +19,7 @@ describe('workflows', () => {
     expect(keys(ev({type: 'handlingError'}))).toContain('kind');
     expect(keys(ev({type: 'lineout', attrs: {throw: 'us'}}))).not.toContain('zone');
     expect(passesShown()).toEqual(['setup', 'confirm', 'track', 'check', 'tag', 'review', 'rucks', 'players', 'stats']);
-    expect(capture().players).toEqual(['penalty', 'dropGoal', 'goalKick', 'try', 'conversion', 'ourPen']);
+    expect(capture().players).toEqual(['penalty', 'dropGoal', 'goalKick', 'try']);
   });
 
   test('Full: everything, players for every type that can have them', () => {
@@ -33,7 +33,7 @@ describe('workflows', () => {
   test('Simple: Tag, Details and Players for the scores, a penalty or error without its kind', () => {
     state.workflow = 'simple';
     expect(passesShown()).toEqual(['setup', 'tag', 'review', 'players', 'stats']);
-    expect(capture().players).toEqual(['dropGoal', 'goalKick', 'try', 'conversion', 'ourPen']);
+    expect(capture().players).toEqual(['dropGoal', 'goalKick', 'try']);
     const pk = ev({});
     expect(keys(pk)).not.toContain('reason');
     expect(asks('penalty', 'check')).not.toContain('reason');

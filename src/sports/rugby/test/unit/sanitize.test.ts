@@ -31,7 +31,7 @@ describe('loaded data is untrusted', () => {
   test('before v14 the outcome was in the type', () => {
     expect(cleanEvent({id: 1, type: 'lineoutWon', half: 1, time: ''})).toMatchObject({type: 'lineout', outcome: 'won'});
     expect(cleanEvent({id: 1, type: 'scrumAgainstHead', half: 1, time: ''})).toMatchObject({type: 'scrum', outcome: 'won', attrs: {feed: 'opp'}});
-    expect(cleanEvent({id: 1, type: 'ourConv', half: 2, time: ''})).toMatchObject({type: 'conversion', outcome: 'made', attrs: {side: 'us'}});
+    expect(cleanEvent({id: 1, type: 'ourConv', half: 2, time: ''})).toMatchObject({type: 'goalKick', outcome: 'made', attrs: {side: 'us', kind: 'conversion'}});
     expect(cleanEvent({id: 1, type: 'oppEntry22', half: 1, time: ''})).toMatchObject({type: 'entry22', attrs: {side: 'opp'}});
   });
 

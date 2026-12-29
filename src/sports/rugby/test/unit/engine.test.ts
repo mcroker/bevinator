@@ -89,34 +89,40 @@ describe('22m entries', () => {
 });
 
 describe('goal kicks', () => {
-  test('one per try of ours, at its conversion when there is one; none for theirs', async () => {
+  test('one kick at goal per try, either side\'s: Veo\'s conversion is it; else one is made at the try', async () => {
     const v = await simVeo([...HALVES, {label: 'Conversion', seconds: 340}]);
     v.view('track').at(65).click('opp22', 'us').at(300).key('T');
-    const tr = ev('try')[0];
-    // At Veo's conversion (in 3 s late).
-    expect(ev('goalKick')).toMatchObject([{id: 'auto-gk-'+tr.id, attrs: {kind: 'conversion'}, link: tr.id, videoTime: 343}]);
-    // Made once, for an answer later: a conversion tagged after doesn't move it.
+    // Veo's conversion (in 3 s late) is the try's kick at goal: none made beside it.
+    // Whose is a question here: no camera, and no marker of Veo's for the try.
+    expect(ev('goalKick')).toMatchObject([{id: 'auto-conv-1-343', auto: {attrs: {kind: 'conversion'}}, needs: ['side'], videoTime: 343}]);
+    // Tagged by hand beside it, the tagged one is the kick: Veo's open suggestion goes.
     v.view('tag').at(345).key('C');
-    expect(ev('goalKick')[0].videoTime).toBe(343);
-    // With none, a minute after the try.
+    expect(ev('goalKick').map(e => [e.attrs?.kind, e.videoTime, !!e.auto?.from])).toEqual([['conversion', 345, false]]);
+    // Its side, the ball dead when C was pressed: guessed from the try.
+    expect(ev('goalKick')[0].auto?.attrs).toEqual({side: 'us'});
+    // With none, one made at the try itself, for an answer later.
     v.view('track').at(1000).click('opp22', 'us').at(1100).key('T');
-    expect(ev('goalKick')[1].videoTime).toBe(1160);
-    // Theirs: none.
+    const t2 = ev('try')[1];
+    expect(ev('goalKick')[1]).toMatchObject({id: 'auto-gk-'+t2.id, link: t2.id, videoTime: 1100, attrs: {kind: 'conversion', side: 'us'}});
+    // Theirs too.
     v.view('track').at(1400).click('our22', 'opp').at(1500).key('T');
-    expect(ev('goalKick')).toHaveLength(2);
+    expect(ev('goalKick').slice(1).map(e => [e.attrs?.kind, e.attrs?.side])).toEqual([['conversion', 'us'], ['conversion', 'opp']]);
   });
 
-  test('one per penalty of ours kicked at goal; a missed shot comes answered', async () => {
+  test('one per penalty kicked at goal, by the side that didn\'t concede it; a missed shot comes answered', async () => {
     const v = await simVeo(HALVES);
     v.view('track').at(65).click('opp22', 'us').at(100);
     log('penalty', undefined, {side: 'opp', option: 'shot'});
     v.at(200);
     log('penalty', undefined, {side: 'opp', option: 'shotMissed'});
     v.at(300);
-    // Conceded by us: not a shot of ours.
     log('penalty', undefined, {side: 'us', option: 'shot'});
+    v.at(400);
+    // Kicked to touch: no kick at goal.
+    log('penalty', undefined, {side: 'opp', option: 'kick'});
     v.settle();
-    expect(ev('goalKick').map(e => [e.attrs?.kind, e.videoTime, e.outcome])).toEqual([['penalty', 130, undefined], ['penalty', 202, 'missed']]);
+    expect(ev('goalKick').map(e => [e.attrs?.kind, e.attrs?.side, e.videoTime, e.outcome]))
+      .toEqual([['penalty', 'us', 100, undefined], ['penalty', 'us', 200, 'missed'], ['penalty', 'opp', 300, undefined]]);
     // Made once: not made again, nor moved, by the rules.
     const gk = ev('goalKick')[0];
     gk.videoTime = 140;

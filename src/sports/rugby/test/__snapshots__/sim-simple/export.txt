@@ -120,5 +120,5 @@ KICKING
 [00:50] H1 — Penalty · conceded by them · Kick to touch
 [01:30] H1 — Handling Error
 [05:40] H1 — Try · scored by us · #11
-[05:40] H1 — Goal kick · to review · Conversion
+[05:40] H1 — Goal kick · to review · kicked by us · Conversion
 [01:00] H2 — Penalty · conceded by us · Tap

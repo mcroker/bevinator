@@ -114,6 +114,8 @@ export interface PTagDef {
   side?: 'withBall' | 'withoutBall';
   /** On their ball it's this type instead (oppPass for ourPass). */
   theirs?: string;
+  /** Details it always gives (a goal kick's kind: Conversion, Penalty). */
+  attrs?: Record<string, string>;
   /** A detail the ball can't tell, left as an open question for Review
       (whose penalty). */
   ask?: string;
@@ -185,12 +187,10 @@ export interface Def {
   restarts?: string;
   /** A kick while the ball is dead, its own point of play (Trace and Tag grey it as context; Live skips it): a conversion. */
   deadKick?: boolean;
-  /** A kick at goal whose outcome scores (rugby's goal kick, measure.ts
-      syncGoalPoints): Made adds the event its `by` detail names in `makes`
-      (`else` when unset), linked to it, unless one like it is tagged
-      within 90 s; Missed takes the linked one back. One like it: its type,
-      and the details `makes` gives it. */
-  goal?: {by: string; else: string; makes: Record<string, {type: string; outcome?: string; attrs?: Record<string, string>}>};
+  /** A score once it has this outcome (a kick at goal: made); without it,
+      a type in the `scoring` section is a score as tagged (a try). Trace's
+      scan for the restart (ext/passes.ts afterScore) reads it. */
+  scores?: string;
   /** It is the ball going dead, or comes of it, with nothing above to say
       so: a penalty, a free kick, a penalty goal, a drop goal. Trace and
       Check have these, so Tag keeps them small (`isOpenPlay`); nothing else
@@ -427,6 +427,9 @@ export const outcomeDef = (e: TagEvent): OutcomeDef | undefined => outcomeDefs(e
 export const outcomeDefs = (e: TagEvent): OutcomeDef[] => def(e.type).outcomes.filter(o => valuesOf(e.outcome).includes(o.key));
 /** Its outcome is, or includes, this one. */
 export const hasOutcome = (e: TagEvent, key: string) => valuesOf(e.outcome).includes(key);
+/** A score: a type in the `scoring` section, once it has the outcome that
+    scores it (`scores`: a kick at goal made) if it says one. */
+export const isScore = (e: TagEvent) => { const d = def(e.type); return d.section === 'scoring' && (!d.scores || hasOutcome(e, d.scores)); };
 /** The outcome's name ("22m Entry + Ball Retained"). */
 const outcomeName = (e: TagEvent) => outcomeDefs(e).map(o => o.name).join(' + ');
 

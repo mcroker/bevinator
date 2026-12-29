@@ -1,0 +1,145 @@
+MATCH REPORT
+Team vs Opposition
+================================
+
+-- HALF 1 --
+
+MATCH FLOW (from Trace)
+  Possession: 56% (our share of ball-in-play time: 15:33 to 12:13)
+  Territory (their half): 32% (Opp 22 1% · Opp half 31% · Our half 67% · Our 22 1%)
+  Our Ball by Zone: Opp 22 100% · Opp half 100% · Our half 35% · Our 22 0% (our share of the ball in each zone)
+  Ball in Play: 28:11 (84% of 33:25 tracked)
+  22m Entries (tracked): 1 / 1 (ours / theirs, from the ball's position)
+
+SCORING
+  Tries: 1 – 1 (ours – theirs)
+  Team Points: 13 (1T 1C 2P)
+  Opposition Points: 5 (1T 0C 0P)
+  Goal Kicking: 100% (3 of 3 made)
+  Our Penalties Taken As: 2 shot at goal
+
+DEFENCE
+  Penalties Conceded: 0 (2 won)
+  Turnovers Won/Lost: 0/0
+  Opposition Carries: 0 (no opposition carries logged)
+  Opposition Line Breaks: 0 (no opposition carries logged)
+  Opposition 22m Entries: 0 (no opposition entries)
+
+ATTACK
+  Carries: 0
+  Handling Errors: 0 (no carries logged)
+  22m Entries: 0 (no entries yet)
+
+SET PIECE
+  Lineouts Won/Lost: 0/0 (including steals)
+  Scrums Won/Lost: 0/0 (0 won against head)
+
+KICKING
+  Kicks from Hand: 0 (open play only)
+    22m Entry: 0 (no kicks tagged yet)
+    Territorial Gain: 0 (no kicks tagged yet)
+    Turnover Won: 0 (no kicks tagged yet)
+    Points: 0 (no kicks tagged yet)
+    Penalty For: 0 (no kicks tagged yet)
+    Opposition Error: 0 (no kicks tagged yet)
+    Ball Retained: 0 (no kicks tagged yet)
+    No Advantage: 0 (no kicks tagged yet)
+
+-- HALF 2 --
+
+MATCH FLOW (from Trace)
+  Possession: 78% (our share of ball-in-play time: 06:00 to 01:40)
+  Territory (their half): 23% (Opp 22 23% · Opp half 0% · Our half 0% · Our 22 77%)
+  Our Ball by Zone: Opp 22 100% · Our 22 72% (our share of the ball in each zone)
+  Ball in Play: 09:25 (80% of 11:45 tracked)
+  22m Entries (tracked): 1 / 1 (ours / theirs, from the ball's position)
+
+SCORING
+  Tries: 1 – 0 (ours – theirs)
+  Team Points: 7 (1T 1C 0P)
+  Opposition Points: 0 (0T 0C 0P)
+  Goal Kicking: 100% (1 of 1 made)
+
+DEFENCE
+  Penalties Conceded: 1
+  Turnovers Won/Lost: 0/0
+  Opposition Carries: 0 (no opposition carries logged)
+  Opposition Line Breaks: 0 (no opposition carries logged)
+  Opposition 22m Entries: 0 (no opposition entries)
+
+ATTACK
+  Carries: 0
+  Handling Errors: 0 (no carries logged)
+  22m Entries: 0 (no entries yet)
+
+SET PIECE
+  Lineouts Won/Lost: 0/0 (including steals)
+  Scrums Won/Lost: 0/0 (0 won against head)
+
+KICKING
+  Kicks from Hand: 0 (open play only)
+    22m Entry: 0 (no kicks tagged yet)
+    Territorial Gain: 0 (no kicks tagged yet)
+    Turnover Won: 0 (no kicks tagged yet)
+    Points: 0 (no kicks tagged yet)
+    Penalty For: 0 (no kicks tagged yet)
+    Opposition Error: 0 (no kicks tagged yet)
+    Ball Retained: 0 (no kicks tagged yet)
+    No Advantage: 0 (no kicks tagged yet)
+
+-- FULL MATCH --
+
+MATCH FLOW (from Trace)
+  Possession: 61% (our share of ball-in-play time: 21:33 to 13:53)
+  Territory (their half): 30% (Opp 22 6% · Opp half 24% · Our half 52% · Our 22 18%)
+  Our Ball by Zone: Opp 22 100% · Opp half 100% · Our half 35% · Our 22 70% (our share of the ball in each zone)
+  Ball in Play: 37:36 (83% of 45:10 tracked)
+  22m Entries (tracked): 2 / 2 (ours / theirs, from the ball's position)
+
+SCORING
+  Tries: 2 – 1 (ours – theirs)
+  Team Points: 20 (2T 2C 2P)
+  Opposition Points: 5 (1T 0C 0P)
+  Goal Kicking: 100% (4 of 4 made)
+  Our Penalties Taken As: 2 shot at goal
+
+DEFENCE
+  Penalties Conceded: 1 (2 won)
+  Turnovers Won/Lost: 0/0
+  Opposition Carries: 0 (no opposition carries logged)
+  Opposition Line Breaks: 0 (no opposition carries logged)
+  Opposition 22m Entries: 0 (no opposition entries)
+
+ATTACK
+  Carries: 0
+  Handling Errors: 0 (no carries logged)
+  22m Entries: 0 (no entries yet)
+
+SET PIECE
+  Lineouts Won/Lost: 0/0 (including steals)
+  Scrums Won/Lost: 0/0 (0 won against head)
+
+KICKING
+  Kicks from Hand: 0 (open play only)
+    22m Entry: 0 (no kicks tagged yet)
+    Territorial Gain: 0 (no kicks tagged yet)
+    Turnover Won: 0 (no kicks tagged yet)
+    Points: 0 (no kicks tagged yet)
+    Penalty For: 0 (no kicks tagged yet)
+    Opposition Error: 0 (no kicks tagged yet)
+    Ball Retained: 0 (no kicks tagged yet)
+    No Advantage: 0 (no kicks tagged yet)
+
+-- EVENT LOG --
+[09:03] H1 — Try · scored by us
+[10:03] H1 — Goal kick · Made · kicked by us · Conversion
+[14:00] H1 — Penalty · conceded by them · Shot at goal
+[14:00] H1 — Goal kick · Made · kicked by us · Penalty
+[24:03] H1 — Try · scored by them
+[25:03] H1 — Goal kick · Missed · kicked by them · Conversion
+[32:20] H1 — Penalty · conceded by them · Shot at goal
+[32:50] H1 — Goal kick · Made · kicked by us · Penalty
+[03:20] H2 — Penalty · conceded by us · Goal (missed)
+[03:20] H2 — Goal kick · Missed · kicked by them · Penalty
+[10:00] H2 — Try · scored by us
+[11:00] H2 — Goal kick · Made · kicked by us · Conversion

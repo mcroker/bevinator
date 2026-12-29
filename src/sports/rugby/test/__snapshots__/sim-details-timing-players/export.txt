@@ -164,7 +164,6 @@ DISTANCE & RUCK SPEED (from Details and Timing)
 [04:20] H1 — Carry · Gainline
 [04:30] H1 — Carry · Line Break
 [09:03] H1 — Try · scored by us
-[10:03] H1 — Conversion · Made · kicked by us
-[10:03] H1 — Goal kick · Made · Conversion
+[10:03] H1 — Goal kick · Made · kicked by us · Conversion
 [00:20] H2 — Tackle · Made · by us · ruck 3.2 s
 [00:40] H2 — Tackle · Missed · by us

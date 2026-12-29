@@ -2,12 +2,13 @@
   "events": [
     {
       "id": "auto-conv-1-663",
-      "type": "conversion",
+      "type": "goalKick",
       "half": 1,
       "time": "10:03",
       "videoTime": 663,
       "by": "veo",
       "attrs": {
+        "kind": "conversion",
         "side": "us"
       },
       "outcome": "made",
@@ -15,7 +16,7 @@
     },
     {
       "id": "auto-conv-2-3363",
-      "type": "conversion",
+      "type": "goalKick",
       "half": 2,
       "time": "11:03",
       "videoTime": 3363,
@@ -23,6 +24,7 @@
         "from": "veo-score-33600",
         "outcome": "made",
         "attrs": {
+          "kind": "conversion",
           "side": "opp"
         },
         "rule": "veo"
@@ -81,18 +83,6 @@
         "via": "carry"
       },
       "verdict": "accepted"
-    },
-    {
-      "id": "auto-gk-auto-try-1-603",
-      "type": "goalKick",
-      "half": 1,
-      "time": "10:03",
-      "videoTime": 663,
-      "attrs": {
-        "kind": "conversion"
-      },
-      "link": "auto-try-1-603",
-      "by": "rugby"
     },
     {
       "id": "auto-lo-1-303",

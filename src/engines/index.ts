@@ -14,7 +14,7 @@ import { state } from '../state';
 import type { TagEvent } from '../types';
 import { isOpenSuggestion, isRejected, isSuggested } from '../catalogue';
 import { markRejected, saveEdit } from '../tagging';
-import { deleteEvent, patchEvent, putEvent } from '../sync/sync';
+import { deleteEvent, patchEvent, pushDismissed, putEvent } from '../sync/sync';
 import { blanks } from '../infer';
 import { withTrackCache } from '../track';
 import type { Engine, EngineId, Made, Rule } from './types';
@@ -162,6 +162,35 @@ function realEvents(): number {
   return n;
 }
 
+/* Two records of one thing folded into one (merge rules): what `into`
+   leaves blank is taken from `from` (its outcome, details, places, players,
+   time), then `from` goes, dismissed so no rule makes it again. An open
+   suggestion given an answer that way is taken: it was answered. */
+function mergeEvents(): number {
+  let n = 0;
+  for(const {r} of rulesOf('merge')) for(const {from, into} of r.pairs()){
+    const a = state.events.find(e => e.id === from), b = state.events.find(e => e.id === into);
+    if(!a || !b || a === b) continue;
+    const answered = !!a.outcome && !isSuggested(a);
+    if(!b.outcome && a.outcome) b.outcome = a.outcome;
+    for(const [k, v] of Object.entries(a.attrs ?? {})) if(!b.attrs?.[k]) b.attrs = {...b.attrs, [k]: v};
+    if(!b.pos && a.pos) b.pos = a.pos;
+    if(!b.end && a.end) b.end = a.end;
+    if(b.dur == null && a.dur != null) b.dur = a.dur;
+    if(!b.players?.length && a.players?.length) b.players = a.players;
+    if(b.needs){ const left = b.needs.filter(k => !b.attrs?.[k]); if(left.length) b.needs = left; else delete b.needs; }
+    logChange('merge', a.id, null, b.id);
+    state.events = state.events.filter(e => e !== a);
+    deleteEvent(a.id);
+    if(a.id.startsWith('auto-') && !state.dismissed.includes(a.id)){ state.dismissed.push(a.id); pushDismissed(); }
+    patchEvent(b.id, {outcome: b.outcome ?? null, attrs: b.attrs ?? null, pos: b.pos ?? null, end: b.end ?? null, dur: b.dur ?? null,
+      players: b.players ?? null, needs: b.needs ?? null});
+    if(answered && isOpenSuggestion(b)) acceptSuggestion(b);
+    n++;
+  }
+  return n;
+}
+
 /* Events from before an event said what made it, or when `by` named the
    rule: their engine, by their id or old `by`. */
 function backfillBy(): number {
@@ -181,7 +210,8 @@ function backfillBy(): number {
 export function suggestFromTrack(): number {
   suggestLog.length = 0;
   // Fill rules read possession: none until Track has some.
-  return (state.marks.some(m => m.kind === 'zone') ? fillEvents() : 0) + makeEvents() + realEvents() + backfillBy();
+  // Merged first: a record about to go mustn't stand in for the other (taggedNear).
+  return mergeEvents() + (state.marks.some(m => m.kind === 'zone') ? fillEvents() : 0) + makeEvents() + realEvents() + backfillBy();
 }
 
 export const hasSuggestion = (e: TagEvent) => !!e.auto && !isRejected(e);

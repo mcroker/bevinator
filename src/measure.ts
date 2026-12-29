@@ -12,11 +12,10 @@
 import { changed } from './store';
 import { state } from './state';
 import type { TagEvent } from './types';
-import { attrOf, def, isSuggested, isTimed, locateSteps, type Step } from './catalogue';
+import { def, isSuggested, isTimed, locateSteps, type Step } from './catalogue';
 import { currentSeconds } from './clock';
-import { createEvent, removeEvent, saveEdit } from './tagging';
+import { saveEdit } from './tagging';
 import { patchEvent } from './sync/sync';
-import { eventSeconds } from './track';
 import { playClip } from './clip';
 import { word } from './words';
 
@@ -31,28 +30,6 @@ const done = (e: TagEvent, s: Step) =>
 export const pendingStep = (e: TagEvent): Step | null => e.videoTime == null ? null : stepsFor(e).find(s => !done(e, s)) ?? null;
 /** Clicks on the video: where it was, where it landed. */
 export const isClickStep = (s: Step | null): s is 'pos' | 'end' => s === 'pos' || s === 'end';
-
-/* ---- kicks at goal ----
-   A type's `goal` (rugby's goal kick, made by its engine's rules). */
-
-/** A kick at goal made scores: the event its `goal` says, unless one like
-    it is tagged there already. Missed takes back the one it made. On its
-    outcome, wherever that's set. */
-export function syncGoalPoints(g: TagEvent){
-  const goal = def(g.type).goal;
-  if(!goal) return;
-  const make = goal.makes[g.attrs?.[goal.by] ?? goal.else] ?? goal.makes[goal.else];
-  if(!make) return;
-  const like = (e: TagEvent) => e.type === make.type && Object.entries(make.attrs ?? {}).every(([k, v]) => attrOf(e, k) === v);
-  const own = state.events.find(e => e.link === g.id && like(e));
-  if(g.outcome === 'made'){
-    if(own) return;
-    const t = eventSeconds(g) ?? 0;
-    const tagged = state.events.some(e => like(e) && e.half === g.half && Math.abs((eventSeconds(e) ?? -1e9) - t) <= 90);
-    if(!tagged) createEvent({type: make.type, half: g.half, time: g.time, videoTime: g.videoTime, link: g.id,
-      ...(make.outcome ? {outcome: make.outcome} : {}), ...(make.attrs ? {attrs: {...make.attrs}} : {})});
-  } else if(own) removeEvent(own.id);
-}
 
 /* ---- placing ---- */
 

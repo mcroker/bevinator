@@ -1,0 +1,492 @@
+{
+  "events": [
+    {
+      "id": "auto-conv-1-1563",
+      "type": "goalKick",
+      "half": 1,
+      "time": "25:03",
+      "videoTime": 1562.9999999999998,
+      "by": "veo",
+      "attrs": {
+        "kind": "conversion",
+        "side": "opp"
+      },
+      "outcome": "missed",
+      "verdict": "accepted"
+    },
+    {
+      "id": "auto-conv-1-663",
+      "type": "goalKick",
+      "half": 1,
+      "time": "10:03",
+      "videoTime": 663,
+      "by": "veo",
+      "attrs": {
+        "kind": "conversion",
+        "side": "us"
+      },
+      "outcome": "made",
+      "verdict": "accepted"
+    },
+    {
+      "id": "auto-e22-id0004",
+      "type": "entry22",
+      "half": 1,
+      "time": "08:50",
+      "videoTime": 590,
+      "auto": {
+        "attrs": {
+          "side": "us",
+          "via": "carry"
+        },
+        "from": "id0004",
+        "rule": "entry"
+      },
+      "by": "rugby"
+    },
+    {
+      "id": "auto-e22-id0012",
+      "type": "entry22",
+      "half": 1,
+      "time": "23:50",
+      "videoTime": 1490,
+      "auto": {
+        "attrs": {
+          "side": "opp",
+          "via": "carry"
+        },
+        "from": "id0012",
+        "rule": "entry"
+      },
+      "by": "rugby"
+    },
+    {
+      "id": "auto-e22-id0020",
+      "type": "entry22",
+      "half": 2,
+      "time": "01:40",
+      "videoTime": 2800,
+      "auto": {
+        "attrs": {
+          "side": "opp",
+          "via": "carry"
+        },
+        "from": "id0020",
+        "rule": "entry"
+      },
+      "by": "rugby"
+    },
+    {
+      "id": "auto-e22-id0025",
+      "type": "entry22",
+      "half": 2,
+      "time": "08:20",
+      "videoTime": 3200,
+      "auto": {
+        "attrs": {
+          "side": "us",
+          "via": "carry"
+        },
+        "from": "id0025",
+        "rule": "entry"
+      },
+      "by": "rugby"
+    },
+    {
+      "id": "auto-gk-id0008",
+      "type": "goalKick",
+      "half": 1,
+      "time": "14:00",
+      "videoTime": 900,
+      "attrs": {
+        "kind": "penalty",
+        "side": "us"
+      },
+      "link": "id0008",
+      "by": "rugby",
+      "outcome": "made"
+    },
+    {
+      "id": "auto-gk-id0022",
+      "type": "goalKick",
+      "half": 2,
+      "time": "03:20",
+      "videoTime": 2900,
+      "attrs": {
+        "kind": "penalty",
+        "side": "opp"
+      },
+      "link": "id0022",
+      "outcome": "missed",
+      "by": "rugby"
+    },
+    {
+      "id": "auto-try-1-1503",
+      "type": "try",
+      "half": 1,
+      "time": "24:03",
+      "videoTime": 1503,
+      "by": "veo",
+      "attrs": {
+        "side": "opp"
+      },
+      "verdict": "accepted"
+    },
+    {
+      "id": "auto-try-1-603",
+      "type": "try",
+      "half": 1,
+      "time": "09:03",
+      "videoTime": 603,
+      "by": "veo",
+      "attrs": {
+        "side": "us"
+      },
+      "verdict": "accepted"
+    },
+    {
+      "id": "id0008",
+      "type": "penalty",
+      "half": 1,
+      "time": "14:00",
+      "videoTime": 900,
+      "attrs": {
+        "side": "opp",
+        "option": "shot"
+      }
+    },
+    {
+      "id": "id0016",
+      "type": "penalty",
+      "half": 1,
+      "time": "32:20",
+      "videoTime": 2000,
+      "attrs": {
+        "side": "opp",
+        "option": "shot"
+      }
+    },
+    {
+      "id": "id0017",
+      "type": "goalKick",
+      "half": 1,
+      "time": "32:50",
+      "attrs": {
+        "side": "us",
+        "kind": "penalty"
+      },
+      "videoTime": 2030,
+      "outcome": "made"
+    },
+    {
+      "id": "id0022",
+      "type": "penalty",
+      "half": 2,
+      "time": "03:20",
+      "videoTime": 2900,
+      "attrs": {
+        "option": "shotMissed",
+        "side": "us"
+      }
+    },
+    {
+      "id": "id0026",
+      "type": "try",
+      "half": 2,
+      "time": "10:00",
+      "attrs": {
+        "side": "us"
+      },
+      "videoTime": 3300
+    },
+    {
+      "id": "id0027",
+      "type": "goalKick",
+      "half": 2,
+      "time": "11:00",
+      "attrs": {
+        "kind": "conversion",
+        "side": "us"
+      },
+      "videoTime": 3360,
+      "outcome": "made"
+    }
+  ],
+  "marks": [
+    {
+      "id": "id0003",
+      "kind": "zone",
+      "value": "oppHalf",
+      "poss": "us",
+      "x": 350,
+      "y": 460,
+      "half": 1,
+      "time": "00:05",
+      "t": 65
+    },
+    {
+      "id": "id0004",
+      "kind": "zone",
+      "value": "opp22",
+      "poss": "us",
+      "x": 350,
+      "y": 160,
+      "half": 1,
+      "time": "08:50",
+      "t": 590
+    },
+    {
+      "id": "id0005",
+      "kind": "ball",
+      "value": "live",
+      "how": "kickOff",
+      "half": 1,
+      "time": "10:40",
+      "t": 700
+    },
+    {
+      "id": "id0006",
+      "kind": "zone",
+      "value": "ourHalf",
+      "poss": "opp",
+      "x": 350,
+      "y": 740,
+      "half": 1,
+      "time": "10:45",
+      "t": 705
+    },
+    {
+      "id": "id0007",
+      "kind": "ball",
+      "value": "dead",
+      "half": 1,
+      "time": "14:00",
+      "t": 900,
+      "reason": "penalty"
+    },
+    {
+      "id": "id0009",
+      "kind": "kick",
+      "value": "dead",
+      "half": 1,
+      "time": "14:30",
+      "t": 930
+    },
+    {
+      "id": "id0010",
+      "kind": "ball",
+      "value": "live",
+      "how": "kickOff",
+      "half": 1,
+      "time": "15:00",
+      "t": 960
+    },
+    {
+      "id": "id0011",
+      "kind": "zone",
+      "value": "ourHalf",
+      "poss": "opp",
+      "x": 350,
+      "y": 740,
+      "half": 1,
+      "time": "15:05",
+      "t": 965
+    },
+    {
+      "id": "id0012",
+      "kind": "zone",
+      "value": "our22",
+      "poss": "opp",
+      "x": 350,
+      "y": 1040,
+      "half": 1,
+      "time": "23:50",
+      "t": 1490
+    },
+    {
+      "id": "id0013",
+      "kind": "ball",
+      "value": "live",
+      "how": "kickOff",
+      "half": 1,
+      "time": "25:40",
+      "t": 1600
+    },
+    {
+      "id": "id0014",
+      "kind": "zone",
+      "value": "ourHalf",
+      "poss": "us",
+      "x": 350,
+      "y": 740,
+      "half": 1,
+      "time": "25:45",
+      "t": 1605
+    },
+    {
+      "id": "id0015",
+      "kind": "ball",
+      "value": "dead",
+      "half": 1,
+      "time": "32:20",
+      "t": 2000,
+      "reason": "penalty"
+    },
+    {
+      "id": "id0018",
+      "kind": "ball",
+      "value": "live",
+      "how": "kickOff",
+      "half": 1,
+      "time": "33:20",
+      "t": 2060
+    },
+    {
+      "id": "id0019",
+      "kind": "zone",
+      "value": "ourHalf",
+      "poss": "opp",
+      "x": 350,
+      "y": 740,
+      "half": 1,
+      "time": "33:25",
+      "t": 2065
+    },
+    {
+      "id": "id0020",
+      "kind": "zone",
+      "value": "our22",
+      "poss": "opp",
+      "x": 350,
+      "y": 1040,
+      "half": 2,
+      "time": "01:40",
+      "t": 2800
+    },
+    {
+      "id": "id0021",
+      "kind": "ball",
+      "value": "dead",
+      "half": 2,
+      "time": "03:20",
+      "t": 2900,
+      "reason": "penalty",
+      "option": "tap"
+    },
+    {
+      "id": "id0023",
+      "kind": "kick",
+      "value": "dead",
+      "half": 2,
+      "time": "03:50",
+      "t": 2930
+    },
+    {
+      "id": "id0024",
+      "kind": "zone",
+      "value": "our22",
+      "poss": "us",
+      "x": 350,
+      "y": 1040,
+      "half": 2,
+      "time": "04:00",
+      "t": 2940
+    },
+    {
+      "id": "id0025",
+      "kind": "zone",
+      "value": "opp22",
+      "poss": "us",
+      "x": 350,
+      "y": 160,
+      "half": 2,
+      "time": "08:20",
+      "t": 3200
+    },
+    {
+      "id": "id0028",
+      "kind": "ball",
+      "value": "live",
+      "how": "kickOff",
+      "half": 2,
+      "time": "11:40",
+      "t": 3400
+    },
+    {
+      "id": "id0029",
+      "kind": "zone",
+      "value": "ourHalf",
+      "poss": "opp",
+      "x": 350,
+      "y": 740,
+      "half": 2,
+      "time": "11:45",
+      "t": 3405
+    }
+  ],
+  "external": [
+    {
+      "id": "veo-half-600",
+      "kind": "period",
+      "value": "start",
+      "half": 1,
+      "t": 60,
+      "time": "00:00",
+      "cue": "halfStart"
+    },
+    {
+      "id": "veo-score-6000",
+      "kind": "ball",
+      "value": "dead",
+      "label": "Try",
+      "half": 1,
+      "t": 603,
+      "time": "09:03",
+      "cue": "try"
+    },
+    {
+      "id": "veo-score-6600",
+      "kind": "ball",
+      "value": "dead",
+      "label": "Conversion",
+      "half": 1,
+      "t": 663,
+      "time": "10:03",
+      "cue": "conversion"
+    },
+    {
+      "id": "veo-score-15000",
+      "kind": "ball",
+      "value": "dead",
+      "label": "Try",
+      "half": 1,
+      "t": 1503,
+      "time": "24:03",
+      "cue": "try"
+    },
+    {
+      "id": "veo-score-15600",
+      "kind": "ball",
+      "value": "dead",
+      "label": "Conversion",
+      "half": 1,
+      "t": 1562.9999999999998,
+      "time": "25:03",
+      "cue": "conversion"
+    },
+    {
+      "id": "veo-half-27000",
+      "kind": "period",
+      "value": "start",
+      "half": 2,
+      "t": 2700,
+      "time": "00:00",
+      "cue": "halfStart"
+    }
+  ],
+  "dismissed": [
+    "auto-gk-id0026"
+  ],
+  "accepted": [],
+  "veoTimes": {}
+}

@@ -11,7 +11,7 @@ import { changed } from '../store';
 import { say } from '../flash';
 import type { EventType, PeriodNum, Stoppage, TagEvent, TrackMark, ZoneKey } from '../types';
 import { fmtClock, pauseVideo, playVideo, seekVideo, timeLabelAt, videoHalf, videoPlaying, videoSeconds } from '../clock';
-import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateOf, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected, isOpenPlay, suggestedLabel } from '../catalogue';
+import { EVENT_TYPES, STOPPAGE_KEYS, asks, def, locateOf, locateSteps, isTimed, playOnFor, eventLabel, isEventType, eventSide, isSuggested, openQuestions, shortName, type PTagDef, isRejected, isOpenPlay, isScore, suggestedLabel } from '../catalogue';
 import { sport, sportLogic } from '../sports';
 import { cameraCentredAfter, rejectSuggestion, suggestionReason } from '../engines';
 import { removeEvent, setHalf, tagPlay } from '../tagging';
@@ -291,12 +291,15 @@ export function skipPlace(){ donePlacing(); }
 /* Accepted while its place was still wanted, the box waits for that click
    (decideEvent), then moves on to the next still to do; placed before
    Accept (Locate), it stays open, paused, for the rest. */
-let afterPlace: Item | null = null;
+let afterPlace: Item | null = null, placeAccepted = false;
 function donePlacing(){
   state.placeId = null;
-  const next = afterPlace;
+  const next = afterPlace, accepted = placeAccepted;
   afterPlace = null;
+  placeAccepted = false;
   if(next) return openItem(state.view, next);
+  // Accepted, and that was the last: the pass is finished (passFinished).
+  if(accepted) return passFinished(state.view);
   changed();
 }
 
@@ -408,7 +411,7 @@ export function decideEvent(view: View, e: TagEvent, ok: boolean){
   else { rejectSuggestion(e); changed(); }
   // Accepted with where it was still asked here: the click first, then on.
   const stage = discreteOf(view)?.stage;
-  if(ok && stage && stageNeeds(e, stage).includes('pos') && startPlacing(e)){ afterPlace = next ?? null; changed(); return; }
+  if(ok && stage && stageNeeds(e, stage).includes('pos') && startPlacing(e)){ afterPlace = next ?? null; placeAccepted = true; changed(); return; }
   if(next) openItem(view, next); else passFinished(view);
 }
 
@@ -486,11 +489,11 @@ export function followItem(view: View, t: number, playing: boolean){
 /** How a pass scans for the restart, from its `scanRestart` (PASS_DEFS). */
 const scanDef = () => PASS_DEFS[state.view].scanRestart;
 
-/* Only after a score and before whatever comes next: a scoring event (the
-   catalogue's `scoring` section: a try, a conversion, a goal kick, a drop
-   goal; tagged or suggested from Veo) is the last thing at the video's
-   time. What goes on round a score without restarting play (the ball
-   dead, the clock, a dead-ball kick) doesn't count as next. Returns that
+/* Only after a score and before whatever comes next: a score (`isScore`:
+   a try, a goal kick or drop goal made; tagged or taken from Veo) is the
+   last thing at the video's time. What goes on round a score without
+   restarting play (the ball dead, the clock, Trace's dead-ball Kick, a
+   kick at goal that hasn't scored) doesn't count as next. Returns that
    score's time. */
 function afterScore(): number | null {
   const half = halfNow(), t = now() + 0.05;
@@ -500,7 +503,10 @@ function afterScore(): number | null {
     ...marksIn(half).filter(m => m.t <= t && !(m.kind === 'kick' || m.kind === 'clock' || (m.kind === 'ball' && m.value === 'dead')))
       .map(m => ({t: m.t, score: false})),
     ...state.events.filter(e => e.half === half && e.videoTime != null && e.videoTime <= t && !isRejected(e))
-      .map(e => ({t: e.videoTime!, score: def(e.type).section === 'scoring'})),
+      // A kick with the ball dead that hasn't scored (a conversion missed or
+      // still to answer, a penalty shot missed) is round the score, as Trace's Kick is.
+      .filter(e => !def(e.type).deadKick || isScore(e))
+      .map(e => ({t: e.videoTime!, score: isScore(e)})),
   ].sort((a, b) => a.t - b.t);
   const last = items[items.length - 1];
   return last?.score ? last.t : null;
@@ -558,7 +564,8 @@ export function endScan(back: boolean){
    its label, key, row, and how possession gives its side. */
 export interface PTag extends PTagDef { id: string; type: EventType; row: 'main' | 'minor' }
 const ALL_PTAGS: PTag[] = EVENT_TYPES
-  .flatMap(t => (def(t).ptag ?? []).map(b => ({...b, type: t, id: t+(b.outcome ? ':'+b.outcome : ''), row: isOpenPlay(t) ? 'main' as const : 'minor' as const})))
+  // Its id: the type, then what it gives (two buttons of one type: a goal kick's Conversion and Penalty goal).
+  .flatMap(t => (def(t).ptag ?? []).map(b => ({...b, type: t, id: [t, b.outcome, ...Object.values(b.attrs ?? {})].filter(Boolean).join(':'), row: isOpenPlay(t) ? 'main' as const : 'minor' as const})))
   .sort((a, b) => a.at - b.at);
 // A misspelt `theirs` would quietly tag ours: say so while developing.
 if(import.meta.env?.DEV) for(const b of ALL_PTAGS) if(b.theirs && !isEventType(b.theirs)) console.error('Live Tag: '+b.id+' theirs '+b.theirs+' is no type');
@@ -691,7 +698,13 @@ export function closeNudge(save: boolean){
 export type Control = {key: string; label: string; on: boolean; title?: string; row?: number; tone?: Team; info?: boolean};
 
 /** A click on the video in Details: the open event's place. */
-export const detailsClick = (p: {x: number; y: number}): string | null => { use('mouse', 'videoPlace'); return measureClick(p) || null; };
+export const detailsClick = (p: {x: number; y: number}): string | null => {
+  use('mouse', 'videoPlace');
+  const said = measureClick(p) || null;
+  // The click that placed the last thing Details had to do finishes it, as Accept would.
+  if(!itemNav('review').todo && !itemNav('review').left) passFinished('review');
+  return said;
+};
 
 /* ---- Track on the video ---- */
 

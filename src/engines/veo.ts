@@ -107,7 +107,8 @@ function veoEvents(out: Made[]){
       // Whose: the type's side detail (role 'side'), whatever the sport calls it.
       const key = c.side ? roleKey(c.type, 'side') : undefined;
       const side = key ? scoreSide(half, m, ext)?.value : undefined;
-      const e = made(id, c.type, m, {from: m.id, ...(c.outcome ? {outcome: c.outcome} : {}), ...(key && side ? {attrs: {[key]: side}} : {})});
+      const attrs = {...c.attrs, ...(key && side ? {[key]: side} : {})};
+      const e = made(id, c.type, m, {from: m.id, ...(c.outcome ? {outcome: c.outcome} : {}), ...(Object.keys(attrs).length ? {attrs} : {})});
       if(key && !side) e.needs = [key];
       // The sport's guess, with what's already chosen on it (a set piece's throw).
       const g = sportLogic().cueGuess?.({...e, attrs: state.events.find(x => x.id === e.id)?.attrs});

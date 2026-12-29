@@ -185,3 +185,41 @@ test('a Simple match: Tag, Details and the scorer named, a penalty and a handlin
   expect(of('try')[0].players).toEqual([{num: 11}]);
   await snapshotOutputs(SNAPS, 'sim-simple');
 });
+
+test('kicks at goal: conversions, penalty shots and penalty goals', async () => {
+  const v = await simVeo([
+    {label: 'Half start', seconds: 60}, {label: 'Try', seconds: 600}, {label: 'Conversion', seconds: 660},
+    {label: 'Try', seconds: 1500}, {label: 'Conversion', seconds: 1560}, {label: 'Half start', seconds: 2700},
+  ]);
+  const of = (type: string, t: number) => state.events.find(x => x.type === type && Math.abs((x.videoTime ?? -99) - t) < 1)!.id;
+  v.view('track')
+    .at(65).click('oppHalf', 'us').at(590).click('opp22', 'us')
+    .at(700).key('r').at(705).click('ourHalf', 'opp')
+    // Our penalty, kicked at goal (Trace's Kick while dead).
+    .at(900).key('P').at(930).key('k').at(960).key('r').at(965).click('ourHalf', 'opp')
+    .at(1490).click('our22', 'opp')
+    .at(1600).key('r').at(1605).click('ourHalf', 'us')
+    // A second of ours tagged as a penalty goal.
+    .at(2000).key('P').at(2030).key('g').at(2060).key('r').at(2065).click('ourHalf', 'opp')
+    // Their penalty kicked at goal, missed: play on.
+    .at(2800).click('our22', 'opp').at(2900).key('P').at(2930).key('k').at(2940).click('our22', 'us')
+    // A try of ours tagged by hand, its conversion too.
+    .at(3200).click('opp22', 'us').at(3300).key('T').at(3360).key('C').at(3400).key('r').at(3405).click('ourHalf', 'opp');
+  v.view('confirm')
+    .confirm('veo-score-6000', ['attr:side:us'])
+    .confirm('veo-score-6600', ['attr:side:us', 'out:made'])
+    .confirm('veo-score-15000', ['attr:side:opp'])
+    .confirm('veo-score-15600', ['attr:side:opp', 'out:missed']);
+  v.view('review')
+    .open(of('penalty', 900)).choose('attr:side:opp', 'attr:option:shot')
+    .open(of('penalty', 2000)).choose('attr:side:opp', 'attr:option:shot')
+    .open(of('penalty', 2900)).choose('attr:side:us', 'attr:option:shotMissed');
+  v.settle();
+  // Each kick at goal still unanswered went over; its side, where a guess, taken.
+  for(const e of state.events.filter(x => x.type === 'goalKick' && !x.outcome)) v.open(e.id).choose('out:made');
+  for(const e of state.events.filter(x => x.type === 'goalKick' && x.auto && !x.auto.from)) v.accept(e.id);
+  const conv = state.events.find(x => x.type === 'conversion' && x.videoTime === 3360);
+  if(conv) v.open(conv.id).choose('attr:side:us', 'out:made');
+
+  await snapshotOutputs(SNAPS, 'sim-goal-kicks');
+});

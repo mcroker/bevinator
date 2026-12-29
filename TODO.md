@@ -2,6 +2,12 @@
 
 ## Needs doing
 
+- [ ] **One goal kick for every kick at goal** (9 Nov 2026, the user's decision): `conversion`, `ourPen` / `oppPen` are gone as types; a goal kick (`goalKick`, either side) is a Conversion (2) or a Penalty (3) by its `kind`. Veo's Conversion marker suggests one; C and g tag one; the rugby engine makes one for a try or penalty shot with none (at the try's or whistle's time), guesses a side left blank from it, and folds an older build's second record of a kick into the other (`merge` rules). Points, Goal Kicking %, the Goal kicks map, Trace's scan for the restart (`isScore`: a kick at goal only once made) and Live's skipping (`deadKick`) read it. `syncGoalPoints` and the catalogue's `goal` are gone. Pinned first (`sim-goal-kicks`): H2's one try and conversion was 9 points (two conversions), now 7; Goal Kicking now counts Veo's conversions; their missed penalty shot has a record. Tests: `goal.test.ts`, `engine.test.ts`, the scan in `passes.test.ts`. **Still to do:**
+  - Check in Veo on the 8 Nov match: its duplicate pairs fold into one on opening (the Veo tab runs the rules, so it writes the merge to Firestore for everyone).
+  - `FILE_VERSION` is unchanged: an older build opening a newer match reads goal kicks as before (its `goal` adds a conversion for ours), so every coach wants the new build. Bump it if older builds should refuse newer files.
+  - The label reads "Goal kick · Made · kicked by us · Conversion": a kind's own name ("Conversion · Made · kicked by us") would read better in lists and over the video.
+  - A goal kick the rules make sits at its try's or whistle's time, so its clip in Details plays the try: ⟲ Set to video time moves it onto the kick.
+
 - [ ] **Review of the whole app** (9 Nov 2026: sync and saves, the match logic, the extension and playback, the screens and security). **Fixed**, each with a test where one could be written:
   - [x] `firestore.rules` took periods 1 and 2 only, so football's extra time (3, 4) was refused and its tags lost: `period()` now takes 1–4 (`test/unit/rules.test.ts` checks every sport's periods fit).
   - [x] The match doc written on sharing (`seedOps`) left out the workflow; replacing a shared match with a file overwrote the whole doc (creator, Veo slug, everyone's progress). `matchDocFields`; replace merges and deletes what the file hasn't got (`test/unit/matchDoc.test.ts`).

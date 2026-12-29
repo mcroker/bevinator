@@ -36,7 +36,7 @@ function WhereRow({type, e, label, locate, placing, later, noCamera, need}: Wher
   if(!steps.length || (e && e.videoTime == null)) return null;
   const now = e ? pendingStep(e) : 'pos';
   // A kick's place is where it was kicked from.
-  const kicked = steps.includes('end') || !!def(type).goal || !!def(type).deadKick;
+  const kicked = steps.includes('end') || !!def(type).deadKick;
   const name = (s: 'pos' | 'end') => s === 'end' ? 'where it landed' : kicked ? 'where from' : 'where it was';
   const placed = !!(e?.pos || e?.end);
   const asking = placing || (!locate && isClickStep(now));

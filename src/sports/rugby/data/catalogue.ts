@@ -198,25 +198,40 @@ export const DEFS = {
     locate:{steps:['end']}},
 
   // Scoring
-  // An attempt at goal, made or missed: made automatically for each of our
-  // tries (the conversion) and each penalty we go for goal with, and placed
-  // in the locations pass. Made adds the points (measure.ts).
   // An attempt; Made scores 3 for whoever kicked it.
-  dropGoal: {name:'Drop goal', section:'scoring', tone:'neutral', deadBall:true,
+  dropGoal: {name:'Drop goal', section:'scoring', tone:'neutral', deadBall:true, scores:'made',
     outcomes:[{key:'made', name:'Made', tone:'positive'}, {key:'missed', name:'Missed', tone:'negative'}],
     attrs:[{key:'side', role:'side', name:'Kicked by', options:US_THEM, assumed:true, bare:true}],
     ptag:[{label:'Drop goal', title:'A drop-goal attempt by the side with the ball: made or missed in Review', key:'dropGoal', at:19, side:'withBall'}],
     // Who scored: named in every workflow.
     players:'always'},
-  goalKick: {name:'Goal kick', section:'scoring', tone:'neutral',
+  // Every kick at goal with the ball dead, by either side, made or missed:
+  // a conversion (2) or a penalty goal (3), by its kind. The one record of
+  // it, however it came: Veo's Conversion marker suggests one, C or g tags
+  // one, and the rules make one for a try or a penalty kicked at goal with
+  // none (sports/rugby/logic/engine.ts). Older files' conversion, ourConv /
+  // oppConv and ourPen / oppPen read as one (LEGACY).
+  goalKick: {name:'Goal kick', section:'scoring', tone:'neutral', scores:'made',
     outcomes:[{key:'made', name:'Made', tone:'positive'}, {key:'missed', name:'Missed', tone:'negative'}],
     attrs:[
-      {key:'kind', name:'Kind', options:[['conversion','Conversion'],['penalty','Penalty']]},
-      {key:'side', role:'side', name:'Kicked by', options:US_THEM, assumed:true, bare:true},
+      {key:'side', role:'side', name:'Kicked by', options:US_THEM, assumed:true, bare:true, first:true},
+      {key:'kind', name:'Kind', options:[['conversion','Conversion'],['penalty','Penalty']], required:true},
     ],
-    locate:{steps:['pos', 'result']}, players:'always',
-    // Ours (the rules make one per our try and penalty shot): Made scores our conversion or penalty goal.
-    goal:{by:'kind', else:'conversion', makes:{conversion:{type:'conversion', outcome:'made', attrs:{side:'us'}}, penalty:{type:'ourPen'}}}},
+    // The web's scoring cards, one per side (Grid's side).
+    quick:[
+      {label:'Conversion (2)', outcome:'made', attrs:{side:'us', kind:'conversion'}, tone:'positive'}, {label:'Penalty goal (3)', outcome:'made', attrs:{side:'us', kind:'penalty'}, tone:'positive'},
+      {label:'Conversion (2)', outcome:'made', attrs:{side:'opp', kind:'conversion'}, tone:'negative'}, {label:'Penalty goal (3)', outcome:'made', attrs:{side:'opp', kind:'penalty'}, tone:'negative'},
+    ],
+    ptag:[
+      {label:'Conversion', title:'A conversion attempt by the side that scored: made or missed in Confirm or Details', key:'conversion', at:17, side:'withBall', attrs:{kind:'conversion'}},
+      {label:'Penalty goal', title:'A kick at goal from a penalty: whose, and made or missed, in Confirm or Details', key:'penGoal', at:18, side:'withBall', attrs:{kind:'penalty'}},
+    ],
+    // The ball's flight, and the flags going up (or not).
+    playOn:3,
+    // Where it was kicked from: in Confirm (Locate), else Details.
+    locate:{steps:['pos']}, players:'always',
+    ask:{confirm:['side', 'outcome', 'pos']},
+    deadKick:true},
   // By either side; scores 5. Older files' ourTry / oppTry read as one
   // (LEGACY).
   try: {name:'Try', section:'scoring', tone:'neutral', outcomes:[],
@@ -227,23 +242,6 @@ export const DEFS = {
     stops:true,
     players:'always',
     ask:{confirm:['side']}},
-  // An attempt, by either side; Made scores 2. Older files' ourConv /
-  // oppConv (made only) read as one made (LEGACY).
-  conversion: {name:'Conversion', section:'scoring', tone:'neutral',
-    outcomes:[{key:'made', name:'Made', tone:'positive'}, {key:'missed', name:'Missed', tone:'negative'}],
-    attrs:[{key:'side', role:'side', name:'Kicked by', options:US_THEM, assumed:true, bare:true, first:true}],
-    // The web's scoring cards, one per side (Grid's side).
-    quick:[{label:'Conversion (2)', outcome:'made', attrs:{side:'us'}, tone:'positive'}, {label:'Conversion (2)', outcome:'made', attrs:{side:'opp'}, tone:'negative'}],
-    ptag:[{label:'Conversion', title:'A conversion attempt by the side that scored: made or missed in Review', key:'conversion', at:17, side:'withBall'}],
-    // The ball's flight, and the flags going up (or not).
-    playOn:3,
-    // Where it was kicked from: in Confirm (Locate), else Details.
-    locate:{steps:['pos']}, players:'always',
-    ask:{confirm:['side', 'outcome', 'pos']},
-    deadKick:true},
-  ourPen: {name:'Penalty goal — team (3)', btn:'Penalty (3)', whose:'us', section:'scoring', tone:'positive', outcomes:[], attrs:[], deadBall:true,
-    ptag:[{label:'Pen goal ✓', title:'A successful penalty goal', key:'penGoal', at:18, theirs:'oppPen'}], players:'always'},
-  oppPen: {name:'Penalty goal — opposition (3)', btn:'Penalty (3)', whose:'opp', section:'scoring', tone:'negative', outcomes:[], attrs:[]},
 
   // The referee's arm out: advantage to the side not offending, from here
   // until it's over or play comes back. Marks the start only; no stat
@@ -276,7 +274,10 @@ export const LEGACY: Record<string, {type: RugbyType; outcome?: string; attrs?: 
   scrumWon:{type:'scrum', outcome:'won', attrs:{feed:'us'}}, scrumLost:{type:'scrum', outcome:'lost', attrs:{feed:'us'}},
   scrumAgainstHead:{type:'scrum', outcome:'won', attrs:{feed:'opp'}},
   ourTry:{type:'try', attrs:{side:'us'}}, oppTry:{type:'try', attrs:{side:'opp'}},
-  ourConv:{type:'conversion', outcome:'made', attrs:{side:'us'}}, oppConv:{type:'conversion', outcome:'made', attrs:{side:'opp'}},
+  // Kicks at goal were three types before they were one (a goal kick, by its kind).
+  conversion:{type:'goalKick', attrs:{kind:'conversion'}},
+  ourConv:{type:'goalKick', outcome:'made', attrs:{side:'us', kind:'conversion'}}, oppConv:{type:'goalKick', outcome:'made', attrs:{side:'opp', kind:'conversion'}},
+  ourPen:{type:'goalKick', outcome:'made', attrs:{side:'us', kind:'penalty'}}, oppPen:{type:'goalKick', outcome:'made', attrs:{side:'opp', kind:'penalty'}},
 };
 
 /* Pass 4 measurements. Map units are 10 to the metre both ways (try lines

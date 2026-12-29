@@ -5,9 +5,10 @@
       "type": "goalKick",
       "half": 1,
       "time": "05:40",
-      "videoTime": 460,
+      "videoTime": 400,
       "attrs": {
-        "kind": "conversion"
+        "kind": "conversion",
+        "side": "us"
       },
       "link": "id0007",
       "by": "rugby"

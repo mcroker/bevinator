@@ -34,7 +34,7 @@ export const WEB_PANELS: Partial<Record<Section, WebPanel>> = {
       tip: 'Kicks from hand only — punts, box kicks, grubbers, chips and territorial clearances in open play. Place kicks and restarts are not tagged here; goal kicks are recorded under Scoring.'},
   ]},
   scoring: {spread: true, cards: [
-    {score: 'us', types: ['try', 'conversion', 'ourPen'], side: 'us'},
-    {score: 'opp', types: ['try', 'conversion', 'oppPen'], side: 'opp'},
+    {score: 'us', types: ['try', 'goalKick'], side: 'us'},
+    {score: 'opp', types: ['try', 'goalKick'], side: 'opp'},
   ]},
 };

@@ -18,7 +18,7 @@ import type { EventType, TagEvent, TrackMark } from './types';
 import { CATALOGUE, attrOpts, cleanValue, def, liveAttrs, needsReview, openQuestions, playOnFor, isRejected } from './catalogue';
 import { eventSeconds, offenceTime } from './track';
 import { acceptAll, acceptSuggestion, suggestFromTrack, suggestionWhy } from './engines';
-import { isClickStep, pendingStep, syncGoalPoints } from './measure';
+import { isClickStep, pendingStep } from './measure';
 import { playClip, type Span } from './clip';
 import { chooseField, detailFields, stageTodo, type FieldRow, type FieldSpec } from './fields';
 import { itemTime, listItems, plainClip, sourceById, type Item } from './listFilter';
@@ -158,7 +158,6 @@ export function chooseOn(e: TagEvent, key: string){
   chooseField(e, key);
   if(e.outcome !== before) dropStaleAttrs(e);
   saveEdit(e);
-  syncGoalPoints(e);
   changed();
 }
 
@@ -213,7 +212,7 @@ function reviewNext(){
     one, then on to the next still to review. */
 export function reviewAcceptNext(){
   const e = openEvent();
-  if(e?.auto){ acceptSuggestion(e); syncGoalPoints(e); }
+  if(e?.auto) acceptSuggestion(e);
   reviewNext();
   changed();
 }
@@ -234,7 +233,6 @@ export function reviewAccept(id?: string){
   const e = id ? state.events.find(x => x.id === id) : openEvent();
   if(!e?.auto) return;
   acceptSuggestion(e);
-  syncGoalPoints(e);
   changed();
 }
 

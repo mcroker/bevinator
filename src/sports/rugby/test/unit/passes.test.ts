@@ -281,6 +281,25 @@ describe('Trace', () => {
     endScan(true);
   });
 
+  test('scan after a kick at goal: made is a score, missed or unanswered is not', async () => {
+    const v = await simVeo(HALVES);
+    v.view('track').at(65).click('oppHalf', 'us').at(100).key('P');
+    v.at(130).key('g');
+    const gk = ev('goalKick')[0];
+    expect(gk.attrs?.kind).toBe('penalty');
+    // Still to answer: round the penalty, not a score.
+    expect(canScan()).toBe(false);
+    v.view('review').open(gk.id).choose('out:missed');
+    v.view('track').at(140);
+    expect(canScan()).toBe(false);
+    v.view('review').open(gk.id).choose('out:made');
+    v.view('track').at(140);
+    expect(canScan()).toBe(true);
+    // A try's conversion still to answer leaves the try the last score.
+    v.at(300).click('opp22', 'us').at(400).key('T').at(450).key('C').at(455);
+    expect(canScan()).toBe(true);
+  });
+
   test('the pad: a location then a side, held between, POSSESSION? over the picture', async () => {
     const v = await simVeo(HALVES);
     v.view('track').at(61);
@@ -426,6 +445,20 @@ describe('the Add event pop-up', () => {
 });
 
 describe('discrete passes', () => {
+  test('Details: the click placing the last thing to do finishes it, the video back to 0', async () => {
+    const v = await simVeo(HALVES);
+    v.view('track').at(65).click('ourHalf', 'us').at(75).key('k');
+    const k = ev('kick')[0];
+    v.view('review').open(k.id).choose('out:territorialGain');
+    v.place(350, 700);
+    expect(state.reviewId).toBe(k.id);
+    v.at(80).place(320, 300);
+    expect(passDone('review', 0)).toBe(true);
+    expect(state.reviewId).toBeNull();
+    expect(v.video.currentTime).toBe(0);
+    expect(v.video.paused).toBe(true);
+  });
+
   test('the pad offers the open item\'s choices, Esc and Enter top right', async () => {
     const v = await simVeo([...HALVES, {label: 'Lineout', seconds: 300}]);
     v.view('confirm');

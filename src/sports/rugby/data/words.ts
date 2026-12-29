@@ -13,7 +13,7 @@ export const WORDS: Record<WordKey, string> = {
   'confirm.tip': 'Pass 1: every set piece and score, before anything else, whether Veo suggested it (dashed) or it was tagged. The box at the top is the open one; ‹ Prev / Next › (or {key:prevItem} {key:nextItem}) step through them, each playing from just before, and the one the video reaches opens by itself. A lineout or scrum: pick whose throw or feed it was and who won it, then Accept ({key:accept}); with where it was still to give, Accept asks for a click on the video (Later, or {key:reject}, leaves that for Details). A try: who scored it; a conversion: who kicked it and whether it went over. Reject ({key:reject}) drops one Veo suggested, for good. Veo\'s half start and end: Accept or Reject, and Set to video time if Veo has it late. A set piece\'s winner is who has the ball afterwards in Trace, until your next click. {key:playPause} plays and pauses.',
   'confirm.what': 'no set pieces or scores yet',
   'confirm.listTitle': 'Set pieces and scores',
-  'confirm.empty': 'Lineouts, scrums, tries and conversions show here: Veo\'s once it has drawn its markers, and any tagged.',
+  'confirm.empty': 'Lineouts, scrums, tries and kicks at goal show here: Veo\'s once it has drawn its markers, and any tagged.',
   'confirm.click': 'On the video: where the set piece was',
   'confirm.halvesTip': 'Which half a moment is in says which way we attack, so whose every try, conversion and set piece is. Veo hasn\'t marked them all: find each missing one on the video (Go near jumps to roughly where it should be) and press Mark here at the kick-off or the final whistle. Veo\'s own are confirmed first.',
 

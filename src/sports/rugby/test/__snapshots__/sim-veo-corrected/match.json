@@ -21,9 +21,10 @@
       "type": "goalKick",
       "half": 1,
       "time": "07:21",
-      "videoTime": 563,
+      "videoTime": 503,
       "attrs": {
-        "kind": "conversion"
+        "kind": "conversion",
+        "side": "us"
       },
       "link": "auto-try-1-503",
       "by": "rugby"

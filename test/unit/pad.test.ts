@@ -69,7 +69,7 @@ describe('padKeys', () => {
     const ks = padKeys('tag');
     expect([6, 11, 10, 15].map(k => at(ks, k)?.label)).toEqual(['Tackle', 'Missed tackle', 'Pass', 'Kick']);
     // What makes the ball dead or restarts it is behind More…, not on the pad.
-    for(const id of ['penalty', 'lineout', 'scrum', 'try', 'conversion']) expect(ids(ks)).not.toContain(id);
+    for(const id of ['penalty', 'lineout', 'scrum', 'try', 'goalKick:conversion']) expect(ids(ks)).not.toContain(id);
   });
 
   test("Trace, dead before kick-off: the zones as the video shows them, Clock at 15, Blue / Red / Restart, Kick at 10", () => {
@@ -131,7 +131,7 @@ describe('padKeys', () => {
     setView('confirm');
     state.confirmId = null;
     const ks = padKeys('confirm');
-    expect(ids(ks.slice(0, 5))).toEqual(['half', 'lineout', 'scrum', 'try', 'conversion']);
+    expect(ids(ks.slice(0, 5))).toEqual(['half', 'lineout', 'scrum', 'try', 'goalKick:conversion']);
     expect(at(ks, 4)).toBeNull();
   });
 

@@ -70,12 +70,13 @@
     },
     {
       "id": "18",
-      "type": "conversion",
+      "type": "goalKick",
       "half": 1,
       "time": "18:40",
       "outcome": "made",
       "attrs": {
-        "side": "us"
+        "side": "us",
+        "kind": "conversion"
       }
     },
     {
@@ -116,12 +117,13 @@
     },
     {
       "id": "23",
-      "type": "conversion",
+      "type": "goalKick",
       "half": 2,
       "time": "08:45",
       "outcome": "made",
       "attrs": {
-        "side": "opp"
+        "side": "opp",
+        "kind": "conversion"
       }
     },
     {
@@ -182,18 +184,6 @@
       "half": 1,
       "time": "11:30",
       "outcome": "noGainline"
-    },
-    {
-      "id": "auto-gk-17",
-      "type": "goalKick",
-      "half": 1,
-      "time": "18:00",
-      "videoTime": 1140,
-      "attrs": {
-        "kind": "conversion"
-      },
-      "link": "17",
-      "by": "rugby"
     }
   ],
   "marks": [],

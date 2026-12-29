@@ -7,7 +7,7 @@
    and no new stoppage first.
 ---------------------------------------------------------------- */
 
-import { periodNums, matchEvents, attrOf, def, isSetPiece, isSuggested, winnerOutcome, isRejected, eventSeconds, isExternal, marksIn, setPieceWinner, trackedEntries, isDeadMark, made, real, taggedNear, type TagEvent, type Engine, type Made } from '../../../sport-sdk';
+import { periodNums, matchEvents, attrOf, isSetPiece, isSuggested, winnerOutcome, isRejected, eventSeconds, isExternal, marksIn, setPieceWinner, trackedEntries, isDeadMark, made, real, taggedNear, type TagEvent, type Engine, type Guess, type Made } from '../../../sport-sdk';
 import { kickGuess, penaltyOptionGuess, setPieceFill } from './guess';
 
 /** Possession changing hands in open play: no stoppage, scrum, lineout
@@ -66,25 +66,77 @@ function entryEvents(out: Made[]){
   }
 }
 
-/* A conversion attempt for each of our tries, and a penalty attempt for
-   each of our penalties taken as a shot, for Locate: not suggestions, but
-   events for an answer later. Timed at the conversion itself when it's
-   there (tagged, or Veo's), else a little after. */
+/* Every kick at goal is one goal kick, by its kind (the catalogue's
+   goalKick). One is made for each try (its conversion) and each penalty
+   kicked at goal (Shot at goal, or missed and played on) that hasn't one:
+   for an answer later, not a suggestion. Veo's Conversion marker, C or g
+   tagged, or one already made is that one. */
+const KICK_WINDOW = {conversion: 240, penalty: 180};
+type GoalKind = keyof typeof KICK_WINDOW;
+/** What a try or penalty calls for: a kick of this kind, by this side. */
+function kickFor(e: TagEvent): {kind: GoalKind; side: 'us' | 'opp'} | null {
+  const side = attrOf(e, 'side');
+  if(side !== 'us' && side !== 'opp') return null;
+  if(e.type === 'try') return {kind: 'conversion', side};
+  // A penalty's side is who conceded it: the other side kicks.
+  const option = e.attrs?.option ?? e.auto?.attrs?.option ?? '';
+  if(e.type === 'penalty' && ['shot', 'shotMissed'].includes(option)) return {kind: 'penalty', side: side === 'us' ? 'opp' : 'us'};
+  return null;
+}
+/** The goal kicks of a kind in the window after a try or penalty, by
+    their time (the video's, else the match clock's): Veo's still to confirm
+    too, its kind suggested; `rejected` too when asked (one rejected was
+    said not to be a kick, so none is made in its place). */
+const kicksAfter = (e: TagEvent, kind: GoalKind, rejected = false) => {
+  const t = eventSeconds(e);
+  if(t === null) return [];
+  return matchEvents().filter(k => {
+    const at = eventSeconds(k);
+    return k.type === 'goalKick' && (rejected || !isRejected(k)) && k.half === e.half && (attrOf(k, 'kind') ?? k.auto?.attrs?.kind) === kind
+      && at !== null && at >= t && at - t <= KICK_WINDOW[kind];
+  });
+};
 function goalKickEvents(out: TagEvent[]){
-  const linked = new Set(matchEvents().filter(e => e.type === 'goalKick' && e.link).map(e => e.link));
   for(const e of matchEvents()){
-    const kind = e.type === 'try' && attrOf(e, 'side') === 'us' ? 'conversion'
-      : e.type === 'penalty' && attrOf(e, 'side') === 'opp' && ['shot', 'shotMissed'].includes(e.attrs?.option ?? e.auto?.attrs?.option ?? '') ? 'penalty' : '';
-    const t = eventSeconds(e);
-    if(!kind || linked.has(e.id) || t === null || isSuggested(e)) continue;
-    const conv = matchEvents().find(k => def(k.type).deadKick && !isSuggested(k) && k.half === e.half && k.videoTime != null && k.videoTime > t && k.videoTime - t < 240)
-      ?? matchEvents().find(k => def(k.type).deadKick && !isRejected(k) && k.half === e.half && k.videoTime != null && k.videoTime > t && k.videoTime - t < 240);
-    const at = conv?.videoTime ?? t + (kind === 'conversion' ? 60 : 30);
+    const want = isSuggested(e) ? null : kickFor(e), t = eventSeconds(e);
+    if(!want || t === null || kicksAfter(e, want.kind, true).length) continue;
     // A shot known to have missed comes already answered.
     const missed = (e.attrs?.option ?? e.auto?.attrs?.option) === 'shotMissed';
-    out.push({id: ('auto-gk-'+e.id).slice(0, 64), type: 'goalKick', half: e.half, time: conv?.time ?? e.time, videoTime: missed ? t + 2 : at,
-      attrs: {kind}, link: e.id, ...(missed ? {outcome: 'missed'} : {})});
+    // At the try's or whistle's own time, not a guess at the kick's: a kick
+    // with the ball dead is read where it is (Trace's scan for the restart,
+    // ▶ Kick), and a guess there could be after the restart. ⟲ Set to video
+    // time puts it on the kick.
+    out.push({id: ('auto-gk-'+e.id).slice(0, 64), type: 'goalKick', half: e.half, time: e.time, videoTime: t,
+      attrs: {kind: want.kind, side: want.side}, link: e.id, ...(missed ? {outcome: 'missed'} : {})});
   }
+}
+/** A goal kick's side, when none was given (g pressed with the ball dead):
+    the side the try or penalty before it calls on to kick, of its kind. */
+function goalKickSide(g: TagEvent): Guess | null {
+  const kind = attrOf(g, 'kind') as GoalKind | undefined;
+  if(!kind || !(kind in KICK_WINDOW)) return null;
+  const src = matchEvents().filter(e => !isSuggested(e) && kickFor(e)?.kind === kind && kicksAfter(e, kind).includes(g)).pop();
+  const side = src && kickFor(src)?.side;
+  return side ? {attrs: {side}} : null;
+}
+/* Older builds kept a kick at goal twice: the goal kick made for a try or
+   penalty beside the conversion Veo suggested or was tagged (both goal
+   kicks now, LEGACY), and the conversion or penalty goal a made goal kick
+   added for its points (linked to it). Each folds into the other record. */
+function goalKickPairs(): {from: string; into: string}[] {
+  const pairs: {from: string; into: string}[] = [];
+  const gks = matchEvents().filter(e => e.type === 'goalKick' && !isRejected(e));
+  for(const g of gks){
+    // Its points, made by an older build: the goal kick it was made for is it.
+    const of = g.link ? gks.find(x => x.id === g.link) : undefined;
+    if(of){ pairs.push({from: g.id, into: of.id}); continue; }
+    // Made for a try or penalty, beside another kick of that kind for it.
+    const src = g.id.startsWith('auto-gk-') && g.link ? matchEvents().find(x => x.id === g.link) : undefined;
+    const want = src && kickFor(src);
+    const other = want && kicksAfter(src!, want.kind).find(x => x !== g && !x.id.startsWith('auto-gk-'));
+    if(other) pairs.push({from: g.id, into: other.id});
+  }
+  return pairs;
 }
 
 export const RUGBY: Engine = {
@@ -98,7 +150,10 @@ export const RUGBY: Engine = {
       applies: e => (e.type === 'penalty' || e.type === 'freeKick') && (!e.attrs?.option || !e.attrs?.side), guess: e => penaltyOptionGuess(e)},
     {kind: 'make', id: 'turnover', why: 'possession changed hands in open play', make: out => turnoverEvents(out)},
     {kind: 'make', id: 'entry', why: 'carried into the 22 (Track)', make: out => entryEvents(out)},
-    {kind: 'real', id: 'goalKick', why: 'a conversion after our try, or our penalty kicked at goal', make: out => goalKickEvents(out)},
+    {kind: 'fill', id: 'goalKickSide', why: 'the side the try or penalty before it gave the kick to',
+      applies: e => e.type === 'goalKick' && !e.attrs?.side, guess: e => goalKickSide(e)},
+    {kind: 'real', id: 'goalKick', why: 'a conversion after a try, or a penalty kicked at goal', make: out => goalKickEvents(out)},
+    {kind: 'merge', id: 'goalKickTwice', why: 'one kick at goal kept twice by an older build', pairs: goalKickPairs},
   ],
   idPrefix: /^auto-(to|e22|ko|gk)-/,
   oldBy: ['turnover', 'entry', 'knockOn', 'goalKick'],

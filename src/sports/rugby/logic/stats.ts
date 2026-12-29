@@ -32,14 +32,15 @@ export function rugbyStats({evs, count, countBy}: Counter){
   const ourPapda = oppTackleAttempt ? (ourPass/oppTackleAttempt).toFixed(1) : null;
 
   const ourTry = count('try', undefined, {side:'us'});
-  const ourConv = count('conversion', 'made', {side:'us'});
-  const ourPen = count('ourPen');
+  // Kicks at goal: one type, a conversion or a penalty goal by its kind.
+  const ourConv = count('goalKick', 'made', {side:'us', kind:'conversion'});
+  const ourPen = count('goalKick', 'made', {side:'us', kind:'penalty'});
   const ourDrop = count('dropGoal', 'made', {side:'us'});
   const ourPoints = (ourTry*5) + (ourConv*2) + (ourPen*3) + (ourDrop*3);
 
   const oppTry = count('try', undefined, {side:'opp'});
-  const oppConv = count('conversion', 'made', {side:'opp'});
-  const oppPen = count('oppPen');
+  const oppConv = count('goalKick', 'made', {side:'opp', kind:'conversion'});
+  const oppPen = count('goalKick', 'made', {side:'opp', kind:'penalty'});
   const oppDrop = count('dropGoal', 'made', {side:'opp'});
   const oppPoints = (oppTry*5) + (oppConv*2) + (oppPen*3) + (oppDrop*3);
 
@@ -142,7 +143,7 @@ export function rugbyStats({evs, count, countBy}: Counter){
   };
 
   const penaltyReasons = countBy('penalty', 'reason', undefined, {side:'us'});
-  // Goal kicking, from the locations pass's goal kicks.
+  // Goal kicking: our kicks at goal, conversions and penalties.
   const goalsMade = count('goalKick', 'made', {side:'us'});
   const goalsTried = goalsMade + count('goalKick', 'missed', {side:'us'});
   const goalPct = goalsTried ? Math.round(goalsMade/goalsTried*100) : null;

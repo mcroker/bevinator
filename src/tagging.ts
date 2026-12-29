@@ -120,7 +120,8 @@ export function tagPlay(type: EventType, b: PTagDef, at?: Moment): TagEvent | nu
   const t = p === 'opp' && isEventType(b.theirs) ? b.theirs : type;
   const outcome = b.outcomeOnBall && p ? b.outcomeOnBall[p] : b.outcome;
   const sideKey = b.side && roleKey(type, 'side');
-  const attrs = sideKey && p ? {[sideKey]: b.side === 'withBall' ? p : (p === 'opp' ? 'us' : 'opp')} : undefined;
+  const side = sideKey && p ? {[sideKey]: b.side === 'withBall' ? p : (p === 'opp' ? 'us' : 'opp')} : undefined;
+  const attrs = b.attrs || side ? {...b.attrs, ...side} : undefined;
   const e = log(t, outcome, attrs, at);
   // Not a detail the match's workflow leaves out.
   const ask = [b.ask, sideKey && !p ? sideKey : undefined].filter((k): k is string => !!k && !e?.attrs?.[k] && attrOn(t, k));

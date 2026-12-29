@@ -131,5 +131,5 @@ KICKING
 
 -- EVENT LOG --
 [07:21] H1 — Try · scored by us
-[07:21] H1 — Goal kick · to review · Conversion
+[07:21] H1 — Goal kick · to review · kicked by us · Conversion
 [03:23] H2 — Lineout · thrown by them · won by us

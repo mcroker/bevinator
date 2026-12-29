@@ -26,7 +26,10 @@ export type Made = TagEvent & {auto: NonNullable<TagEvent['auto']>};
 export type Rule =
   | {kind: 'fill'; id: string; why: string; applies: (e: TagEvent) => boolean; guess: (e: TagEvent) => Guess | null}
   | {kind: 'make'; id: string; why: string; make: (out: Made[]) => void}
-  | {kind: 'real'; id: string; why: string; make: (out: TagEvent[]) => void};
+  | {kind: 'real'; id: string; why: string; make: (out: TagEvent[]) => void}
+  /* Two records of one thing, as an older build kept them (rugby's goal
+     kick beside its conversion): `from` folded into `into`, then gone. */
+  | {kind: 'merge'; id: string; why: string; pairs: () => {from: string; into: string}[]};
 
 export interface Engine {
   id: EngineId;

@@ -192,7 +192,7 @@ describe('the list filter', () => {
     expect(keys).toEqual(['veo:half', 'position', 'dead', 'restart', 'kick', 'clock', 'lineout', 'veo:half']);
     expect(['position', 'dead', 'lineout', 'tackle'].map(k => shown('track', k))).toEqual([true, true, true, false]);
     expect(['position', 'dead', 'restart', 'kick'].map(k => shown('tag', k))).toEqual([false, true, true, true]);
-    expect(faint('track', 'conversion')).toBe(true);
+    expect(faint('track', 'goalKick')).toBe(true);
     expect(faintCls('track', state.marks[0])).toBe('');
     expect(listOf('setup')).toBeNull();
     expect(keyName('veo:half')).toBe('Veo: half start / end');

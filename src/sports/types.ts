@@ -129,6 +129,8 @@ export interface CueDef<T extends string = string> {
   side?: {after?: string};
   /** The outcome it's suggested with (a conversion: Veo marks the kick, not whether it went over). */
   outcome?: string;
+  /** Details it's suggested with (rugby's conversion: a goal kick of kind Conversion). */
+  attrs?: Record<string, string>;
 }
 
 export interface Sport<T extends string = string, S extends string = string> {
